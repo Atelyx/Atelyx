@@ -3848,7 +3848,7 @@ mod tests {
             .enumerate()
             .map(|(i, w)| TableField {
                 id: format!("f{i}"),
-                name: format!("字段{i}"),
+                name: i18n::fmt("字段{i}", &[("i", &i.to_string())]),
                 field_type: "text".to_string(),
                 options: None,
                 width: Some(*w),

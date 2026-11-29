@@ -5,6 +5,7 @@
 （空）	(empty)
 （首个原因：{short}）	 (first reason: {short})
 （未配置搜索源，联网搜索将失败）	 (no search provider configured; web search will fail)
+[图片：{name}]	[Image: {name}]
 {count} 台在线记录	{count} active sign-ins
 {count} 文件	{count} files
 {e} · 未保存：{m}	{e} · unsaved: {m}
@@ -19,9 +20,14 @@
 {m}月	{m}
 {m}月{d}日	{m}/{d}
 {m}月{d}日 · {count} 条活动	{m}/{d} · {count} activities
+{model} · 默认	{model} · default
 {n} 秒	{n}s
 {name} 编辑中	{name} is editing
 {name}（未安装）	{name} (not installed)
+{p0} · 第 {p1} 行：{p2} → {p3}	{p0} · line {p1}: {p2} → {p3}
+{p0} 次	{p0} times
+{p0} 副本	{p0} copy
+{p0} 条	{p0} items
 {path} 解析失败：{e}	Failed to parse {path}: {e}
 {path} 序列化失败：{e}	Failed to serialize {path}: {e}
 {roster_count} 人	{roster_count} people
@@ -30,10 +36,14 @@
 {version} 已就绪，重启安装生效	{version} is ready; restart to install
 {y}年{m}月	{y}-{m}
 {y}年1月	{y}-01
+「{old_name}」已存在，已重命名为「{new_name}」	"{old_name}" already exists; renamed to "{new_name}"
+「{what}」尚未实现	"{what}" is not implemented yet
 <未知目标>	<unknown target>
 0 = 不限	0 = unlimited
 安装	Install
+安装「{p0}」	Install "{p0}"
 安装来源	Install source
+安装器拉起失败（代码 {p0}）	Failed to launch the installer (code {p0})
 安装失败：{e}	Install failed: {e}
 按文件名	By name
 按下组合键，Esc 取消	Press a shortcut; Esc cancels
@@ -42,14 +52,19 @@
 版本 · 检查更新 · 项目主页	Version · updates · project home
 保存	Save
 保存笔记失败：{e}	Failed to save the note: {e}
+保存配置失败：{e}	Failed to save the config: {e}
+保存全局配置失败：{e}	Failed to save the global config: {e}
+保存提示词笔记失败：{e}	Failed to save the prompt note: {e}
 保存完成，期间有新修改	Saved; newer edits arrived meanwhile
 保存为笔记…	Save as note…
+保存文件夹颜色失败：{e}	Failed to save the folder color: {e}
 本机	This device
 本组	This panel
 笔记	Notes
 笔记名称	Note name
 笔记属性	Note properties
 笔记已保存到 {rel}（当前画布已切换）	Note saved to {rel} (the canvas has switched)
+笔记有未保存改动，已保留本端内容	The note has unsaved edits; local content was kept.
 笔记载入失败，属性不可用：{reason}	Failed to load the note; properties unavailable: {reason}
 编辑	Edit
 编辑并保存文件后，版本会出现在这里	Versions appear here after you edit and save a file.
@@ -59,6 +74,7 @@
 编辑文本卡	Edit text card
 编辑者	Editor
 编码剪贴板图片失败：{e}	Failed to encode the clipboard image: {e}
+标签索引不可用：{e}	Tag index unavailable: {e}
 标签索引不可用：{reason}	Tag index unavailable: {reason}
 标题	Title
 标题保存失败：{e}	Failed to save the title: {e}
@@ -73,9 +89,17 @@
 不设置	Not set
 不是可识别的图片（png / jpeg / gif / bmp / webp）：{rel}	Not a recognized image (png / jpeg / gif / bmp / webp): {rel}
 不限次数	Unlimited
+布局落盘失败：{e}	Failed to save the layout: {e}
+布局名称不能为空	The layout name cannot be empty.
+布局序列化失败：{e}	Failed to serialize the layout: {e}
+布局中没有 AI 对话面板，请先在布局中添加	The layout has no AI chat panel; add one first.
 部分引用的内容未能载入（读取超时）	Some referenced content could not load (read timed out)
 仓库级	Vault
 仓库历史	Vault history
+仓库配置读取失败	Failed to read the vault config
+仓库未打开	No vault open
+仓库未打开，无法读取系统提示词笔记	No vault open; cannot read the system prompt note.
+仓库已打开	Vault opened
 操作不可用：{e}	Action unavailable: {e}
 插件	Plugins
 插件 {id} 调用了未声明的能力：{method}	Plugin {id} called an undeclared capability: {method}
@@ -99,6 +123,8 @@
 尺寸	Size
 冲突	Conflict
 处理中…	Working…
+窗口 id 已存在：{p0}	Window id already exists: {p0}
+窗口未打开：{p0}	Window not open: {p0}
 窗口未打开：{window_key}	Window not open: {window_key}
 创建分组	Create group
 创建副本	Duplicate
@@ -129,6 +155,7 @@
 打开的表格已切换，请重新打开历史	The open table has changed; reopen history.
 打开画布	Open a canvas
 打开画布失败：{e}	Failed to open the canvas: {e}
+打开链接	Open the link
 打开文件后在这里列出最近访问的条目	Recently visited files will appear here.
 打开文件夹	Open folder
 打开文件夹为仓库	Open folder as vault
@@ -143,9 +170,11 @@
 当前：{current}	Current: {current}
 当前版本 {version}	Version {version}
 当前笔记无属性	This note has no properties.
+当前布局无面板，先分割出面板	The current layout has no panel; split one first.
 当前仓库	Current vault
 当前角色为只读，无法修改提示词	Read-only role cannot change prompts.
 当前身份为只读，无法编辑	Read-only: cannot edit.
+当前身份为只读，无法回滚	Read-only: cannot roll back.
 当前值无法转换为该类型	The current value cannot be converted to this type.
 导出 xlsx	Export xlsx
 导入附件的默认目录（相对仓库根，可含子路径）	Default folder for imported attachments, relative to the vault root (subpaths allowed).
@@ -156,6 +185,8 @@
 登录系统时自动启动	Start automatically when you sign in.
 等宽	Monospace
 低	Low
+第 {p0} 张图片路径为空	Image {p0} has an empty path
+第三方插件未经官方审查，可读写你的文件、运行程序、联网（{p0}）。仅从你信任的来源安装。	Third-party plugins are not officially reviewed; they can read and write your files, run programs, and access the network ({p0}). Install only from sources you trust.
 点击「获取模型列表」拉取，或在下方手动添加模型 ID	Click "Fetch models", or add model IDs manually below.
 点击键串框录制新键位；冲突时先登记者生效	Click a key box to record a new shortcut; on conflicts the first registered wins.
 点选日期查看日程与历史	Pick a date to see events and history.
@@ -167,6 +198,7 @@
 读取画布失败：{e}	Failed to read the canvas: {e}
 读取画布失败：{e}（{io}）	Failed to read the canvas: {e} ({io})
 读取剪贴板图片失败：{e}	Failed to read the clipboard image: {e}
+读取目录失败：{e}	Failed to read the directory: {e}
 读取日程失败：{e}	Failed to load events: {e}
 读取失败	Failed to load
 读取图片失败：{e}	Failed to read the image: {e}
@@ -174,14 +206,17 @@
 读取文件失败（{rel}）：{e}	Failed to read the file ({rel}): {e}
 读取中…	Loading…
 对端 id 无效：{id}	Invalid peer id: {id}
+对端正在编辑该对话卡，消息未发送	The peer is editing this chat card; the message was not sent.
 对话	Chat
 对话卡	Chat card
 多人协作	Collaboration
 二进制	Binary
 二进制附件	Binary attachment
 发现新版本 {version}	Version {version} is available
+发现新版本，请到发布页下载	A new version is available; download it from the releases page.
 反链 ({n})	Backlinks ({n})
 反链 (上次 {n})	Backlinks (last {n})
+反链索引不可用：{e}	Backlink index unavailable: {e}
 反转方向	Reverse direction
 仿宋	FangSong
 放大	Zoom in
@@ -197,13 +232,18 @@
 复制绝对路径	Copy absolute path
 复制失败：{e}	Copy failed: {e}
 复制图片	Copy image
+复制文件失败：{e}	Failed to copy the file: {e}
 复制相对路径	Copy relative path
 复制行	Copy row
+该笔记有并发修改，已保留本端内容	The note has conflicting edits; local content was kept.
 该分组暂无可配置项	This group has no settings yet.
 该会话已有回复进行中，无法删除其后消息	A reply is still streaming; cannot delete the following messages.
 该会话已有回复进行中，无法压缩	A reply is still streaming; cannot compact.
 该会话已有回复进行中，无法重新生成	A reply is still streaming; cannot regenerate.
+该会话已有回复进行中，消息未发送	A reply is still streaming; the message was not sent.
+该空间来自服务器账号，列表展示不受影响	This space comes from a server account; the list display is unaffected.
 该视图已在其他位置（全局唯一）	This view is already shown elsewhere (one per app).
+刚刚由 {p0} 的 AI（{p1}）修改	Just modified by {p0}'s AI ({p1})
 高	High
 格式	Format
 跟随当前	Follow current
@@ -215,6 +255,9 @@
 工作区	Workspace
 供应商 {provider_id} 未配置模型 {model}	Provider {provider_id} has no model {model}
 供应商不存在：{provider_id}	No such provider: {provider_id}
+供应商名称不能为空	Provider name cannot be empty
+供应商配置序列化失败	Failed to serialize the provider config
+供应商已被删除	Provider has been removed
 供应商与模型清单存放在服务端、空间成员共用；API key 默认只存各成员本机密钥链	Providers and their model lists live on the server and are shared by space members; API keys stay in each member's OS keychain by default.
 共 {total} 个文件	{total} files
 勾选要使用的模型，可设置昵称	Tick the models to use; you can set a nickname.
@@ -234,6 +277,7 @@
 还有 {extra} 条日程	{extra} more events
 黑体	Heiti
 画布	Canvas
+画布回滚失败：{e}	Canvas rollback failed: {e}
 画布解析失败：{e}	Failed to parse the canvas: {e}
 画布快照	Canvas snapshot
 画布名称	Canvas name
@@ -267,6 +311,7 @@
 加载中…	Loading…
 剪切	Cut
 剪贴板被占用，未剪切（内容已保留）	The clipboard is busy; nothing was cut (content kept).
+剪贴板被占用，未剪切（文本已保留）	The clipboard is busy; nothing was cut (text kept).
 检查更新	Check for updates
 检查中…	Checking…
 解码图片失败：{e}	Failed to decode the image: {e}
@@ -299,6 +344,7 @@
 宽松换行	Soft wrap
 类型	Type
 历史版本记录失败：{e}	Failed to record the version: {e}
+历史版本无法解析	The history version cannot be parsed
 历史记录	History
 历史记录 · {kind_label} · {name}	History · {kind_label} · {name}
 历史加载失败：{e}	Failed to load history: {e}
@@ -327,6 +373,7 @@
 没有匹配的字体	No matching fonts
 媒体卡	Media card
 密码	Password
+密钥链清理失败：{e}	Failed to clean up the keychain: {e}
 名称	Name
 名称 (A-Z)	Name (A–Z)
 名称 (Z-A)	Name (Z–A)
@@ -344,6 +391,7 @@
 排除文件夹	Excluded folders
 排序方式	Sort
 配置不完整（缺供应商或模型）	Incomplete config (provider or model missing)
+配置已更新，进行中的生成已停止	The config was updated; the running generation stopped.
 批量操作	Batch actions
 其下 {count} 套布局将一并删除。	Its {count} layouts will be deleted too.
 启动	Startup
@@ -364,6 +412,7 @@
 全部	All
 全局共享	Shared
 全局共享配置	App-wide preferences
+全局配置损坏，已留档为 {name}；最近仓库列表已重置	The global config was corrupted and archived as {name}; the recent vault list has been reset.
 全屏	Full screen
 全选	Select all
 缺失	Missing
@@ -378,6 +427,7 @@
 确认重建	Confirm
 日程保存失败：{e}	Failed to save the event: {e}
 日历	Calendar
+日期非法：{p0}	Invalid date: {p0}
 日志文件未就绪	The log file is not ready.
 如：草稿, 归档	e.g. drafts, archive
 色 {index}	Color {index}
@@ -403,6 +453,7 @@
 上方插入空行	Insert a blank line above
 上下分割	Split vertically
 上下文已压缩 · 以上 {count} 条已折叠为摘要	Context compacted · the previous {count} messages were folded into a summary
+上一批还在生成，先停止再试	The previous batch is still generating; stop it first.
 上一月	Previous month
 上移	Move up
 设备会话	Device sessions
@@ -410,11 +461,13 @@
 设备名（可选）	Device name (optional)
 设为主面板	Set as main panel
 设置	Settings
+设置开机自启失败：{e}	Failed to set launch at login: {e}
 深色	Dark
 深色适配暗处；浅色为暖纸底	Dark suits low light; light is a warm paper tone.
 生成	Generate
 生成中…	Generating…
 声明能力	Declared capabilities
+失败	Failed
 市场索引拉取失败：{e}	Failed to fetch the marketplace index: {e}
 市场索引刷新失败，当前展示缓存内容：{e}	Failed to refresh the marketplace index; showing cached content: {e}
 市场未加载	Marketplace not loaded
@@ -439,6 +492,7 @@
 宋体	SimSun
 搜索	Search
 搜索插件（名称 / id / 描述 / 仓库）	Search plugins (name / id / description / repository)
+搜索配置序列化失败	Failed to serialize the search config
 宿主	Host
 缩小	Zoom out
 所有者	Owner
@@ -456,6 +510,7 @@
 停止	Stop
 停止生成	Stop generating
 通用	General
+统计文件失败：{e}	Failed to count files: {e}
 图标颜色	Icon color
 图片.{ext}	Image.{ext}
 图片不存在：{rel}	Image does not exist: {rel}
@@ -475,6 +530,7 @@
 推理等级：{effort_label}	Reasoning: {effort_label}
 退出登录	Sign out
 拖回主窗	Dock back to main window
+完成	Done
 未保存	Unsaved
 未打开仓库	No vault open
 未登录	Not signed in
@@ -487,20 +543,26 @@
 未声明调用	Undeclared calls
 未声明任何能力	No declared capabilities
 未选择	None selected
+未运行	Not running
+未找到笔记：{path}	Note not found: {path}
 未支持的卡类型（只读展示）	Unsupported card type (read-only)
 未知版本	Unknown version
+未知的历史类型：{p0}	Unknown history kind: {p0}
 未知卡	Unknown card
 未指派	Not assigned
 位置	Position
 文本	Text
 文本卡	Text card
+文档只能留在主窗口内	Documents can only stay in the main window.
 文档只在主窗口内显示	Documents open in the main window only.
 文档只在主面板中显示	Documents open in the main panel only.
 文件	Files
 文件不可读：{rel}（{e}）	File is unreadable: {rel} ({e})
+文件超过协作空间单文件上限（{p0} MiB）	The file exceeds the space's per-file limit ({p0} MiB)
 文件夹包含 {count} 个文件/文件夹	Folder contains {count} items
 文件夹名称	Folder name
 文件面板	Files panel
+文件已被删除，已从打开文件移除	The file was deleted and removed from the open files.
 文件与路径	Files & paths
 文件正在编辑器中打开，拒绝写入：{open}	The file is open in the editor; write refused: {open}
 我	Me
@@ -509,6 +571,7 @@
 无法创建空间：{e}	Cannot create the space: {e}
 无法定位仓库目录：{e}	Cannot locate the vault folder: {e}
 无法加入空间：{e}	Cannot join the space: {e}
+无法建立模型连接，请检查网络或供应商地址	Cannot connect to the model; check the network or the provider URL.
 无法解码	Cannot decode
 无匹配笔记	No matching notes
 无匹配文件	No matching files
@@ -518,15 +581,19 @@
 系统提示词 + 工具集；新建后可在输入区选择	System prompt plus tools; pick it in the composer after creating it.
 系统提示词笔记读取失败：{error}	Failed to read the system prompt note: {error}
 系统提示词笔记读取失败（{path}）：{error}	Failed to read the system prompt note ({path}): {error}
+系统托盘：{reason}	System tray: {reason}
 系统托盘不可用	System tray unavailable
 系统托盘不可用：{reason}	The system tray is unavailable: {reason}
 下方插入空行	Insert a blank line below
 下一月	Next month
 下移	Move down
 下载	Download
+下载失败：{e}	Download failed: {e}
 下载图片	Download image
 下载中 {done}/{total} MB	Downloading {done}/{total} MB
+先把插件文档移出面板再设为主面板	Move the plugin document out of the panel before making it the main panel
 先把工具视图移出面板	Move tool views out of this panel first
+先填写 Base URL	Fill in the base URL first
 先在「供应商」添加模型	Add a model under "Providers" first.
 限用 {n} 次	Up to {n} uses
 详情	Details
@@ -540,12 +607,14 @@
 协作空间	Collaboration space
 协作空间不支持批量重建	Collaboration spaces do not support batch rebuilds.
 协作空间的文件与路径设置由服务端管理	File and path settings in collaboration spaces are managed by the server.
+协作空间画布暂不支持保存为笔记	Canvas in a collaboration space cannot be saved as a note yet.
 协作空间下由服务端管理	Managed by the server in collaboration spaces.
 协作连接断开，正在重连	Collaboration disconnected; reconnecting…
 协作连接失败：{message}	Collaboration connection failed: {message}
 协作设置	Collaboration settings
 协作已连接	Collaboration connected
 协作展示色	Presence color
+协作者更新了正在编辑的文本卡，已退出编辑	A collaborator updated the text card you were editing; editing ended.
 写盘缓慢：{name} 已耗时 {secs}，请检查磁盘	Slow disk write: {name} has taken {secs}; check the disk.
 写入	Write
 写入剪贴板失败：{e}	Failed to write to the clipboard: {e}
@@ -586,42 +655,62 @@
 移除成员失败	Failed to remove the member
 移到根目录	Move to root
 移动到「{name}」	Move to "{name}"
+已安装 {p0} v{p1}	Installed {p0} v{p1}
+已安装 v{p0}	Installed v{p0}
 已保存	Saved
 已保存为笔记：{rel}	Saved as a note: {rel}
 已编辑 {path}（替换 {replaced} 处）	Edited {path} ({replaced} replacements)
+已打开	Opened
 已导出 xlsx	Exported xlsx
 已导出 xlsx（{n} 张图片附件在服务端，未嵌入）	Exported xlsx ({n} image attachments stay on the server and were not embedded)
 已导出 xlsx（{n} 张图片无法嵌入）	Exported xlsx ({n} images could not be embedded)
 已登录	Signed in
 已等 {secs}s	Waited {secs}s
+已放弃本地改动，正在载入最新内容	Local changes discarded; loading the latest content.
+已复制	Copied
+已复制代码	Code copied
+已复制路径	Path copied
+已复制日志路径	Log path copied
 已复制图片到剪贴板	Image copied to the clipboard
+已更新 {p0} 到 v{p1}	Updated {p0} to v{p1}
+已合并外部修改	External changes merged
 已回滚	Rolled back
 已加入空间	Joined the space
 已加载	Loaded
 已清理 {cleared} 条失效提示词笔记	Cleared {cleared} stale prompt notes
+已熔断	Disabled after crashes
 已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接	Scanned {scanned} files, updated {written} files and {links} links
 已删除 {rel}	Deleted {rel}
 已删除目录 {rel}	Deleted the folder {rel}
+已是最新版本	Already up to date
 已是最新版本（v{installed}）	Up to date (v{installed})
 已锁定，需先解锁	Locked; unlock it first.
 已添加空属性「{key}」	Added empty property "{key}"
+已停止生成	Generation stopped
 已停止生成（完成 {done}/{total} 格）	Generation stopped ({done}/{total} cells done)
 已退出登录	Signed out
 已写入 {path}	Written to {path}
 已卸载 {id}	Uninstalled {id}
+已移到「{name}」	Moved to "{name}"
 已移动 {from} → {to}	Moved {from} → {to}
+已有同名布局，已重命名为「{final_name}」	A layout with that name exists; renamed to "{final_name}"
 已有邀请码	Existing invite codes
 已占用	In use
 已注册提示词：{title}	Registered as a prompt: {title}
 已追加到 {path}	Appended to {path}
 引用表格缺失	Referenced table missing
+引用的列为空，未生成	The referenced column is empty; nothing was generated.
 引用来源	Reference source
+引用内容非文本	The referenced content is not text
 引用同步失败（文件树读取）：{e}	Reference sync failed (reading the file tree): {e}
+引用文件缺失	Referenced file missing
 引用状态	Reference status
 应用级	App-wide
 永久有效	Never expires
 用户	User
 用户名	Username
+由 {p0} 的 AI（{p1}）编辑中	{p0}'s AI ({p1}) is editing
+由 AI（{p0}）编辑	Edited by AI ({p0})
 由插件提供	Provided by plugins
 有 {failed} 张图片写入失败	{failed} images failed to write
 有 {skipped} 个文件未导入	{skipped} files were not imported
@@ -637,6 +726,7 @@
 阅读	Reading
 运行日志	Runtime log
 运行声明	Runtime declarations
+运行中	Running
 在 AI 对话面板打开	Open in the AI chat panel
 在 AI 面板打开	Open in the AI panel
 在文件管理器中打开	Reveal in file manager
@@ -667,18 +757,30 @@
 正文	Body
 正文顶部显示文件名，点击可重命名	Show the file name at the top of the body; click to rename.
 正文区最大宽度（px）	Maximum width of the body area (px).
+正文为空，先在卡上写点内容	The body is empty; write something on the card first.
 正文行宽	Body width
+正在保存，请稍后再放弃	Saving; try discarding again later.
 正在读取日志尾部	Reading the end of the log…
 正在解析…	Parsing…
 正在拉取官方索引	Fetching the official index…
+正在停止：在途请求返回后丢弃	Stopping: the result will be dropped once the in-flight request returns.
+正在下载 {version}	Downloading {version}
 正在写入，完成后自动保存新改动	Writing; new edits will be saved afterwards.
 正在渲染…	Rendering…
+正在重试（{p0}/{p1}）	Retrying ({p0}/{p1})
 只从列表移除，不影响磁盘文件	Removes it from this list only; files on disk stay.
 只读	Read-only
+只读身份，画布不可编辑	Read-only: the canvas is not editable.
+只读身份，任务改动不会写入空间	Read-only: task changes will not be written to the space.
+只读身份，跳过提示词笔记失效清理	Read-only: skipped cleaning up the stale prompt note.
 只读身份，无法保存	Read-only: cannot save.
 只读身份，无法保存 AI 字段配置	Read-only: cannot save the AI field settings.
+只读身份，无法发送	Read-only: cannot send.
+只读身份，无法发送图片	Read-only: cannot send images.
 只读身份，无法上传图片	Read-only: cannot upload images.
+只读身份，无法生成	Read-only: cannot generate.
 只读身份，无法修改 AI 设置	Read-only: cannot change AI settings.
+只读身份，无法修改 AI 字段	Read-only: cannot change AI fields.
 只读身份，无法在此编辑	Read-only: cannot edit here.
 只读身份，无法执行此操作	Read-only: this action is unavailable.
 只读身份：未保存的改动不会写入空间	Read-only: unsaved changes will not be written to the space.
@@ -688,12 +790,14 @@
 重建失败：{error}	Rebuild failed: {error}
 重建中…	Rebuilding…
 重命名	Rename
+重启中	Restarting
 重试	Retry
 重新读取文件树	Reload file tree
 重新生成失败：{e}	Regeneration failed: {e}
 重做	Redo
 主窗口	Main window
 主面板	Main
+主面板标签是打开文件集合的投影，只在标签条内调整顺序	The main panel tab mirrors the open-file set; reorder it within the tab bar only.
 主面板不可删除	The main panel cannot be deleted.
 主题结果不可序列化：{e}	Theme results are not serializable: {e}
 主要	Main
@@ -703,22 +807,29 @@
 转让	Transfer
 转让失败	Transfer failed
 转为文本字段	Convert to text field
+字段{i}	Field {i}
+字段{p0}	Field {p0}
+字段「{p0}」是 AI 字段，不能直接写入	Field "{p0}" is an AI field and cannot be written directly.
 字段不存在：{field_id}	No such field: {field_id}
 字段不是图片类型：{field_id}	Field is not an image type: {field_id}
 字段类型	Field type
 字段名已存在，且改名会让 AI 字段的模板引用歧义	That name already exists, and renaming would make AI field template references ambiguous.
+字段配置已变化，请重新生成	The field config changed; generate again.
 字号	Font size
 字体	Font
 自定义	Custom
 自动恢复	Restore session
 自动检查更新	Check for updates
 最后一个面板不可删除	The last panel cannot be deleted.
+最近仓库列表保存失败：{e}	Failed to save the recent vault list: {e}
 最近打开	Recent
 最近活跃 {time}	Last active {time}
 左侧插入字段	Insert a field to the left
 左右分割	Split horizontally
 作用于当前仓库（{vault}）	Applies to the current vault ({vault})
 Agent 不存在：{agent_id}	No such agent: {agent_id}
+Agent 名称不能为空	Agent name cannot be empty
+Agent 配置读取失败：{e}	Failed to read the Agent config: {e}
 Agent 配置回读解析失败：{e}	Failed to parse the agent config on read-back: {e}
 Agent 配置已损坏：{e}	The agent config is corrupted: {e}
 Agent 清单序列化失败：{e}	Failed to serialize the agent list: {e}
@@ -726,6 +837,8 @@ Agent 提示词读取失败，已取消本次操作：{e}	Failed to read the age
 Agent 提示词读取失败，已取消本次发送：{e}	Failed to read the agent prompt; this send was cancelled: {e}
 Agent 提示词读取失败，已取消重生成：{e}	Failed to read the agent prompt; regeneration was cancelled: {e}
 Agent 提示词读取失败（{file}）：{e}	Failed to read the agent prompt ({file}): {e}
+Agent 已被删除	Agent has been removed
+AI · {p0} · 刚刚修改	AI · {p0} · modified just now
 AI 对话	AI chat
 AI 设置	AI settings
 AI 生成结束：成功 {done} · 失败 {failed} · 跳过 {skipped}{reason}	AI generation finished: {done} ok · {failed} failed · {skipped} skipped{reason}
@@ -733,6 +846,7 @@ AI 生成完成：{done} 格	AI generation finished: {done} cells
 AI 文件操作失败：{e}	AI file operation failed: {e}
 AI 修改未落盘：{e}	AI edits were not saved: {e}
 AI 修改未落盘：{reason}	AI edits were not saved: {reason}
+AI 字段 · {p0}	AI field · {p0}
 AI 字段设置…	AI field settings…
 AI时代下的可无限拓展桌面工作台	An infinitely extensible desktop workbench for the AI era
 API key 迁移密钥链失败，已取消保存：{e}	Failed to migrate the API key to the keychain; save cancelled: {e}

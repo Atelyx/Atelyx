@@ -2,6 +2,7 @@
 //!
 //! 下载经 `atelyx_core::updater`（续传 + sha256）；进度经应用层暂存 + UiTick 刷入常驻通知。
 
+use crate::ui::i18n;
 use std::cmp::Ordering;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -197,7 +198,7 @@ pub fn launch_installer(path: &std::path::Path) -> Result<(), String> {
     if result.0 as usize > 32 {
         Ok(())
     } else {
-        Err(format!("安装器拉起失败（代码 {}）", result.0 as usize))
+        Err(i18n::fmt("安装器拉起失败（代码 {p0}）", &[("p0", &(result.0 as usize).to_string())]))
     }
 }
 

@@ -64,7 +64,7 @@ impl RetryNotice {
             if secs > 0 {
                 format!("{secs}s 后重试（{}/{}）", self.attempt, self.max_attempts)
             } else {
-                format!("正在重试（{}/{}）", self.attempt, self.max_attempts)
+                i18n::fmt("正在重试（{p0}/{p1}）", &[("p0", &(self.attempt).to_string()), ("p1", &(self.max_attempts).to_string())])
             }
         }
     }

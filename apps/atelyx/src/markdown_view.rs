@@ -2,6 +2,7 @@
 //! 块间距 = 源码空行数 × 行高（块级不设外边距）；公式与 raw HTML 降级源码文本，
 //! 独立成段的图片按块渲染（句柄由应用层载入，未载入或行内位置以替代文字占位）。
 
+use crate::ui::i18n;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -1834,7 +1835,7 @@ fn code_body<'a>(code: &str, hit: Option<((usize, usize), f32)>, scale: f32) -> 
                 let name = if alt.is_empty() { path } else { alt };
                 let inner = TextStyle { color: Some(self.pal.muted), ..st };
                 out.push(LineRun {
-                    text: format!("[图片：{name}]"),
+                    text: i18n::fmt("[图片：{name}]", &[("name", &name.to_string())]),
                     src: (*from, *to),
                     st: TextStyle { font: Font { style: iced::font::Style::Italic, ..inner.font }, ..inner },
                     scale: 1.0,
@@ -2018,7 +2019,7 @@ fn code_body<'a>(code: &str, hit: Option<((usize, usize), f32)>, scale: f32) -> 
             None => {
                 let muted = self.pal.muted;
                 container(
-                    text(format!("[图片：{name}]"))
+                    text(i18n::fmt("[图片：{name}]", &[("name", &name.to_string())]))
                         .size(self.base())
                         .font(crate::ui::italic())
                         .color(muted),

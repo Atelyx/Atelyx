@@ -498,7 +498,7 @@ fn on_input(app: &mut App, node_id: &str, event: crate::chat_input::InputEvent) 
         }
         InputEvent::Preedit(preedit) => chat.draft.preedit = text_preedit::normalize(preedit),
         InputEvent::CutFailed => {
-            app.notify(crate::NoticeLevel::Warning, "剪贴板被占用，未剪切（文本已保留）");
+            app.notify(crate::NoticeLevel::Warning, i18n::t("剪贴板被占用，未剪切（文本已保留）"));
         }
         InputEvent::Undo => chat.draft.undo_step(),
         InputEvent::Redo => chat.draft.redo_step(),
@@ -925,20 +925,20 @@ fn send_with(
         restore_inputs(app, node_id, origin, images, refs);
         // 卡内输入区在生成中会换成提示条，面板没有；面板点发送要有反馈
         if origin == SendOrigin::Panel {
-            app.notify(crate::NoticeLevel::Warning, "该会话已有回复进行中，消息未发送");
+            app.notify(crate::NoticeLevel::Warning, i18n::t("该会话已有回复进行中，消息未发送"));
         }
         return Task::none();
     }
     if locked_by_peer(app, node_id) {
         restore_inputs(app, node_id, origin, images, refs);
         if origin == SendOrigin::Panel {
-            app.notify(crate::NoticeLevel::Warning, "对端正在编辑该对话卡，消息未发送");
+            app.notify(crate::NoticeLevel::Warning, i18n::t("对端正在编辑该对话卡，消息未发送"));
         }
         return Task::none();
     }
     if matches!(&app.repo_kind, RepoKind::Space(session) if !session.role.can_write()) {
         restore_inputs(app, node_id, origin, images, refs);
-        app.notify(crate::NoticeLevel::Warning, "只读身份，无法发送");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("只读身份，无法发送"));
         return Task::none();
     }
     if display.is_empty() && images.is_empty() {
@@ -1945,7 +1945,7 @@ pub fn open_in_panel(app: &mut App, node_id: &str) {
         return;
     }
     if !crate::layout_view::window_has_view(app, "aichat") {
-        app.notify(crate::NoticeLevel::Warning, "布局中没有 AI 对话面板，请先在布局中添加");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("布局中没有 AI 对话面板，请先在布局中添加"));
         return;
     }
     let sid = session_id(node_id);

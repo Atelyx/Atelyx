@@ -2679,17 +2679,17 @@ pub(crate) fn ai_pill_row(
         let label = if remote.editing {
             format!("AI · {}", remote.agent_name)
         } else {
-            format!("AI · {} · 刚刚修改", remote.agent_name)
+            i18n::fmt("AI · {p0} · 刚刚修改", &[("p0", &(remote.agent_name).to_string())])
         };
         let tip = if remote.editing {
-            format!("由 {} 的 AI（{}）编辑中", remote.operator_name, remote.agent_name)
+            i18n::fmt("由 {p0} 的 AI（{p1}）编辑中", &[("p0", &(remote.operator_name).to_string()), ("p1", &(remote.agent_name).to_string())])
         } else {
             match &remote.last_edit_summary {
                 Some(summary) => format!(
                     "刚刚由 {} 的 AI（{}）修改：{summary}",
                     remote.operator_name, remote.agent_name
                 ),
-                None => format!("刚刚由 {} 的 AI（{}）修改", remote.operator_name, remote.agent_name),
+                None => i18n::fmt("刚刚由 {p0} 的 AI（{p1}）修改", &[("p0", &(remote.operator_name).to_string()), ("p1", &(remote.agent_name).to_string())]),
             }
         };
         let pill = container(
@@ -4258,9 +4258,9 @@ pub(crate) fn card_effort(app: &App, node_id: &str) -> Option<String> {
 pub(crate) fn role_badge(role: atelyx_core::space_client::SpaceRole) -> Element<'static, Message> {
     use atelyx_core::space_client::SpaceRole;
     let (label, color) = match role {
-        SpaceRole::Owner => ("所有者", pal::accent()),
-        SpaceRole::Editor => ("编辑者", pal::text_secondary()),
-        SpaceRole::Viewer => ("只读", pal::text_muted()),
+        SpaceRole::Owner => (i18n::t("所有者"), pal::accent()),
+        SpaceRole::Editor => (i18n::t("编辑者"), pal::text_secondary()),
+        SpaceRole::Viewer => (i18n::t("只读"), pal::text_muted()),
     };
     mini_badge(label, color)
 }

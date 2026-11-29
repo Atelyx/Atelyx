@@ -529,7 +529,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
                     crate::RepoKind::Space(session) => {
                         // 只读成员不发起无权限写盘（服务端会拒绝并污染通知）
                         if !session.role.can_write() {
-                            app.notify(NoticeLevel::Info, "只读身份，跳过提示词笔记失效清理");
+                            app.notify(NoticeLevel::Info, i18n::t("只读身份，跳过提示词笔记失效清理"));
                         } else {
                             let client = session.client.clone();
                             let space_id = session.space_id.clone();
@@ -721,7 +721,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             }
             let (base_url, key) = provider_test_inputs(app);
             if base_url.trim().is_empty() {
-                app.notify(NoticeLevel::Warning, "先填写 Base URL");
+                app.notify(NoticeLevel::Warning, i18n::t("先填写 Base URL"));
                 return Task::none();
             }
             app.ai.testing = true;
@@ -747,7 +747,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             }
             let (base_url, key) = provider_test_inputs(app);
             if base_url.trim().is_empty() {
-                app.notify(NoticeLevel::Warning, "先填写 Base URL");
+                app.notify(NoticeLevel::Warning, i18n::t("先填写 Base URL"));
                 return Task::none();
             }
             app.ai.fetching = true;
@@ -796,7 +796,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             app.ai.fetched = None;
             app.ai.fetch_error = None;
             let Ok(list) = serde_json::to_value(&providers) else {
-                app.notify(NoticeLevel::Error, "供应商配置序列化失败");
+                app.notify(NoticeLevel::Error, i18n::t("供应商配置序列化失败"));
                 return Task::none();
             };
             // 密钥链条目挂到配置落盘回执清理（写失败保留密钥，恢复供应商后仍可用）
@@ -935,12 +935,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             }
             let name = draft.name.trim();
             if name.is_empty() {
-                app.notify(NoticeLevel::Warning, "Agent 名称不能为空");
+                app.notify(NoticeLevel::Warning, i18n::t("Agent 名称不能为空"));
                 return Task::none();
             }
             let mut agents = app.agents.clone();
             let Some(a) = agents.iter_mut().find(|a| a.id == draft.id) else {
-                app.notify(NoticeLevel::Warning, "Agent 已被删除");
+                app.notify(NoticeLevel::Warning, i18n::t("Agent 已被删除"));
                 return Task::none();
             };
             a.name = name.to_string();
@@ -965,7 +965,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             if let Some(pos) = agents.iter().position(|a| a.id == id) {
                 let copy = vault::AgentConfig {
                     id: format!("agent-{}", nanoid::nanoid!(8)),
-                    name: format!("{} 副本", src.name),
+                    name: i18n::fmt("{p0} 副本", &[("p0", &(src.name).to_string())]),
                     system_prompt_file: src.system_prompt_file.clone(),
                     tools: src.tools.clone(),
                     builtin: None,
@@ -1076,7 +1076,7 @@ fn add_provider(app: &mut App, name: &str, base_url: &str, models: Vec<vault::Va
         api_key: None,
     });
     let Ok(list) = serde_json::to_value(&providers) else {
-        app.notify(NoticeLevel::Error, "供应商配置序列化失败");
+        app.notify(NoticeLevel::Error, i18n::t("供应商配置序列化失败"));
         return Task::none();
     };
     app.repo_config.providers = Some(providers);
@@ -1115,7 +1115,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
     };
     let mut providers = app.repo_config.providers.clone().unwrap_or_default();
     let Some(index) = providers.iter().position(|p| p.id == draft.id) else {
-        app.notify(NoticeLevel::Warning, "供应商已被删除");
+        app.notify(NoticeLevel::Warning, i18n::t("供应商已被删除"));
         restore_sync(app);
         return Task::none();
     };
@@ -1131,7 +1131,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
     let sync = draft.sync_keys;
     let name = draft.name.trim();
     if name.is_empty() {
-        app.notify(NoticeLevel::Warning, "供应商名称不能为空");
+        app.notify(NoticeLevel::Warning, i18n::t("供应商名称不能为空"));
         restore_sync(app);
         return Task::none();
     }
@@ -1178,7 +1178,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
         }
     }
     let Ok(list) = serde_json::to_value(&providers) else {
-        app.notify(NoticeLevel::Error, "供应商配置序列化失败");
+        app.notify(NoticeLevel::Error, i18n::t("供应商配置序列化失败"));
         restore_sync(app);
         return Task::none();
     };
@@ -1253,7 +1253,7 @@ fn save_search(app: &mut App, draft: SearchDraft) -> Task<Message> {
         },
     };
     let Ok(mut value) = serde_json::to_value(&search) else {
-        app.notify(NoticeLevel::Error, "搜索配置序列化失败");
+        app.notify(NoticeLevel::Error, i18n::t("搜索配置序列化失败"));
         return Task::none();
     };
     if !sync {

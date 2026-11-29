@@ -468,7 +468,7 @@ pub fn on_window_open(
         .any(|w| w.plugin_id == plugin_id && w.window_key == params.id && !w.closing);
     if dup {
         app.plugins
-            .resolve_ui_call(request_id, Err(format!("窗口 id 已存在：{}", params.id)));
+            .resolve_ui_call(request_id, Err(i18n::fmt("窗口 id 已存在：{p0}", &[("p0", &(params.id).to_string())])));
         return Task::none();
     }
     let size = iced::Size::new(
@@ -596,7 +596,7 @@ pub fn on_window_update(
 ) -> Task<Message> {
     let Some(os_id) = live_plugin_window(app, &plugin_id, &params.id) else {
         app.plugins
-            .resolve_ui_call(request_id, Err(format!("窗口未打开：{}", params.id)));
+            .resolve_ui_call(request_id, Err(i18n::fmt("窗口未打开：{p0}", &[("p0", &(params.id).to_string())])));
         return Task::none();
     };
     app.plugins.resolve_ui_call(request_id, Ok(()));

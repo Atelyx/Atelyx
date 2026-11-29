@@ -54,7 +54,7 @@ fn config_card<'a>(
     let header = container(
         row![
             icon("bot", 14.0, pal::text_secondary()),
-            text(format!("AI 字段 · {}", field.name))
+            text(i18n::fmt("AI 字段 · {p0}", &[("p0", &(field.name).to_string())]))
                 .size(pal::fs_body())
                 .color(pal::text_primary())
                 .font(crate::ui::bold()),

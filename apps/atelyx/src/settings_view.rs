@@ -1,6 +1,7 @@
 //! 设置整页：左栏分组导航（应用级 / 仓库级 / 关于）+ 右侧分区内容（本模块或 `settings_view/` 子模块）。
 //! 分区只渲染表单，配置真源在 `App.global`（应用级）与仓库 `VaultConfig`（仓库级）。
 
+use crate::ui::i18n;
 use std::borrow::Cow;
 
 use iced::widget::{button, column, container, row, space};
@@ -13,7 +14,7 @@ use crate::ui::controls;
 use crate::ui::icon::{icon, icon_stroke};
 use crate::ui::palette as pal;
 use crate::ui::scroll;
-use crate::ui::{bold, i18n, mono, text};
+use crate::ui::{bold, mono, text};
 use crate::{App, Message};
 
 mod about;
@@ -484,17 +485,17 @@ fn tab_meta(tab: &str, app: &App) -> (String, bool, String) {
         return (title, false, i18n::t("由插件提供").to_string());
     }
     let (title, repo_level, desc) = match tab {
-        "general" => ("通用", false, app_desc),
-        "collab" => ("多人协作", false, app_desc),
-        "editorPrefs" => ("编辑器", false, app_desc),
-        "shortcuts" => ("快捷键", false, app_desc),
-        "plugins" => ("插件", false, app_desc),
-        "ai" => ("AI 设置", true, vault_desc),
-        "files" => ("文件与路径", true, vault_desc),
-        "workspace" => ("工作区", true, vault_desc),
-        "editor" => ("编辑器", true, vault_desc),
-        "about" => ("关于", false, i18n::t("版本 · 检查更新 · 项目主页").to_string()),
-        _ => ("设置", false, String::new()),
+        "general" => (i18n::t("通用"), false, app_desc),
+        "collab" => (i18n::t("多人协作"), false, app_desc),
+        "editorPrefs" => (i18n::t("编辑器"), false, app_desc),
+        "shortcuts" => (i18n::t("快捷键"), false, app_desc),
+        "plugins" => (i18n::t("插件"), false, app_desc),
+        "ai" => (i18n::t("AI 设置"), true, vault_desc),
+        "files" => (i18n::t("文件与路径"), true, vault_desc),
+        "workspace" => (i18n::t("工作区"), true, vault_desc),
+        "editor" => (i18n::t("编辑器"), true, vault_desc),
+        "about" => (i18n::t("关于"), false, i18n::t("版本 · 检查更新 · 项目主页").to_string()),
+        _ => (i18n::t("设置"), false, String::new()),
     };
     (i18n::t(title).to_string(), repo_level, desc)
 }

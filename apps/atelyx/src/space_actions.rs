@@ -3832,7 +3832,7 @@ fn on_remote_canvas_patch(
     ref_paths.sort();
     ref_paths.dedup();
     if editing_closed {
-        app.notify(crate::NoticeLevel::Info, "协作者更新了正在编辑的文本卡，已退出编辑");
+        app.notify(crate::NoticeLevel::Info, i18n::t("协作者更新了正在编辑的文本卡，已退出编辑"));
     }
     crate::canvas_chat::sync_card_chats(app);
     if !conversation_ids.is_empty() {

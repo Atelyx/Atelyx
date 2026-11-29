@@ -835,7 +835,7 @@ fn on_log(app: &mut App, msg: PluginsMsg) -> Task<Message> {
             }
         }
         PluginsMsg::CopyLogPath(path) => {
-            app.notify(NoticeLevel::Success, "已复制日志路径");
+            app.notify(NoticeLevel::Success, i18n::t("已复制日志路径"));
             iced::clipboard::write(path).map(|_: ()| Message::Noop)
         }
         PluginsMsg::LogLoaded { id, seq, result } => {
@@ -1179,10 +1179,7 @@ fn on_vault_write(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                                 let meta = std::fs::metadata(&source)
                                     .map_err(|e| i18n::fmt("读取导入源失败：{e}", &[("e", &e.to_string())]))?;
                                 if meta.len() > SPACE_MAX_FILE_BYTES as u64 {
-                                    return Err(format!(
-                                        "文件超过协作空间单文件上限（{} MiB）",
-                                        SPACE_MAX_FILE_BYTES / 1024 / 1024
-                                    ));
+                                    return Err(i18n::fmt("文件超过协作空间单文件上限（{p0} MiB）", &[("p0", &(SPACE_MAX_FILE_BYTES / 1024 / 1024).to_string())]));
                                 }
                                 std::fs::read(&source).map_err(|e| i18n::fmt("读取导入源失败：{e}", &[("e", &e.to_string())]))
                             })
@@ -1408,7 +1405,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
         }
         PluginsMsg::HistoryDay { request_id, params } => {
             let Some(day) = atelyx_core::date::parse_day(&params.day) else {
-                return resolve_vault(app, request_id, Err(format!("日期非法：{}", params.day)));
+                return resolve_vault(app, request_id, Err(i18n::fmt("日期非法：{p0}", &[("p0", &(params.day).to_string())])));
             };
             // 聚合缓存在手即答；缺失则挂起并等下一次落地回填（未在途才发起）
             if let Some(cached) = &app.repo_history {
@@ -1435,7 +1432,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                     return Err("未打开仓库".to_string());
                 }
                 let kind = crate::repohistory_view::parse_kind(&params.kind)
-                    .ok_or_else(|| format!("未知的历史类型：{}", params.kind))?;
+                    .ok_or_else(|| i18n::fmt("未知的历史类型：{p0}", &[("p0", &(params.kind).to_string())]))?;
                 let file = vault::validate_plugin_path(&params.file)?;
                 // 历史弹层挂在工作区窗口上：插件窗口没有工作区 chrome
                 let window = app
@@ -2334,9 +2331,9 @@ fn notify_installed(app: &mut App, outcome: &InstallOutcome, done: &str) {
 /// 市场安装 / 更新完成提示（新装不自动启用，更新按启用态由宿主重启）。
 fn notify_market(app: &mut App, done: &MarketOutcome) {
     let head = if done.update {
-        format!("已更新 {} 到 v{}", done.result.id, done.version)
+        i18n::fmt("已更新 {p0} 到 v{p1}", &[("p0", &(done.result.id).to_string()), ("p1", &(done.version).to_string())])
     } else {
-        format!("已安装 {} v{}", done.result.id, done.version)
+        i18n::fmt("已安装 {p0} v{p1}", &[("p0", &(done.result.id).to_string()), ("p1", &(done.version).to_string())])
     };
     let (level, text) = match &done.result.start_error {
         Some(err) => (
@@ -2598,7 +2595,7 @@ fn market_card(
     }
     if let Some(installed) = installed {
         header = header.push(controls::badge(
-            format!("已安装 v{}", installed.version),
+            i18n::fmt("已安装 v{p0}", &[("p0", &(installed.version).to_string())]),
             pal::bg_tertiary(),
             pal::text_secondary(),
         ));
@@ -2813,8 +2810,8 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
     let mut rows: Vec<Element<'static, Message>> = vec![
         meta_row(i18n::t("版本"), summary.version.clone()),
         meta_row(i18n::t("协议"), format!("apiVersion {}", summary.api_version)),
-        meta_row(i18n::t("界面绘制"), format!("{} 次", summary.draws)),
-        meta_row(i18n::t("未声明调用"), format!("{} 条", summary.undeclared)),
+        meta_row(i18n::t("界面绘制"), i18n::fmt("{p0} 次", &[("p0", &(summary.draws).to_string())])),
+        meta_row(i18n::t("未声明调用"), i18n::fmt("{p0} 条", &[("p0", &(summary.undeclared).to_string())])),
     ];
     let mut flags: Vec<&str> = Vec::new();
     if summary.singleton {
@@ -3134,7 +3131,7 @@ fn panel(content: Element<'static, Message>, height: f32) -> Element<'static, Me
 fn install_confirm_modal(ask: &MarketInstallAsk) -> Element<'static, Message> {
     let header = row![
         icon("alert", 14.0, pal::warning()),
-        text(format!("安装「{}」", ask.name))
+        text(i18n::fmt("安装「{p0}」", &[("p0", &(ask.name).to_string())]))
             .size(pal::fs_body())
             .color(pal::text_primary())
             .font(bold()),
@@ -3146,10 +3143,7 @@ fn install_confirm_modal(ask: &MarketInstallAsk) -> Element<'static, Message> {
         .padding(12.0)
         .push(header)
         .push(
-            text(format!(
-                "第三方插件未经官方审查，可读写你的文件、运行程序、联网（{}）。仅从你信任的来源安装。",
-                ask.repo
-            ))
+            text(i18n::fmt("第三方插件未经官方审查，可读写你的文件、运行程序、联网（{p0}）。仅从你信任的来源安装。", &[("p0", &(ask.repo).to_string())]))
             .size(pal::fs_caption())
             .color(pal::text_secondary()),
         )
@@ -3200,11 +3194,11 @@ fn stacked_card(rows: Vec<Element<'static, Message>>) -> Element<'static, Messag
 
 fn status_label(status: &PluginStatus) -> (&'static str, iced::Color) {
     match status {
-        PluginStatus::Stopped => ("未运行", pal::text_muted()),
-        PluginStatus::Running => ("运行中", pal::success()),
-        PluginStatus::Restarting => ("重启中", pal::warning()),
-        PluginStatus::CircuitBroken => ("已熔断", pal::danger()),
-        PluginStatus::Failed(_) => ("失败", pal::danger()),
+        PluginStatus::Stopped => (i18n::t("未运行"), pal::text_muted()),
+        PluginStatus::Running => (i18n::t("运行中"), pal::success()),
+        PluginStatus::Restarting => (i18n::t("重启中"), pal::warning()),
+        PluginStatus::CircuitBroken => (i18n::t("已熔断"), pal::danger()),
+        PluginStatus::Failed(_) => (i18n::t("失败"), pal::danger()),
     }
 }
 

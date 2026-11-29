@@ -191,7 +191,7 @@ pub fn insert_ref(app: &mut App, field_id: &str) {
 /// 保存草稿：允许留下未填项（配置可先存下，缺项在生成 / 更新时再报错）。
 pub fn save_draft(app: &mut App) -> Task<Message> {
     if matches!(&app.repo_kind, RepoKind::Space(space) if !space.role.can_write()) {
-        app.notify(crate::ui::notify::Level::Warning, "只读身份，无法修改 AI 字段");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("只读身份，无法修改 AI 字段"));
         return Task::none();
     }
     let Some(session) = app.table.as_ref() else { return Task::none() };
@@ -230,7 +230,7 @@ pub fn save_draft(app: &mut App) -> Task<Message> {
         }
     }
     if stopped {
-        app.notify(crate::ui::notify::Level::Warning, "配置已更新，进行中的生成已停止");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("配置已更新，进行中的生成已停止"));
     }
     if let Some(session) = app.table.as_mut() {
         session.view.ai.draft = None;
@@ -287,12 +287,12 @@ pub fn start_filtered(app: &mut App, field_id: &str, filter: ai::AiRowFilter) ->
 /// 指定行生成。
 pub fn start_rows(app: &mut App, field_id: &str, rows: Vec<String>) -> Task<Message> {
     if matches!(&app.repo_kind, RepoKind::Space(space) if !space.role.can_write()) {
-        app.notify(crate::ui::notify::Level::Warning, "只读身份，无法生成");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("只读身份，无法生成"));
         return Task::none();
     }
     let Some(session) = app.table.as_ref() else { return Task::none() };
     if session.view.ai.batch.is_some() {
-        app.notify(crate::ui::notify::Level::Warning, "上一批还在生成，先停止再试");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("上一批还在生成，先停止再试"));
         return Task::none();
     }
     let Some(field) = session.data.fields.iter().find(|f| f.id == field_id) else {
@@ -317,7 +317,7 @@ pub fn start_rows(app: &mut App, field_id: &str, rows: Vec<String>) -> Task<Mess
         })
         .collect();
     if rows.is_empty() {
-        app.notify(crate::ui::notify::Level::Warning, "引用的列为空，未生成");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("引用的列为空，未生成"));
         return Task::none();
     }
     let config = match field.ai.clone() {
@@ -333,7 +333,7 @@ pub fn start_rows(app: &mut App, field_id: &str, rows: Vec<String>) -> Task<Mess
         AiSystem::Note { path } => match &app.repo_kind {
             RepoKind::Local => {
                 let Some(root) = app.vault.root().ok() else {
-                    app.notify(crate::ui::notify::Level::Error, "仓库未打开，无法读取系统提示词笔记");
+                    app.notify(crate::ui::notify::Level::Error, i18n::t("仓库未打开，无法读取系统提示词笔记"));
                     return Task::none();
                 };
                 match vault::read_note(&root, path) {
@@ -402,7 +402,7 @@ pub fn on_system_ready(app: &mut App, gen: u64, path: String, result: Result<Str
         .and_then(|field| field.ai.as_ref())
         .is_some_and(|config| ai::same_output_config(config, &pending.config));
     if !same_config {
-        app.notify(crate::ui::notify::Level::Warning, "字段配置已变化，请重新生成");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("字段配置已变化，请重新生成"));
         return Task::none();
     }
     match result {
@@ -446,7 +446,7 @@ pub fn launch(app: &mut App, field_id: &str, rows: Vec<String>, system: Option<S
     };
     let max_tokens = atelyx_core::ai::table_field::MAX_TOKENS;
     let Some(client) = atelyx_core::ai::agent::aid_client(&run.base_url) else {
-        app.notify(crate::ui::notify::Level::Error, "无法建立模型连接，请检查网络或供应商地址");
+        app.notify(crate::ui::notify::Level::Error, i18n::t("无法建立模型连接，请检查网络或供应商地址"));
         return Task::none();
     };
     let system = system.map(|text| text.chars().take(SYSTEM_NOTE_CHAR_CAP).collect::<String>());
@@ -856,9 +856,9 @@ pub fn stop(app: &mut App) {
         }
     };
     if finished {
-        app.notify(crate::ui::notify::Level::Warning, "已停止生成");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("已停止生成"));
     } else {
-        app.notify(crate::ui::notify::Level::Warning, "正在停止：在途请求返回后丢弃");
+        app.notify(crate::ui::notify::Level::Warning, i18n::t("正在停止：在途请求返回后丢弃"));
     }
 }
 
@@ -1077,7 +1077,7 @@ pub fn on_prompt_input(app: &mut App, event: chat_input::InputEvent) {
     use chat_input::InputEvent;
     // 剪切未写入剪贴板要出声：模板面没有独立提示位，统一走应用级提示
     if matches!(event, InputEvent::CutFailed) {
-        app.notify(crate::NoticeLevel::Warning, "剪贴板被占用，未剪切（文本已保留）");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("剪贴板被占用，未剪切（文本已保留）"));
         return;
     }
     edit_draft(app, |draft| match event {

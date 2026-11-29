@@ -889,7 +889,7 @@ fn load_global_boot() -> (global_config::GlobalConfig, Option<String>) {
     match global_config::read_global_config(&path) {
         Ok((config, backup)) => (
             config,
-            backup.map(|name| format!("全局配置损坏，已留档为 {name}；最近仓库列表已重置")),
+            backup.map(|name| i18n::fmt("全局配置损坏，已留档为 {name}；最近仓库列表已重置", &[("name", &name.to_string())])),
         ),
         Err(e) => (global_config::GlobalConfig::default(), Some(e)),
     }
@@ -3835,7 +3835,7 @@ impl App {
                     ));
                 }
                 if self.ui.last_note_file.is_none() && self.table.is_none() && self.canvas.is_none() {
-                    self.notify(NoticeLevel::Warning, "没有打开的文件");
+                    self.notify(NoticeLevel::Warning, i18n::t("没有打开的文件"));
                 }
                 task
             }
@@ -3963,7 +3963,7 @@ impl App {
                         if self.note_text != disk {
                             // 外部改动已并入落盘结果且本端无在途输入：采纳磁盘事实
                             space_actions::apply_remote_text(self, disk.clone());
-                            self.notify(NoticeLevel::Info, "已合并外部修改");
+                            self.notify(NoticeLevel::Info, i18n::t("已合并外部修改"));
                         }
                         self.dirty = false;
                         self.settle_history_restore(true);
@@ -3980,11 +3980,11 @@ impl App {
                         SaveReason::Flush if clean => self.after_any_flush(),
                         SaveReason::Flush => self.submit_save(SaveReason::Flush),
                         SaveReason::Manual if clean => {
-                            self.notify(NoticeLevel::Success, "已保存");
+                            self.notify(NoticeLevel::Success, i18n::t("已保存"));
                             Task::none()
                         }
                         SaveReason::Manual => {
-                            self.notify(NoticeLevel::Info, "保存完成，期间有新修改");
+                            self.notify(NoticeLevel::Info, i18n::t("保存完成，期间有新修改"));
                             Task::none()
                         }
                         SaveReason::AutoSave => Task::none(),
@@ -4050,7 +4050,7 @@ impl App {
             Message::NoteMode(mode) => {
                 // 只读身份只允许留在只读档：编辑档会启用撤销栈与写盘链，入口层面直接拦下
                 if mode != NoteMode::Read && self.note_readonly() {
-                    self.notify(NoticeLevel::Warning, "当前身份为只读，无法编辑");
+                    self.notify(NoticeLevel::Warning, i18n::t("当前身份为只读，无法编辑"));
                     return Task::none();
                 }
                 match mode {
@@ -4127,7 +4127,7 @@ impl App {
                     self.notify_throttled(
                         &format!("backlinks:{rel}:{e}"),
                         NoticeLevel::Warning,
-                        format!("反链索引不可用：{e}"),
+                        i18n::fmt("反链索引不可用：{e}", &[("e", &e.to_string())]),
                     );
                 }
                 Task::none()
@@ -4146,7 +4146,7 @@ impl App {
                     self.notify_throttled(
                         &format!("tags:{e}"),
                         NoticeLevel::Warning,
-                        format!("标签索引不可用：{e}"),
+                        i18n::fmt("标签索引不可用：{e}", &[("e", &e.to_string())]),
                     );
                 }
                 Task::none()
@@ -4239,7 +4239,7 @@ impl App {
                 if gen == self.epoch() {
                     match result {
                         Ok(notes) => self.prompt_notes = notes,
-                        Err(e) => self.notify(NoticeLevel::Error, format!("保存提示词笔记失败：{e}")),
+                        Err(e) => self.notify(NoticeLevel::Error, i18n::fmt("保存提示词笔记失败：{e}", &[("e", &e.to_string())])),
                     }
                 }
                 Task::none()
@@ -4247,7 +4247,7 @@ impl App {
             Message::ToggleTask(item_from) => {
                 if self.note_readonly() {
                     // 只读档任务框仍是可点样式：点了要有反馈，不能静默无反应
-                    self.notify(NoticeLevel::Warning, "只读身份，任务改动不会写入空间");
+                    self.notify(NoticeLevel::Warning, i18n::t("只读身份，任务改动不会写入空间"));
                     return Task::none();
                 }
                 if let Some((next, at)) = markdown_edit::toggle_task(self.edit_body(), item_from) {
@@ -4273,11 +4273,11 @@ impl App {
                 Task::none()
             }
             Message::CopyCode(code) => {
-                self.notify(NoticeLevel::Success, "已复制代码");
+                self.notify(NoticeLevel::Success, i18n::t("已复制代码"));
                 iced::clipboard::write(code)
             }
             Message::CopyText(value) => {
-                self.notify(NoticeLevel::Success, "已复制");
+                self.notify(NoticeLevel::Success, i18n::t("已复制"));
                 iced::clipboard::write(value)
             }
             Message::NoteTitleRenameStart(window) => {
@@ -4383,11 +4383,11 @@ impl App {
                 }
                 match result {
                     Err(e) => {
-                        self.notify(NoticeLevel::Error, format!("画布回滚失败：{e}"));
+                        self.notify(NoticeLevel::Error, i18n::fmt("画布回滚失败：{e}", &[("e", &e.to_string())]));
                         Task::none()
                     }
                     Ok(()) => {
-                        self.notify(NoticeLevel::Success, "已回滚");
+                        self.notify(NoticeLevel::Success, i18n::t("已回滚"));
                         // 打开中的画布随磁盘事实重读会话（回滚直写不经会话链）
                         let mut task = Task::none();
                         if self.ui.last_canvas_file.as_deref() == Some(rel.as_str()) {
@@ -4400,7 +4400,7 @@ impl App {
             }
             Message::HistoryRecorded(gen, err) => {
                 if let Some(e) = err {
-                    self.notify(NoticeLevel::Error, format!("历史版本记录失败：{e}"));
+                    self.notify(NoticeLevel::Error, i18n::fmt("历史版本记录失败：{e}", &[("e", &e.to_string())]));
                 }
                 // 侧文件有新版本：面板聚合缓存失效，下个 tick 重取（展示中）；日历活动密度一并失效
                 self.repo_history = None;
@@ -4687,7 +4687,7 @@ impl App {
                 let mut panels = Vec::new();
                 layout::collect_panels(&tree, &mut panels);
                 let Some(panel_id) = panels.first().map(|p| p.node_id().to_string()) else {
-                    self.notify(NoticeLevel::Warning, "当前布局无面板，先分割出面板");
+                    self.notify(NoticeLevel::Warning, i18n::t("当前布局无面板，先分割出面板"));
                     return Task::none();
                 };
                 self.apply(LayoutOp::DockIntoPanel { panel_id, tab_id, index: None })
@@ -4750,7 +4750,7 @@ impl App {
                             .active_scene()
                             .and_then(|s| layout::renamed_layout_name(s, &id, &r.value))
                         else {
-                            self.notify(NoticeLevel::Warning, "布局名称不能为空");
+                            self.notify(NoticeLevel::Warning, i18n::t("布局名称不能为空"));
                             return Task::none();
                         };
                         // 名称未变 = 只退出编辑，不写盘
@@ -4760,7 +4760,7 @@ impl App {
                         if final_name != r.value.trim() {
                             self.notify(
                                 NoticeLevel::Warning,
-                                format!("已有同名布局，已重命名为「{final_name}」"),
+                                i18n::fmt("已有同名布局，已重命名为「{final_name}」", &[("final_name", &final_name.to_string())]),
                             );
                         }
                         self.apply(LayoutOp::RenameLayout { id, name: final_name })
@@ -4833,7 +4833,7 @@ impl App {
                     )
                     .chain(lazy),
                     Err(e) => {
-                        self.notify(NoticeLevel::Error, format!("布局序列化失败：{e}"));
+                        self.notify(NoticeLevel::Error, i18n::fmt("布局序列化失败：{e}", &[("e", &e.to_string())]));
                         lazy
                     }
                 }
@@ -4842,7 +4842,7 @@ impl App {
             Message::PersistDone(Err(e)) => {
                 // 写盘失败回到脏态，下个周期重试
                 self.persist_dirty = true;
-                self.notify(NoticeLevel::Error, format!("布局落盘失败：{e}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("布局落盘失败：{e}", &[("e", &e.to_string())]));
                 Task::none()
             }
             Message::SceneDeleteAsk(id) => {
@@ -4930,12 +4930,12 @@ impl App {
                         Some(doc_text) if doc_text != text => {
                             // 本端有未落盘改动时草稿优先：重载不得回退正在输入的内容
                             if self.dirty {
-                                self.notify(NoticeLevel::Info, "笔记有未保存改动，已保留本端内容");
+                                self.notify(NoticeLevel::Info, i18n::t("笔记有未保存改动，已保留本端内容"));
                                 return Task::none();
                             }
                             let base = self.space_note_flushed.clone().unwrap_or_default();
                             if atelyx_core::merge3::merge3_conflict(&base, &doc_text, &text) {
-                                self.notify(NoticeLevel::Warning, "该笔记有并发修改，已保留本端内容");
+                                self.notify(NoticeLevel::Warning, i18n::t("该笔记有并发修改，已保留本端内容"));
                                 return Task::none();
                             }
                             atelyx_core::merge3::merge3(
@@ -4970,7 +4970,7 @@ impl App {
                 self.reset_note_media();
                 self.refresh_preview();
                 self.refresh_edit();
-                self.notify(NoticeLevel::Success, "已打开");
+                self.notify(NoticeLevel::Success, i18n::t("已打开"));
                 // 同文件重载合流后把文档静默对齐到正文（远端已在文档里的差分保持在场，不重播上行）
                 if self.note_collab_file.as_deref() == Some(rel.as_str()) {
                     let aligned = self.note_text.clone();
@@ -5022,7 +5022,7 @@ impl App {
             }
             Message::FileCount(_, Err(e)) => {
                 self.file_count = None;
-                self.notify(NoticeLevel::Error, format!("统计文件失败：{e}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("统计文件失败：{e}", &[("e", &e.to_string())]));
                 Task::none()
             }
             Message::FileTreeRefresh => {
@@ -5061,7 +5061,7 @@ impl App {
                         let old_name = to.rsplit('/').next().unwrap_or(to);
                         let new_name = final_rel.rsplit('/').next().unwrap_or(&final_rel);
                         self.rename_notice = Some(layout_view::RenameNotice {
-                            text: format!("「{old_name}」已存在，已重命名为「{new_name}」"),
+                            text: i18n::fmt("「{old_name}」已存在，已重命名为「{new_name}」", &[("old_name", &old_name.to_string()), ("new_name", &new_name.to_string())]),
                             at: Instant::now(),
                             at_title: self.rename_origin_at_title,
                         });
@@ -5077,12 +5077,12 @@ impl App {
                                 "已移到根目录".to_string()
                             } else {
                                 let name = dir.rsplit('/').next().unwrap_or(&dir);
-                                format!("已移到「{name}」")
+                                i18n::fmt("已移到「{name}」", &[("name", &name.to_string())])
                             },
                         );
                     }
                 } else {
-                    self.notify(NoticeLevel::Success, "完成");
+                    self.notify(NoticeLevel::Success, i18n::t("完成"));
                 }
                 // 宿主发起的文件操作成功后广播（改名按去重后的实际落点；原地改名不重复告知）
                 match &follow {
@@ -5184,7 +5184,7 @@ impl App {
                 Task::none()
             }
             Message::ChildrenLoaded(_, _, Err(e)) => {
-                self.notify(NoticeLevel::Error, format!("读取目录失败：{e}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("读取目录失败：{e}", &[("e", &e.to_string())]));
                 Task::none()
             }
             Message::SetSort(key) => {
@@ -5368,7 +5368,7 @@ impl App {
                 } else {
                     rel
                 };
-                self.notify(NoticeLevel::Success, "已复制路径");
+                self.notify(NoticeLevel::Success, i18n::t("已复制路径"));
                 iced::clipboard::write(text)
             }
             Message::ExpandAllToggle => {
@@ -5420,7 +5420,7 @@ impl App {
                     return Task::none();
                 }
                 self.expand_pending = self.expand_pending.saturating_sub(1);
-                self.notify(NoticeLevel::Error, format!("读取目录失败：{e}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("读取目录失败：{e}", &[("e", &e.to_string())]));
                 Task::none()
             }
             Message::RenamePressInside => {
@@ -5568,7 +5568,7 @@ impl App {
             Message::AutostartToggle => {
                 let target = !self.autostart_enabled.unwrap_or_else(autostart::enabled);
                 if let Err(e) = autostart::set_enabled(target) {
-                    self.notify(NoticeLevel::Error, format!("设置开机自启失败：{e}"));
+                    self.notify(NoticeLevel::Error, i18n::fmt("设置开机自启失败：{e}", &[("e", &e.to_string())]));
                 }
                 // 回读系统真实状态：写失败时开关不虚报
                 self.autostart_enabled = Some(autostart::enabled());
@@ -5668,7 +5668,7 @@ impl App {
                 if gen != self.epoch() {
                     return Task::none();
                 }
-                self.notify(NoticeLevel::Error, format!("保存配置失败：{e}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("保存配置失败：{e}", &[("e", &e.to_string())]));
                 Task::none()
             }
             Message::ConfigSaved(gen, Ok(())) => {
@@ -5678,7 +5678,7 @@ impl App {
                 // 供应商删除挂起的密钥链清理：配置落盘成功才执行（失败保留原状）
                 if let Some((scope, id)) = self.ai.provider_key_delete_pending.take() {
                     if let Err(e) = credentials::delete_provider_key(&scope, &id) {
-                        self.notify(NoticeLevel::Warning, format!("密钥链清理失败：{e}"));
+                        self.notify(NoticeLevel::Warning, i18n::fmt("密钥链清理失败：{e}", &[("e", &e.to_string())]));
                     }
                 }
                 Task::none()
@@ -5698,7 +5698,7 @@ impl App {
                 if gen == self.epoch() {
                     match result {
                         Ok(colors) => self.folder_colors = colors,
-                        Err(e) => self.notify(NoticeLevel::Error, format!("保存文件夹颜色失败：{e}")),
+                        Err(e) => self.notify(NoticeLevel::Error, i18n::fmt("保存文件夹颜色失败：{e}", &[("e", &e.to_string())])),
                     }
                 }
                 Task::none()
@@ -5757,13 +5757,13 @@ impl App {
                                 }
                             }
                         }
-                        Err(e) => self.notify(NoticeLevel::Error, format!("Agent 配置读取失败：{e}")),
+                        Err(e) => self.notify(NoticeLevel::Error, i18n::fmt("Agent 配置读取失败：{e}", &[("e", &e.to_string())])),
                     }
                 }
                 Task::none()
             }
             Message::GlobalSaved(Err(e)) => {
-                self.notify(NoticeLevel::Error, format!("最近仓库列表保存失败：{e}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("最近仓库列表保存失败：{e}", &[("e", &e.to_string())]));
                 Task::none()
             }
             Message::GlobalSaved(Ok(())) => Task::none(),
@@ -5797,7 +5797,7 @@ impl App {
                     None => iced::exit(),
                 },
                 tray::TrayEvent::Unavailable(reason) => {
-                    self.notify(NoticeLevel::Warning, format!("系统托盘：{reason}"));
+                    self.notify(NoticeLevel::Warning, i18n::fmt("系统托盘：{reason}", &[("reason", &reason.to_string())]));
                     Task::none()
                 }
             },
@@ -5933,7 +5933,7 @@ impl App {
                     .any(|s| s.server_url == server_url && s.space_id == space_id);
                 self.global.remove_space(&server_url, &space_id);
                 if !in_recents {
-                    self.notify(NoticeLevel::Info, "该空间来自服务器账号，列表展示不受影响");
+                    self.notify(NoticeLevel::Info, i18n::t("该空间来自服务器账号，列表展示不受影响"));
                 }
                 self.save_global()
             }
@@ -5961,7 +5961,7 @@ impl App {
                     return Task::none();
                 }
                 ai_edit::end_presence(self);
-                self.notify(NoticeLevel::Error, format!("AI 修改未落盘：{reason}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("AI 修改未落盘：{reason}", &[("reason", &reason.to_string())]));
                 // 失败时打开面可能与磁盘事实不一致：按容器重取当前表格 / 画布 / 整树
                 match self.repo_kind {
                     RepoKind::Space(_) => space_actions::refresh_space_tree(self),
@@ -6173,7 +6173,7 @@ impl App {
             Message::Noop => Task::none(),
             Message::NotImplemented(what) => {
                 self.dismiss_popup();
-                self.notify(NoticeLevel::Info, format!("「{what}」尚未实现"));
+                self.notify(NoticeLevel::Info, i18n::fmt("「{what}」尚未实现", &[("what", &what.to_string())]));
                 Task::none()
             }
             Message::NoteNotice(text) => {
@@ -6399,7 +6399,7 @@ impl App {
             // 内置文档只在主窗口承载：拖出窗口不放行（撕出新窗口只接工具视图）。
             // 主要面板投影标签都是文档视图，由这一条覆盖。
             if layout::is_builtin_doc_view(&d.view) {
-                self.notify(NoticeLevel::Info, "文档只能留在主窗口内");
+                self.notify(NoticeLevel::Info, i18n::t("文档只能留在主窗口内"));
                 return Task::none();
             }
             let bounds = WindowBounds {
@@ -6433,7 +6433,7 @@ impl App {
             .then(|| layout_view::tab_index_at(&h.zone, d.current.x, scroll_x));
         // 内置文档只在主窗口承载（撕裂窗口按活动会话渲染，标签会显示成别的文件）
         if h.zone.detached_id.is_some() && layout::is_builtin_doc_view(&d.view) {
-            self.notify(NoticeLevel::Info, "文档只能留在主窗口内");
+            self.notify(NoticeLevel::Info, i18n::t("文档只能留在主窗口内"));
             return Task::none();
         }
         // 主面板投影标签：拖动只重排集合（不换布局、不产生副本），丢到别处说明原因
@@ -6446,7 +6446,7 @@ impl App {
                     return self.reorder_projection(&d.tab_id, to_index);
                 }
             }
-            self.notify(NoticeLevel::Info, "主面板标签是打开文件集合的投影，只在标签条内调整顺序");
+            self.notify(NoticeLevel::Info, i18n::t("主面板标签是打开文件集合的投影，只在标签条内调整顺序"));
             return Task::none();
         }
         // 四边缘 = 分割落点（仅主窗口面板；撕裂窗口整体 = 加标签）
@@ -6888,11 +6888,11 @@ impl App {
             return space_actions::space_submit_save(self, reason);
         }
         let Some(rel) = self.ui.last_note_file.clone() else {
-            self.notify(NoticeLevel::Warning, "没有打开的文件");
+            self.notify(NoticeLevel::Warning, i18n::t("没有打开的文件"));
             return Task::none();
         };
         let Ok(root) = self.vault.root() else {
-            self.notify(NoticeLevel::Warning, "仓库未打开");
+            self.notify(NoticeLevel::Warning, i18n::t("仓库未打开"));
             return Task::none();
         };
         let gen = self.epoch();
@@ -6910,7 +6910,7 @@ impl App {
                     }
                 }
                 SaveReason::Manual => {
-                    self.notify(NoticeLevel::Info, "正在写入，完成后自动保存新改动");
+                    self.notify(NoticeLevel::Info, i18n::t("正在写入，完成后自动保存新改动"));
                 }
                 SaveReason::AutoSave => {}
             }
@@ -6973,14 +6973,14 @@ impl App {
         }
         let key = (self.epoch(), rel.clone());
         if self.note_save_inflight.contains(&key) || self.space_note_save_inflight.contains(&key) {
-            self.notify(NoticeLevel::Info, "正在保存，请稍后再放弃");
+            self.notify(NoticeLevel::Info, i18n::t("正在保存，请稍后再放弃"));
             return Task::none();
         }
         // 失败记账与待续 Flush 作废：重载落地前不得把即将放弃的草稿再提交一次
         clear_save_failure(&mut self.save_retry, &rel);
         self.note_save_flush_queued.retain(|entry| entry != &key);
         self.space_note_save_flush_queued.retain(|entry| entry != &key);
-        self.notify(NoticeLevel::Info, "已放弃本地改动，正在载入最新内容");
+        self.notify(NoticeLevel::Info, i18n::t("已放弃本地改动，正在载入最新内容"));
         // 重开同一文件 = 以最新正文重建；脏态、错误位与挂起动作的收尾见载入回执
         self.begin_note_load(&rel)
     }
@@ -7122,7 +7122,7 @@ impl App {
             self.global.bump_vault(&root.to_string_lossy(), &name, now_secs());
         }
         self.vault_switch_target = None;
-        self.notify(NoticeLevel::Success, "仓库已打开");
+        self.notify(NoticeLevel::Success, i18n::t("仓库已打开"));
         // 运行中切换：当前打开的笔记 / 表格 / 画布一并关闭（保存已由 gate 完成），
         // 「上次打开」记录随之清除，进入新仓库为未打开态
         if !from_boot {
@@ -7248,7 +7248,7 @@ impl App {
     pub(crate) fn save_global_now(&mut self) {
         let Some(path) = global_config_path() else { return };
         if let Err(e) = global_config::write_global_config(&path, &self.global) {
-            self.notify(NoticeLevel::Error, format!("保存全局配置失败：{e}"));
+            self.notify(NoticeLevel::Error, i18n::fmt("保存全局配置失败：{e}", &[("e", &e.to_string())]));
         }
     }
 
@@ -7550,7 +7550,7 @@ impl App {
         if layout::find_panel(&layout::active_layout(&self.ui).tree, panel_id)
             .is_some_and(|tabs| tabs.iter().any(|t| self.is_plugin_doc_view(&t.view)))
         {
-            self.notify(NoticeLevel::Info, "先把插件文档移出面板再设为主面板");
+            self.notify(NoticeLevel::Info, i18n::t("先把插件文档移出面板再设为主面板"));
             return Task::none();
         }
         let resolved = open_route::layout_doc_paths(self);
@@ -7877,7 +7877,7 @@ impl App {
                 // 表格：快照 = TableFile JSON；解析失败静默放弃（历史尽力而为）
                 let Ok(table) = serde_json::from_str::<atelyx_core::vault::TableFile>(&version.content)
                 else {
-                    self.notify(NoticeLevel::Error, "历史版本无法解析");
+                    self.notify(NoticeLevel::Error, i18n::t("历史版本无法解析"));
                     return Task::none();
                 };
                 if table_actions::apply_history_snapshot(self, table) {
@@ -7990,7 +7990,7 @@ impl App {
     fn note_history_restore(&mut self, version: atelyx_core::history::HistoryVersion) -> Task<Message> {
         // 只读身份不得改正文：历史回滚会替换编辑面并把 Restore 记进历史，入口一律拦下
         if self.note_readonly() {
-            self.notify(NoticeLevel::Warning, "当前身份为只读，无法回滚");
+            self.notify(NoticeLevel::Warning, i18n::t("当前身份为只读，无法回滚"));
             return Task::none();
         }
         self.edit.snapshot(&self.note_text);
@@ -8052,7 +8052,7 @@ impl App {
         }
         self.history_restore_pending = false;
         if ok {
-            self.notify(NoticeLevel::Success, "已回滚");
+            self.notify(NoticeLevel::Success, i18n::t("已回滚"));
         }
     }
 
@@ -8183,7 +8183,7 @@ impl App {
                                 let skip = version.clone();
                                 self.set_update_notice(
                                     NoticeLevel::Info,
-                                    format!("发现新版本 {version}"),
+                                    i18n::fmt("发现新版本 {version}", &[("version", &version.to_string())]),
                                     None,
                                     move |_| {
                                         vec![
@@ -8202,11 +8202,11 @@ impl App {
                                     return self.open_link(&page, LinkForm::External);
                                 }
                                 if !reported {
-                                    self.notify(NoticeLevel::Info, "发现新版本，请到发布页下载");
+                                    self.notify(NoticeLevel::Info, i18n::t("发现新版本，请到发布页下载"));
                                 }
                             }
                             Some(update::CheckOutcome::UpToDate) if manual => {
-                                self.notify(NoticeLevel::Info, "已是最新版本");
+                                self.notify(NoticeLevel::Info, i18n::t("已是最新版本"));
                             }
                             Some(update::CheckOutcome::UpToDate) | None => {}
                         }
@@ -8252,7 +8252,7 @@ impl App {
                 *self.update_progress.lock().expect("进度暂存锁失效") = (0, 0);
                 self.set_update_notice(
                     NoticeLevel::Info,
-                    format!("正在下载 {version}"),
+                    i18n::fmt("正在下载 {version}", &[("version", &version.to_string())]),
                     Some(NoticeProgress { received: 0, total: 0 }),
                     |_| vec![("取消".into(), Message::Update(UpdateMsg::Cancel))],
                 );
@@ -8310,7 +8310,7 @@ impl App {
                             ]
                         },
                     ),
-                    Err(e) => self.notify(NoticeLevel::Error, format!("下载失败：{e}")),
+                    Err(e) => self.notify(NoticeLevel::Error, i18n::fmt("下载失败：{e}", &[("e", &e.to_string())])),
                 }
                 Task::none()
             }
@@ -8431,7 +8431,7 @@ impl App {
                     .map(|d| d.id.clone())
                     .collect();
                 if !doomed.is_empty() {
-                    self.notify(NoticeLevel::Info, "文件已被删除，已从打开文件移除");
+                    self.notify(NoticeLevel::Info, i18n::t("文件已被删除，已从打开文件移除"));
                 }
                 for id in doomed {
                     self.notes.remove(&id);
@@ -8847,7 +8847,7 @@ impl App {
             return Task::none();
         };
         let Ok(exclude) = self.vault.exclude_folders() else {
-            self.notify(NoticeLevel::Error, "仓库配置读取失败");
+            self.notify(NoticeLevel::Error, i18n::t("仓库配置读取失败"));
             return Task::none();
         };
         let gen = self.epoch();
@@ -9284,7 +9284,7 @@ impl App {
                     let new_rel = full_rel(&parent, &target);
                     let src = vault::safe_join(&root, &rel, false)?;
                     let dst = vault::safe_join(&root, &new_rel, true)?;
-                    std::fs::copy(&src, &dst).map_err(|e| format!("复制文件失败：{e}"))?;
+                    std::fs::copy(&src, &dst).map_err(|e| i18n::fmt("复制文件失败：{e}", &[("e", &e.to_string())]))?;
                     vault::regenerate_file_id(&dst)?;
                     Ok(new_rel)
                 }
@@ -10094,11 +10094,11 @@ impl App {
         match self.resolve_note_path(&path) {
             Some(rel) => {
                 // 与文件树点击同口径：先复位上一文件会话态再载入
-                self.notify(NoticeLevel::Success, "打开链接");
+                self.notify(NoticeLevel::Success, i18n::t("打开链接"));
                 self.begin_note_load(&rel)
             }
             None => {
-                self.notify(NoticeLevel::Error, format!("未找到笔记：{path}"));
+                self.notify(NoticeLevel::Error, i18n::fmt("未找到笔记：{path}", &[("path", &path.to_string())]));
                 Task::none()
             }
         }

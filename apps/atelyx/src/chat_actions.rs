@@ -1509,7 +1509,7 @@ fn send_now(app: &mut App, space_prompt: Option<String>) -> iced::Task<Message> 
     if !images.is_empty()
         && matches!(&app.repo_kind, crate::RepoKind::Space(space) if !space.role.can_write())
     {
-        app.notify(crate::NoticeLevel::Warning, "只读身份，无法发送图片");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("只读身份，无法发送图片"));
         restore!();
         return iced::Task::none();
     }
@@ -1805,7 +1805,7 @@ fn on_input(app: &mut App, event: chat_input::InputEvent) -> iced::Task<Message>
             app.chat.input.preedit = text_preedit::normalize(preedit);
         }
         chat_input::InputEvent::CutFailed => {
-            app.notify(crate::NoticeLevel::Warning, "剪贴板被占用，未剪切（文本已保留）");
+            app.notify(crate::NoticeLevel::Warning, i18n::t("剪贴板被占用，未剪切（文本已保留）"));
         }
         chat_input::InputEvent::Send => return chat_entry(app, PendingChatAction::Send),
         chat_input::InputEvent::Undo => {
@@ -2607,7 +2607,7 @@ fn plugin_image_entries(paths: &[String]) -> Result<Vec<(String, String)>, Strin
     for (index, raw) in paths.iter().enumerate() {
         let raw = raw.trim();
         if raw.is_empty() {
-            return Err(format!("第 {} 张图片路径为空", index + 1));
+            return Err(i18n::fmt("第 {p0} 张图片路径为空", &[("p0", &(index + 1).to_string())]));
         }
         let rel = atelyx_core::vault::validate_plugin_path(raw)
             .map_err(|e| format!("第 {} 张图片路径不合法：{e}", index + 1))?;

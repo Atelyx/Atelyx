@@ -690,7 +690,7 @@ fn on_structure(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             mutate_table(app, |s| {
                 let idx = index.unwrap_or(s.data.fields.len());
                 let n = if name.trim().is_empty() {
-                    format!("字段{}", idx + 1)
+                    i18n::fmt("字段{p0}", &[("p0", &(idx + 1).to_string())])
                 } else {
                     name.trim().to_string()
                 };
@@ -1368,7 +1368,7 @@ fn plugin_set_cell(
             return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", &field_id.to_string())]));
         };
         if field.field_type == "ai" {
-            return Err(format!("字段「{}」是 AI 字段，不能直接写入", field.name));
+            return Err(i18n::fmt("字段「{p0}」是 AI 字段，不能直接写入", &[("p0", &(field.name).to_string())]));
         }
         if !session.data.rows.iter().any(|r| r.id == row_id) {
             return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));

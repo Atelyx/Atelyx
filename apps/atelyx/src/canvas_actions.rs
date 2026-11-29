@@ -527,7 +527,7 @@ pub fn submit_canvas_save(app: &mut App, reason: SaveReason) -> Task<Message> {
         Some(crate::table_view::SaveAdmission::Queued) => return Task::none(),
         Some(crate::table_view::SaveAdmission::Deferred) => {
             if matches!(reason, SaveReason::Manual) {
-                app.notify(crate::NoticeLevel::Info, "正在写入，完成后自动保存新改动");
+                app.notify(crate::NoticeLevel::Info, i18n::t("正在写入，完成后自动保存新改动"));
             }
             return Task::none();
         }
@@ -754,7 +754,7 @@ fn block_readonly(app: &mut App, msg: &CanvasMsg) -> bool {
         if let Some(s) = app.canvas.as_mut() {
             s.view.readonly_hint = true;
         }
-        app.notify(crate::NoticeLevel::Warning, "只读身份，画布不可编辑");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("只读身份，画布不可编辑"));
     }
     true
 }
@@ -2200,7 +2200,7 @@ fn on_text_edit(app: &mut App, action: text_editor::Action) -> Task<Message> {
 /// 取消不留落盘；越界 / 写入失败只报错，卡仍保留正文（bodyMd 不删）。
 fn save_as_note(app: &mut App, node_id: &str) -> Task<Message> {
     if matches!(app.repo_kind, RepoKind::Space(_)) {
-        app.notify(crate::NoticeLevel::Warning, "协作空间画布暂不支持保存为笔记");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("协作空间画布暂不支持保存为笔记"));
         return Task::none();
     }
     let Some(s) = app.canvas.as_ref() else { return Task::none() };
@@ -2211,7 +2211,7 @@ fn save_as_note(app: &mut App, node_id: &str) -> Task<Message> {
     }
     let body = n.data.get("bodyMd").and_then(Value::as_str).unwrap_or_default().to_string();
     if body.trim().is_empty() {
-        app.notify(crate::NoticeLevel::Warning, "正文为空，先在卡上写点内容");
+        app.notify(crate::NoticeLevel::Warning, i18n::t("正文为空，先在卡上写点内容"));
         return Task::none();
     }
     let title = crate::canvas_view::text_card_title(n);

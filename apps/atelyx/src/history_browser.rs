@@ -281,7 +281,7 @@ fn version_row(v: &HistoryVersion, viewer: bool, expanded: bool, window: iced::w
     .align_y(Vertical::Center);
     // AI 编辑版本：动作后标 AI 徽标（悬停给 Agent 名；作者行仍显示操作者）
     if let Some(editor) = &v.editor {
-        let label = format!("由 AI（{}）编辑", editor.agent_name);
+        let label = i18n::fmt("由 AI（{p0}）编辑", &[("p0", &(editor.agent_name).to_string())]);
         head = head.push(crate::hover_tip::with_tip(
             iced::widget::mouse_area(controls::badge("AI", pal::accent_soft(), pal::accent())),
             window,
@@ -474,7 +474,7 @@ fn render_table_items<'a>(
             TableDiffItem::Line(l) => inner = inner.push(colored_diff_line(l)),
             TableDiffItem::Cell(c) => {
                 inner = inner.push(
-                    text(format!("{} · 第 {} 行：{} → {}", c.field, c.row, c.from, c.to))
+                    text(i18n::fmt("{p0} · 第 {p1} 行：{p2} → {p3}", &[("p0", &(c.field).to_string()), ("p1", &(c.row).to_string()), ("p2", &(c.from).to_string()), ("p3", &(c.to).to_string())]))
                         .size(pal::fs_micro())
                         .color(pal::text_secondary())
                         .width(Length::Fill),

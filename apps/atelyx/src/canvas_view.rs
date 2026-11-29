@@ -2121,11 +2121,11 @@ fn draw_card_body(
                 return;
             }
             let (hint, color) = match n.data.get("file").and_then(Value::as_str).map(|f| session.view.refs.get(f)) {
-                Some(Some(RefContent::Missing)) => ("引用文件缺失", pal::danger()),
-                Some(Some(RefContent::Binary)) => ("二进制附件", pal::text_muted()),
-                Some(Some(RefContent::Image { .. } | RefContent::Table { .. })) => ("引用内容非文本", pal::text_muted()),
-                Some(Some(RefContent::BrokenImage)) => ("图片无法解码", pal::danger()),
-                Some(None) => ("加载中…", pal::text_muted()),
+                Some(Some(RefContent::Missing)) => (i18n::t("引用文件缺失"), pal::danger()),
+                Some(Some(RefContent::Binary)) => (i18n::t("二进制附件"), pal::text_muted()),
+                Some(Some(RefContent::Image { .. } | RefContent::Table { .. })) => (i18n::t("引用内容非文本"), pal::text_muted()),
+                Some(Some(RefContent::BrokenImage)) => (i18n::t("图片无法解码"), pal::danger()),
+                Some(None) => (i18n::t("加载中…"), pal::text_muted()),
                 // 画布内空文本卡：提示落笔路径（编辑中由编辑器承载，不再叠提示）
                 _ => {
                     let editing = session.view.editing.as_ref().is_some_and(|e| e.node == n.id);
