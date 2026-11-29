@@ -322,7 +322,7 @@ impl EditPalette {
             muted: p.text.scale_alpha(0.6),
             accent: p.primary,
             panel: p.text.scale_alpha(0.06),
-            mark_bg: pal::MARK_BG,
+            mark_bg: pal::mark_bg(),
         }
     }
 }
@@ -997,7 +997,7 @@ impl Widget<Message, Theme, iced::Renderer> for SourceBlock<'_> {
         let sel_from = self.anchor.min(self.caret).max(self.from).min(self.to) - self.from;
         let sel_to = self.anchor.max(self.caret).max(self.from).min(self.to) - self.from;
         if sel_to > sel_from {
-            let tint = pal::SELECTION;
+            let tint = pal::selection();
             let (lo, hi) = (
                 at.index(char_index(&state.content, sel_from)),
                 at.index(char_index(&state.content, sel_to)),

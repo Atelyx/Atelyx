@@ -460,6 +460,12 @@ impl CanvasSession {
         self.view.content_cache.clear();
     }
 
+    /// 主题换档：网格与内容缓存都压着旧底色，一并作废。
+    pub fn theme_changed(&mut self) {
+        self.view.grid_cache.clear();
+        self.view.content_cache.clear();
+    }
+
     /// 请求适应视图：视图层随即按适配变换渲染，指针事件收口进会话状态。
     pub fn request_fit(&mut self) {
         self.view.fit_pending = true;
@@ -1295,7 +1301,7 @@ fn draw_grid(view: &View, frame: &mut Frame, size: Size) {
         frame.stroke(
             &line,
             Stroke {
-                style: canvas::Style::Solid(pal::BORDER_SUBTLE),
+                style: canvas::Style::Solid(pal::border_subtle()),
                 width: 1.0,
                 ..Stroke::default()
             },
@@ -1308,7 +1314,7 @@ fn draw_grid(view: &View, frame: &mut Frame, size: Size) {
         frame.stroke(
             &line,
             Stroke {
-                style: canvas::Style::Solid(pal::BORDER_SUBTLE),
+                style: canvas::Style::Solid(pal::border_subtle()),
                 width: 1.0,
                 ..Stroke::default()
             },
@@ -1410,7 +1416,7 @@ fn draw_world(
                     let rect = rounded_rect(sx - 2.0, sy - 2.0, w as f32 * view.zoom + 4.0, h as f32 * view.zoom + 4.0, CARD_RADIUS * view.zoom);
                     frame.stroke(
                         &rect,
-                        Stroke { style: canvas::Style::Solid(pal::ACCENT), width: 2.0, ..Stroke::default() },
+                        Stroke { style: canvas::Style::Solid(pal::accent()), width: 2.0, ..Stroke::default() },
                     );
                 }
             }
@@ -1427,11 +1433,11 @@ fn draw_world(
                 Point::new(start.0.min(tx), start.1.min(ty)),
                 Size::new((tx - start.0).abs(), (ty - start.1).abs()),
             );
-            frame.fill(&rect, iced::Color { a: 0.08, ..pal::ACCENT });
+            frame.fill(&rect, iced::Color { a: 0.08, ..pal::accent() });
             frame.stroke(
                 &rect,
                 Stroke {
-                    style: canvas::Style::Solid(pal::ACCENT),
+                    style: canvas::Style::Solid(pal::accent()),
                     width: 1.0,
                     ..Stroke::default()
                 },
@@ -1451,7 +1457,7 @@ fn draw_world(
         frame.stroke(
             &line,
             Stroke {
-                style: canvas::Style::Solid(pal::ACCENT),
+                style: canvas::Style::Solid(pal::accent()),
                 width: 1.0,
                 line_dash: LineDash { segments: &[4.0, 3.0], offset: 0 },
                 ..Stroke::default()
@@ -1471,7 +1477,7 @@ fn draw_world(
                 frame.stroke(
                     &path,
                     Stroke {
-                        style: canvas::Style::Solid(if *association { pal::TEXT_PRIMARY } else { pal::ACCENT }),
+                        style: canvas::Style::Solid(if *association { pal::text_primary() } else { pal::accent() }),
                         width: 1.6,
                         line_dash: LineDash { segments: &[4.0, 3.0], offset: 0 },
                         ..Stroke::default()
@@ -1567,7 +1573,7 @@ fn draw_name_tag(frame: &mut Frame, view: &View, sx: f32, sy: f32, name: &str, c
         content: name.to_string(),
         position: Point::new(sx + pad_x, y + (h - size * 1.3) / 2.0),
         max_width: f32::INFINITY,
-        color: pal::TEXT_PRIMARY,
+        color: pal::text_primary(),
         size: size.into(),
         line_height: iced::advanced::text::LineHeight::Relative(1.3),
         font: crate::ui::bold(),
@@ -1596,7 +1602,7 @@ fn draw_streaming_badge(
     let w = pad + dot_r * 2.0 + pad + text_w + pad;
     let h = size * 1.3 + (4.0 * z).max(3.0);
     let (x, y) = (sx + sw - w - pad, sy + (head_h - h) / 2.0);
-    frame.fill(&rounded_rect(x, y, w, h, h / 2.0), pal::BG_TERTIARY);
+    frame.fill(&rounded_rect(x, y, w, h, h / 2.0), pal::bg_tertiary());
     let cy = y + h / 2.0;
     frame.fill(
         &Path::circle(Point::new(x + pad + dot_r, cy), dot_r),
@@ -1606,7 +1612,7 @@ fn draw_streaming_badge(
         content: "生成中".to_string(),
         position: Point::new(x + pad + dot_r * 2.0 + pad, y + (h - size * 1.3) / 2.0),
         max_width: f32::INFINITY,
-        color: pal::TEXT_SECONDARY,
+        color: pal::text_secondary(),
         size: size.into(),
         line_height: iced::advanced::text::LineHeight::Relative(1.3),
         font: crate::ui::regular(),
@@ -1630,7 +1636,7 @@ fn draw_group(frame: &mut Frame, view: &View, n: &atelyx_core::vault::CanvasFile
     let rect = rounded_rect(sx, sy, sw, sh, GROUP_RADIUS * z);
     // 收起整卡即标题行：底色直接 25%，不叠涂（半透明叠涂会显深色带）
     frame.fill(&rect, iced::Color { a: if collapsed { 0.25 } else { 0.12 }, ..color });
-    let border_color = if selected { pal::ACCENT } else { color };
+    let border_color = if selected { pal::accent() } else { color };
     frame.stroke(
         &rect,
         Stroke {
@@ -1649,9 +1655,9 @@ fn draw_group(frame: &mut Frame, view: &View, n: &atelyx_core::vault::CanvasFile
     let label = n.data.get("label").and_then(Value::as_str).unwrap_or("");
     // 空标题画占位（哑色），不画空串
     let (content, title_color) = if label.is_empty() {
-        ("分组", pal::TEXT_MUTED)
+        ("分组", pal::text_muted())
     } else {
-        (label, pal::TEXT_PRIMARY)
+        (label, pal::text_primary())
     };
     let size = pal::fs_body() * z;
     let ty = if collapsed {
@@ -1678,8 +1684,8 @@ fn draw_group(frame: &mut Frame, view: &View, n: &atelyx_core::vault::CanvasFile
 fn group_color(v: Option<&str>) -> Color {
     v.and_then(|s| s.parse::<usize>().ok())
         .and_then(|n| n.checked_sub(1))
-        .and_then(|i| pal::CANVAS_GROUP_COLORS.get(i).copied())
-        .unwrap_or(pal::TEXT_MUTED)
+        .and_then(|i| pal::canvas_group_colors().get(i).copied())
+        .unwrap_or(pal::text_muted())
 }
 
 /// 连线：数据流（金，虚 = 未消费）与关联（白，箭头按 linkMode）。
@@ -1694,12 +1700,12 @@ fn draw_edge(session: &CanvasSession, view: &View, frame: &mut Frame, e: &atelyx
     });
     let role = edge_role(&session.data, e);
     let (color, width, dash) = match role {
-        EdgeRole::Association => (pal::TEXT_PRIMARY, 1.7, false),
+        EdgeRole::Association => (pal::text_primary(), 1.7, false),
         // 引用边：未消费虚线 / 已消费实线；产出边恒实线
-        EdgeRole::Reference { consumed: false } => (pal::ACCENT, 1.4, true),
-        EdgeRole::Reference { consumed: true } => (pal::ACCENT, 1.8, false),
-        EdgeRole::Lineage => (pal::ACCENT, 1.6, false),
-        EdgeRole::Flow => (pal::ACCENT, 1.4, false),
+        EdgeRole::Reference { consumed: false } => (pal::accent(), 1.4, true),
+        EdgeRole::Reference { consumed: true } => (pal::accent(), 1.8, false),
+        EdgeRole::Lineage => (pal::accent(), 1.6, false),
+        EdgeRole::Flow => (pal::accent(), 1.4, false),
     };
     let selected = session.view.selected_edge.as_deref() == Some(e.id.as_str());
     let hovered = session.view.hover_edge.as_deref() == Some(e.id.as_str());
@@ -1708,7 +1714,7 @@ fn draw_edge(session: &CanvasSession, view: &View, frame: &mut Frame, e: &atelyx
         frame.stroke(
             &path,
             Stroke {
-                style: canvas::Style::Solid(iced::Color { a: 0.22, ..pal::ACCENT }),
+                style: canvas::Style::Solid(iced::Color { a: 0.22, ..pal::accent() }),
                 width: width + 3.0,
                 ..Stroke::default()
             },
@@ -1750,7 +1756,7 @@ fn draw_edge(session: &CanvasSession, view: &View, frame: &mut Frame, e: &atelyx
         for p in [p0, p1] {
             frame.fill(
                 &Path::rectangle(Point::new(p.x - 3.0, p.y - 3.0), Size::new(6.0, 6.0)),
-                pal::ACCENT,
+                pal::accent(),
             );
         }
     }
@@ -1928,7 +1934,7 @@ fn draw_card(
     let z = view.zoom;
 
     // 框体（文本卡卡按 data.color 叠一层浅色：仅色相区分，不压正文对比度）
-    frame.fill(&rounded_rect(sx, sy, sw, sh, CARD_RADIUS * z), pal::BG_SECONDARY);
+    frame.fill(&rounded_rect(sx, sy, sw, sh, CARD_RADIUS * z), pal::bg_secondary());
     if n.node_type == "text" {
         if let Some(color) = card_tint(n) {
             frame.fill(&rounded_rect(sx, sy, sw, sh, CARD_RADIUS * z), iced::Color { a: TEXT_TINT_A, ..color });
@@ -1937,14 +1943,14 @@ fn draw_card(
 
     // 头部条（异常小高度按卡高钳制，标题不得画到卡外）
     let head_h = (CARD_HEADER_H * z).min(sh);
-    frame.fill(&rounded_rect(sx, sy, sw, head_h, CARD_RADIUS * z), pal::BG_TERTIARY);
+    frame.fill(&rounded_rect(sx, sy, sw, head_h, CARD_RADIUS * z), pal::bg_tertiary());
     // 圆角矩形下半覆盖为直角（头底边平直）
     frame.fill(
         &Path::rectangle(Point::new(sx, sy + head_h / 2.0), Size::new(sw, head_h / 2.0)),
-        pal::BG_TERTIARY,
+        pal::bg_tertiary(),
     );
     // 描边最后画：卡头填充不得压掉边框内侧（选中框保持完整）
-    let border_color = if selected { pal::ACCENT } else { pal::BORDER };
+    let border_color = if selected { pal::accent() } else { pal::border() };
     frame.stroke(
         &rounded_rect(sx, sy, sw, sh, CARD_RADIUS * z),
         Stroke {
@@ -1953,7 +1959,7 @@ fn draw_card(
             ..Stroke::default()
         },
     );
-    draw_icon_glyph(frame, icon_name, sx + 9.0 * z, sy + (head_h - 12.0 * z) / 2.0, 12.0 * z, pal::TEXT_MUTED);
+    draw_icon_glyph(frame, icon_name, sx + 9.0 * z, sy + (head_h - 12.0 * z) / 2.0, 12.0 * z, pal::text_muted());
     let title_size = pal::fs_caption() * z;
     let title_x = sx + CARD_TITLE_X * z;
     // 对话卡头右段留给压缩控制（浮层见 card_overlays），标题省略到控制段前
@@ -1966,7 +1972,7 @@ fn draw_card(
         content: ellipsize_estimated(&title, title_limit, title_size),
         position: Point::new(title_x, sy + (head_h - title_size * 1.3) / 2.0),
         max_width: f32::INFINITY,
-        color: pal::TEXT_PRIMARY,
+        color: pal::text_primary(),
         size: title_size.into(),
         line_height: iced::advanced::text::LineHeight::Relative(1.3),
         font: crate::ui::bold(),
@@ -1984,7 +1990,7 @@ fn draw_card(
             sx + (sw - icon) / 2.0,
             sy + (sh - icon) / 2.0,
             icon,
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         );
     } else {
         // 正文区（对话卡消息流与文本卡正文由原生浮层渲染，见 card_overlays）
@@ -2004,7 +2010,7 @@ fn draw_card(
         let hs = HANDLE_SIZE;
         frame.fill(
             &Path::rectangle(Point::new(sx + sw - hs, sy + sh - hs), Size::new(hs, hs)),
-            pal::ACCENT,
+            pal::accent(),
         );
     }
     // 拖线连接点（四边中点；悬停 / 选中的卡显形，任意卡都可作为连线起止）
@@ -2013,10 +2019,10 @@ fn draw_card(
             let (px, py) = anchor_of(n.x, n.y, w, h, side);
             let (cx, cy) = view.screen(px, py);
             let dot = Path::circle(Point::new(cx, cy), PORT_DOT_R);
-            frame.fill(&dot, pal::ACCENT);
+            frame.fill(&dot, pal::accent());
             frame.stroke(
                 &dot,
-                Stroke { style: canvas::Style::Solid(pal::BG_SECONDARY), width: 1.5, ..Stroke::default() },
+                Stroke { style: canvas::Style::Solid(pal::bg_secondary()), width: 1.5, ..Stroke::default() },
             );
         }
     }
@@ -2026,7 +2032,7 @@ fn draw_card(
 fn card_tint(n: &atelyx_core::vault::CanvasFileNode) -> Option<Color> {
     let v = n.data.get("color").and_then(Value::as_str)?;
     let i = v.parse::<usize>().ok()?.checked_sub(1)?;
-    pal::CANVAS_GROUP_COLORS.get(i).copied()
+    pal::canvas_group_colors().get(i).copied()
 }
 
 /// 文本卡标题：显式 title > 正文首个非空行（去 `#` 前缀）；都空 = 「文本」。
@@ -2114,15 +2120,15 @@ fn draw_card_body(
                 return;
             }
             let (hint, color) = match n.data.get("file").and_then(Value::as_str).map(|f| session.view.refs.get(f)) {
-                Some(Some(RefContent::Missing)) => ("引用文件缺失", pal::DANGER),
-                Some(Some(RefContent::Binary)) => ("二进制附件", pal::TEXT_MUTED),
-                Some(Some(RefContent::Image { .. } | RefContent::Table { .. })) => ("引用内容非文本", pal::TEXT_MUTED),
-                Some(Some(RefContent::BrokenImage)) => ("图片无法解码", pal::DANGER),
-                Some(None) => ("加载中…", pal::TEXT_MUTED),
+                Some(Some(RefContent::Missing)) => ("引用文件缺失", pal::danger()),
+                Some(Some(RefContent::Binary)) => ("二进制附件", pal::text_muted()),
+                Some(Some(RefContent::Image { .. } | RefContent::Table { .. })) => ("引用内容非文本", pal::text_muted()),
+                Some(Some(RefContent::BrokenImage)) => ("图片无法解码", pal::danger()),
+                Some(None) => ("加载中…", pal::text_muted()),
                 // 画布内空文本卡：提示落笔路径（编辑中由编辑器承载，不再叠提示）
                 _ => {
                     let editing = session.view.editing.as_ref().is_some_and(|e| e.node == n.id);
-                    (if editing { "" } else { "双击输入内容" }, pal::TEXT_MUTED)
+                    (if editing { "" } else { "双击输入内容" }, pal::text_muted())
                 }
             };
             draw_hint(frame, hint, area, size, color);
@@ -2144,32 +2150,32 @@ fn draw_card_body(
                     );
                 }
                 Some(RefContent::Image { .. }) if kind == "image" => {
-                    draw_hint(frame, "图片加载中…", area, size, pal::TEXT_MUTED)
+                    draw_hint(frame, "图片加载中…", area, size, pal::text_muted())
                 }
                 Some(RefContent::BrokenImage) => {
-                    draw_hint(frame, "图片无法解码", area, size, pal::DANGER)
+                    draw_hint(frame, "图片无法解码", area, size, pal::danger())
                 }
                 Some(RefContent::Text(body)) => draw_preview_lines(frame, body, area, size),
-                Some(RefContent::Binary) => draw_hint(frame, "二进制附件", area, size, pal::TEXT_MUTED),
-                Some(RefContent::Missing) => draw_hint(frame, "附件缺失", area, size, pal::DANGER),
-                _ => draw_hint(frame, "加载中…", area, size, pal::TEXT_MUTED),
+                Some(RefContent::Binary) => draw_hint(frame, "二进制附件", area, size, pal::text_muted()),
+                Some(RefContent::Missing) => draw_hint(frame, "附件缺失", area, size, pal::danger()),
+                _ => draw_hint(frame, "加载中…", area, size, pal::text_muted()),
             }
         }
         "table" => {
             let f = n.data.get("file").and_then(Value::as_str).unwrap_or("");
             match session.view.refs.get(f) {
                 Some(RefContent::Table { summary, .. }) => {
-                    draw_hint(frame, &format!("双击打开表格 · {summary}"), area, size, pal::TEXT_SECONDARY)
+                    draw_hint(frame, &format!("双击打开表格 · {summary}"), area, size, pal::text_secondary())
                 }
-                Some(RefContent::Missing) => draw_hint(frame, "引用表格缺失", area, size, pal::DANGER),
-                _ => draw_hint(frame, "加载中…", area, size, pal::TEXT_MUTED),
+                Some(RefContent::Missing) => draw_hint(frame, "引用表格缺失", area, size, pal::danger()),
+                _ => draw_hint(frame, "加载中…", area, size, pal::text_muted()),
             }
         }
         "link" => {
             let url = n.data.get("url").and_then(Value::as_str).unwrap_or("");
-            draw_hint(frame, &ellipsize_estimated(url, area.width, size), area, size, pal::ACCENT);
+            draw_hint(frame, &ellipsize_estimated(url, area.width, size), area, size, pal::accent());
         }
-        _ => draw_hint(frame, "未支持的卡类型（只读展示）", area, size, pal::TEXT_MUTED),
+        _ => draw_hint(frame, "未支持的卡类型（只读展示）", area, size, pal::text_muted()),
     }
 }
 
@@ -2180,7 +2186,7 @@ fn draw_preview_lines(frame: &mut Frame, body: &str, area: Rectangle, size: f32)
         return;
     }
     if body.trim().is_empty() {
-        draw_hint(frame, "（空）", area, size, pal::TEXT_MUTED);
+        draw_hint(frame, "（空）", area, size, pal::text_muted());
         return;
     }
     let line_h = size * 1.45;
@@ -2207,7 +2213,7 @@ fn draw_preview_lines(frame: &mut Frame, body: &str, area: Rectangle, size: f32)
                 content: seg,
                 position: Point::new(area.x, y),
                 max_width: f32::INFINITY,
-                color: pal::TEXT_SECONDARY,
+                color: pal::text_secondary(),
                 size: size.into(),
                 line_height: iced::advanced::text::LineHeight::Relative(1.45),
                 font: crate::ui::regular(),
@@ -2346,7 +2352,7 @@ fn toolbar<'a>(
     let save_state: Element<'_> = if let Some(err) = &session.save_error {
         text(ellipsize_estimated(err, 220.0, pal::fs_micro()))
             .size(pal::fs_micro())
-            .color(pal::DANGER)
+            .color(pal::danger())
             .into()
     } else {
         space().width(Length::Shrink).into()
@@ -2392,8 +2398,8 @@ fn toolbar<'a>(
             Some(zoom_msg(ZOOM_STEP)), Some((window, "放大".into()))),
         controls::icon_button("zoom-out", 13.0, 24.0, controls::Variant::Ghost,
             Some(zoom_msg(1.0 / ZOOM_STEP)), Some((window, "缩小".into()))),
-        text(zoom_label).size(pal::fs_caption()).color(pal::TEXT_MUTED),
-        text(stats).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+        text(zoom_label).size(pal::fs_caption()).color(pal::text_muted()),
+        text(stats).size(pal::fs_caption()).color(pal::text_secondary()),
     ]
     .spacing(10)
     .padding(Padding::ZERO.horizontal(10.0))
@@ -2547,9 +2553,9 @@ fn text_card_editor<'a>(node: &'a str, content: &'a text_editor::Content, zoom: 
         .style(|_t, _s| text_editor::Style {
             background: iced::Background::Color(Color::TRANSPARENT),
             border: iced::border::Border::default(),
-            placeholder: pal::TEXT_MUTED,
-            value: pal::TEXT_PRIMARY,
-            selection: pal::SELECTION,
+            placeholder: pal::text_muted(),
+            value: pal::text_primary(),
+            selection: pal::selection(),
         })
         .into()
 }
@@ -2599,7 +2605,7 @@ fn conversation_card_overlay<'a>(
         selection: None,
     };
     let flow_inner: Element<'_> = if messages.is_empty() {
-        container(text("输入消息开始对话").size((pal::fs_caption() * zoom).max(9.0)).color(pal::TEXT_MUTED))
+        container(text("输入消息开始对话").size((pal::fs_caption() * zoom).max(9.0)).color(pal::text_muted()))
             .padding(Padding::new((10.0 * zoom).max(4.0)))
             .into()
     } else {
@@ -2623,10 +2629,10 @@ fn conversation_card_overlay<'a>(
             container(
                 iced::widget::button(
                     row![
-                        icon("chevron-down", (11.0 * zoom).clamp(8.0, 13.0), pal::TEXT_SECONDARY),
+                        icon("chevron-down", (11.0 * zoom).clamp(8.0, 13.0), pal::text_secondary()),
                         text("回到底部".to_string())
                             .size((pal::fs_micro() * zoom).max(8.0))
-                            .color(pal::TEXT_SECONDARY),
+                            .color(pal::text_secondary()),
                     ]
                     .spacing((4.0 * zoom).max(1.0)),
                 )
@@ -2657,7 +2663,7 @@ fn conversation_card_overlay<'a>(
                         (pal::fs_micro() * zoom).max(8.0),
                     ))
                     .size((pal::fs_micro() * zoom).max(8.0))
-                        .color(pal::DANGER)
+                        .color(pal::danger())
                         .width(Length::Fill),
                     controls::icon_button(
                         "x",
@@ -2681,7 +2687,7 @@ fn conversation_card_overlay<'a>(
             container(
                 text("只读身份，无法在此编辑")
                     .size((pal::fs_caption() * zoom).max(9.0))
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             )
             .width(Length::Fill)
             .padding(Padding::new((6.0 * zoom).max(3.0))),
@@ -2693,7 +2699,7 @@ fn conversation_card_overlay<'a>(
     if let crate::space_actions::LockHolder::Peer { name, color_hex } =
         crate::space_actions::conversation_lock_holder(app, &n.id)
     {
-        let color = crate::layout_view::parse_hex_color(&color_hex).unwrap_or(pal::FALLBACK_COLLAB);
+        let color = crate::layout_view::parse_hex_color(&color_hex).unwrap_or(pal::fallback_collab());
         col = col.push(
             container(
                 text(format!("{name} 编辑中"))
@@ -2791,7 +2797,7 @@ fn card_action_row<'a>(
     }
     if confirm {
         row = row.push(
-            iced::widget::button(text("删除其后消息？").size(pal::fs_micro()).color(pal::DANGER))
+            iced::widget::button(text("删除其后消息？").size(pal::fs_micro()).color(pal::danger()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::Rollback {
@@ -2800,7 +2806,7 @@ fn card_action_row<'a>(
                 }))),
         );
         row = row.push(
-            iced::widget::button(text("取消").size(pal::fs_micro()).color(pal::TEXT_MUTED))
+            iced::widget::button(text("取消").size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::RollbackCancel(
@@ -3126,7 +3132,7 @@ impl canvas::Program<Message> for Minimap<'_> {
                     continue;
                 }
                 let (x, y, w, h) = at(n);
-                let color = if sel.contains(n.id.as_str()) { pal::ACCENT } else { pal::BORDER_STRONG };
+                let color = if sel.contains(n.id.as_str()) { pal::accent() } else { pal::border_strong() };
                 frame.fill(&Path::rectangle(Point::new(x, y), Size::new(w, h)), color);
             }
             // 视口框：屏幕视口四角逆变换到世界再映射进小地图
@@ -3140,7 +3146,7 @@ impl canvas::Program<Message> for Minimap<'_> {
                     Size::new(((x1 - x0) as f32).max(2.0), ((y1 - y0) as f32).max(2.0)),
                 ),
                 Stroke {
-                    style: canvas::Style::Solid(pal::ACCENT),
+                    style: canvas::Style::Solid(pal::accent()),
                     width: 1.5,
                     ..Stroke::default()
                 },
@@ -3177,11 +3183,11 @@ fn minimap_layer<'a>(session: &'a CanvasSession, view: View, viewport: Size) -> 
     .width(Length::Fixed(MINIMAP_W))
     .height(Length::Fixed(MINIMAP_H))
     .style(|_| container::Style {
-            background: Some(pal::BG_OVERLAY.into()),
+            background: Some(pal::bg_overlay().into()),
             border: iced::border::Border {
                 width: 1.0,
                 radius: pal::RADIUS_SM.into(),
-                color: pal::BORDER,
+                color: pal::border(),
             },
             ..Default::default()
         });
@@ -3206,9 +3212,9 @@ fn props_row(label: &str, value: String) -> iced::Element<'static, Message> {
     // 长路径 / 长标题截断：属性面板宽度有限，值不得把面板撑高
     let value = ellipsize_estimated(&value, 240.0, pal::fs_micro());
     row![
-        text(label.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+        text(label.to_string()).size(pal::fs_micro()).color(pal::text_muted()),
         space().width(Length::Fill),
-        text(value).size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+        text(value).size(pal::fs_micro()).color(pal::text_secondary()),
     ]
     .spacing(8)
     .padding(Padding::ZERO.vertical(2.0))
@@ -3238,8 +3244,8 @@ pub fn props_panel(app: &App) -> iced::Element<'static, Message> {
             let (icon_name, title) = card_head(n);
             col = col.push(
                 row![
-                    icon(icon_name, 12.0, pal::TEXT_MUTED),
-                    text(title).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+                    icon(icon_name, 12.0, pal::text_muted()),
+                    text(title).size(pal::fs_caption()).color(pal::text_primary()),
                 ]
                 .spacing(6),
             );
@@ -3297,7 +3303,7 @@ pub fn props_panel(app: &App) -> iced::Element<'static, Message> {
             col = col.push(props_row("卡", format!("{}", session.data.nodes.len() - groups)));
             col = col.push(props_row("分组", groups.to_string()));
             col = col.push(props_row("连线", format!("{}", session.data.edges.len())));
-            col = col.push(text("选中一张卡查看其属性").size(pal::fs_micro()).color(pal::TEXT_MUTED));
+            col = col.push(text("选中一张卡查看其属性").size(pal::fs_micro()).color(pal::text_muted()));
         }
     }
     iced::widget::container(col)

@@ -144,11 +144,11 @@ pub fn composer<'a>(
         .width(Length::Fill)
         .padding(Padding::new(8.0 * s))
         .style(|_| container::Style {
-            background: Some(pal::BG_SUNKEN.into()),
+            background: Some(pal::bg_sunken().into()),
             border: border::Border {
                 width: 0.5,
                 radius: pal::RADIUS_MD.into(),
-                color: pal::BORDER,
+                color: pal::border(),
             },
             ..Default::default()
         });
@@ -301,7 +301,7 @@ fn plus_trigger<'a>(
     button(icon(
         "plus",
         (PLUS_ICON_PX * s).max(8.0),
-        if open { pal::ACCENT } else { pal::TEXT_SECONDARY },
+        if open { pal::accent() } else { pal::text_secondary() },
     ))
     .padding(Padding::new(TOOL_BTN_PAD_X * s).vertical(4.0 * s))
     .style(controls::row_style(false, pal::RADIUS_XS))
@@ -423,7 +423,7 @@ fn agent_trigger<'a>(
     let locked = config_locked(app, config);
     let full = agent_label(app, config);
     let mut truncated = None;
-    let mut content = row![icon("bot", trigger_icon_px(s), pal::TEXT_SECONDARY)]
+    let mut content = row![icon("bot", trigger_icon_px(s), pal::text_secondary())]
         .spacing(trigger_gap(s))
         .align_y(iced::alignment::Vertical::Center);
     if let Some(w) = label_w {
@@ -435,7 +435,7 @@ fn agent_trigger<'a>(
             text(shown)
                 .size(label_font_size(s))
                 .wrapping(Wrapping::None)
-                .color(pal::TEXT_SECONDARY),
+                .color(pal::text_secondary()),
         );
     } else {
         // 窄宽整段隐藏标签：退化为图标时悬停仍给全名
@@ -444,7 +444,7 @@ fn agent_trigger<'a>(
     if locked {
         truncated = Some(format!("{full}（对端正在编辑该卡配置，暂不可改）"));
     }
-    content = content.push(icon("chevron-down", trigger_chevron_px(s), pal::TEXT_MUTED));
+    content = content.push(icon("chevron-down", trigger_chevron_px(s), pal::text_muted()));
     let btn = button(content)
         .padding(Padding::new(TRIGGER_PAD_X * s).vertical(TRIGGER_PAD_Y * s))
         .style(controls::row_style(false, pal::RADIUS_XS))
@@ -474,7 +474,7 @@ fn model_trigger<'a>(
     let full = format!("{model} · {effort}");
     let locked = config_locked(app, config);
     let mut truncated = None;
-    let mut content = row![icon("sparkles", trigger_icon_px(s), pal::TEXT_SECONDARY)]
+    let mut content = row![icon("sparkles", trigger_icon_px(s), pal::text_secondary())]
         .spacing(trigger_gap(s))
         .align_y(iced::alignment::Vertical::Center);
     if let Some(w) = label_w {
@@ -486,7 +486,7 @@ fn model_trigger<'a>(
             text(shown)
                 .size(label_font_size(s))
                 .wrapping(Wrapping::None)
-                .color(pal::TEXT_SECONDARY),
+                .color(pal::text_secondary()),
         );
     } else {
         // 窄宽整段隐藏标签：退化为图标时悬停仍给全名
@@ -495,7 +495,7 @@ fn model_trigger<'a>(
     if locked {
         truncated = Some(format!("{full}（对端正在编辑该卡配置，暂不可改）"));
     }
-    content = content.push(icon("chevron-down", trigger_chevron_px(s), pal::TEXT_MUTED));
+    content = content.push(icon("chevron-down", trigger_chevron_px(s), pal::text_muted()));
     let btn = button(content)
         .padding(Padding::new(TRIGGER_PAD_X * s).vertical(TRIGGER_PAD_Y * s))
         .style(controls::row_style(false, pal::RADIUS_XS))
@@ -532,14 +532,14 @@ pub(crate) fn slash_command(draft: &crate::chat_input::Draft) -> Option<usize> {
 /// 斜杠命令浮层（输入面上方单行：图标 + 命令名 + 用途）。
 fn slash_picker_view(s: f32) -> iced::Element<'static, Message> {
     let row = row![
-        icon("layers", (PICKER_ICON * s).clamp(9.0, 14.0), pal::ACCENT),
+        icon("layers", (PICKER_ICON * s).clamp(9.0, 14.0), pal::accent()),
         text(SLASH_COMPACT_NAME.to_string())
             .size((pal::fs_caption() * s).max(9.0))
-            .color(pal::TEXT_PRIMARY),
+            .color(pal::text_primary()),
         Space::new().width(Length::Fill),
         text("压缩以上对话内容".to_string())
             .size((pal::fs_micro() * s).max(8.0))
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     ]
     .spacing((PICKER_ROW_GAP * s).max(2.0))
     .align_y(iced::alignment::Vertical::Center);
@@ -555,11 +555,11 @@ fn slash_picker_view(s: f32) -> iced::Element<'static, Message> {
     container(command)
         .width(Length::Fill)
         .style(|_| container::Style {
-            background: Some(pal::BG_SECONDARY.into()),
+            background: Some(pal::bg_secondary().into()),
             border: border::Border {
                 width: 0.5,
                 radius: pal::RADIUS_MD.into(),
-                color: pal::BORDER,
+                color: pal::border(),
             },
             ..Default::default()
         })
@@ -628,12 +628,12 @@ fn mention_picker_view<'a>(
                     icon(
                         icon_name,
                         icon_px,
-                        if selected { pal::ACCENT } else { pal::TEXT_SECONDARY },
+                        if selected { pal::accent() } else { pal::text_secondary() },
                     ),
                     text(ellipsize_estimated(&name, name_w, fs_name))
                         .size(fs_name)
                         .wrapping(Wrapping::None)
-                        .color(if selected { pal::TEXT_PRIMARY } else { pal::TEXT_SECONDARY }),
+                        .color(if selected { pal::text_primary() } else { pal::text_secondary() }),
                 ]
                 .spacing(gap)
                 .align_y(iced::alignment::Vertical::Center),
@@ -645,7 +645,7 @@ fn mention_picker_view<'a>(
                         text(ellipsize_estimated(sub, sub_w, fs_sub))
                             .size(fs_sub)
                             .wrapping(Wrapping::None)
-                            .color(pal::TEXT_MUTED),
+                            .color(pal::text_muted()),
                     )
                     .padding(Padding::ZERO.left(indent)),
                 );
@@ -666,11 +666,11 @@ fn mention_picker_view<'a>(
     container(list)
         .width(Length::Fill)
         .style(|_| container::Style {
-            background: Some(pal::BG_SECONDARY.into()),
+            background: Some(pal::bg_secondary().into()),
             border: border::Border {
                 width: 0.5,
                 radius: pal::RADIUS_MD.into(),
-                color: pal::BORDER,
+                color: pal::border(),
             },
             ..Default::default()
         })
@@ -746,9 +746,9 @@ fn image_tray<'a>(
         let name = img.file_name.clone();
         button(
             row![
-                icon("image", (12.0 * s).clamp(9.0, 14.0), pal::TEXT_SECONDARY),
-                text(name).size((pal::fs_micro() * s).max(8.0)).color(pal::TEXT_SECONDARY),
-                icon("x", (10.0 * s).clamp(7.0, 12.0), pal::TEXT_MUTED),
+                icon("image", (12.0 * s).clamp(9.0, 14.0), pal::text_secondary()),
+                text(name).size((pal::fs_micro() * s).max(8.0)).color(pal::text_secondary()),
+                icon("x", (10.0 * s).clamp(7.0, 12.0), pal::text_muted()),
             ]
             .spacing((4.0 * s).max(1.0))
             .align_y(iced::alignment::Vertical::Center),
@@ -791,7 +791,7 @@ pub fn card_header_controls<'a>(
     // 流式占位槽：固定宽度让压缩钮不随流式起止横移
     let slot = (12.0 * s).clamp(8.0, 14.0);
     row = row.push(if streaming {
-        iced::Element::from(icon("loader", slot, pal::ACCENT))
+        iced::Element::from(icon("loader", slot, pal::accent()))
     } else {
         Space::new().width(Length::Fixed(slot)).into()
     });

@@ -110,23 +110,23 @@ fn weight_of(weight: TextWeight) -> iced::font::Weight {
 /// 主题 token → 当前调色板颜色。
 pub fn token_color(token: ColorToken) -> Color {
     match token {
-        ColorToken::Text => pal::TEXT_PRIMARY,
-        ColorToken::TextSecondary => pal::TEXT_SECONDARY,
-        ColorToken::TextMuted => pal::TEXT_MUTED,
-        ColorToken::Accent => pal::ACCENT,
-        ColorToken::AccentSoft => pal::ACCENT_SOFT,
-        ColorToken::Danger => pal::DANGER,
-        ColorToken::DangerSoft => pal::DANGER_SOFT,
-        ColorToken::Success => pal::SUCCESS,
-        ColorToken::SuccessSoft => pal::SUCCESS_SOFT,
-        ColorToken::Warning => pal::WARNING,
-        ColorToken::WarningSoft => pal::WARNING_SOFT,
-        ColorToken::Surface => pal::BG_TERTIARY,
-        ColorToken::SurfaceMuted => pal::BG_SECONDARY,
-        ColorToken::SurfaceSunken => pal::BG_SUNKEN,
-        ColorToken::Hover => pal::HOVER,
-        ColorToken::Border => pal::BORDER,
-        ColorToken::BorderStrong => pal::BORDER_STRONG,
+        ColorToken::Text => pal::text_primary(),
+        ColorToken::TextSecondary => pal::text_secondary(),
+        ColorToken::TextMuted => pal::text_muted(),
+        ColorToken::Accent => pal::accent(),
+        ColorToken::AccentSoft => pal::accent_soft(),
+        ColorToken::Danger => pal::danger(),
+        ColorToken::DangerSoft => pal::danger_soft(),
+        ColorToken::Success => pal::success(),
+        ColorToken::SuccessSoft => pal::success_soft(),
+        ColorToken::Warning => pal::warning(),
+        ColorToken::WarningSoft => pal::warning_soft(),
+        ColorToken::Surface => pal::bg_tertiary(),
+        ColorToken::SurfaceMuted => pal::bg_secondary(),
+        ColorToken::SurfaceSunken => pal::bg_sunken(),
+        ColorToken::Hover => pal::hover(),
+        ColorToken::Border => pal::border(),
+        ColorToken::BorderStrong => pal::border_strong(),
         ColorToken::Transparent => Color::TRANSPARENT,
     }
 }
@@ -172,7 +172,7 @@ pub fn theme_result() -> ThemeResult {
             h1: pal::fs_h1(),
         },
         radii: Radii { xs: pal::RADIUS_XS, sm: pal::RADIUS_SM, md: pal::RADIUS_MD },
-        event_colors: pal::EVENT_COLORS.iter().map(|color| hex(*color)).collect(),
+        event_colors: pal::event_colors().iter().map(|color| hex(*color)).collect(),
     }
 }
 
@@ -226,8 +226,8 @@ mod tests {
         assert_eq!(theme.colors.accent, format!("#{r:02x}{g:02x}{b:02x}"));
         assert_eq!(theme.colors.transparent, "#00000000");
         // 事件色板与界面同序：插件按索引取色即宿主日程色
-        assert_eq!(theme.event_colors.len(), pal::EVENT_COLORS.len());
-        let [r, g, b, _] = pal::EVENT_COLORS[0].into_rgba8();
+        assert_eq!(theme.event_colors.len(), pal::event_colors().len());
+        let [r, g, b, _] = pal::event_colors()[0].into_rgba8();
         assert_eq!(theme.event_colors[0], format!("#{r:02x}{g:02x}{b:02x}"));
     }
 }

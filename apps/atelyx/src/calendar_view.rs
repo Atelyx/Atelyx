@@ -59,7 +59,7 @@ pub(crate) fn item_color(item: &CalendarItem) -> iced::Color {
     item.color
         .as_deref()
         .and_then(layout_view::parse_hex_color)
-        .unwrap_or(pal::ACCENT)
+        .unwrap_or(pal::accent())
 }
 
 /// 顶部月份导航：‹ YYYY年M月 › 组偏左居中，「今天」贴右侧。

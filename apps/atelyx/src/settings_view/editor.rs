@@ -188,12 +188,12 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
     let mut card = column![
         row![
             column![
-                row![icon("alert", 13.0, pal::DANGER), text("重建内部链接").size(pal::fs_body()).color(pal::TEXT_PRIMARY).font(bold())]
+                row![icon("alert", 13.0, pal::danger()), text("重建内部链接").size(pal::fs_body()).color(pal::text_primary()).font(bold())]
                     .spacing(6)
                     .align_y(Vertical::Center),
                 text("把全库 .md 链接统一改写为标准 Markdown 链接，不可撤销")
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             ]
             .spacing(4)
             .width(Length::Fill),
@@ -205,15 +205,15 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
     .spacing(8);
     if space_mode {
         card = card.push(
-            text("协作空间不支持批量重建").size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text("协作空间不支持批量重建").size(pal::fs_micro()).color(pal::text_muted()),
         );
     }
     if let RebuildLinksState::Done { scanned, links, written, failed } = &app.rebuild_links {
         let mut line = text(format!("已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接"))
             .size(pal::fs_micro())
-            .color(pal::TEXT_SECONDARY);
+            .color(pal::text_secondary());
         if *failed > 0 {
-            line = line.color(pal::DANGER);
+            line = line.color(pal::danger());
         }
         card = card.push(line);
     }
@@ -221,8 +221,8 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
         .width(Length::Fill)
         .padding(Padding::ZERO.horizontal(12.0).vertical(10.0))
         .style(|_t| Style {
-            background: Some(pal::DANGER.scale_alpha(0.06).into()),
-            border: border::rounded(pal::RADIUS_MD).color(pal::DANGER).width(1.0),
+            background: Some(pal::danger().scale_alpha(0.06).into()),
+            border: border::rounded(pal::RADIUS_MD).color(pal::danger()).width(1.0),
             ..Style::default()
         })
         .into()

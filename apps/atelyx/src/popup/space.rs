@@ -271,7 +271,7 @@ fn space_form_input<'a>(
 
 /// 弹层表单的说明行。
 fn space_hint(text_content: &str) -> Element<'static, Message> {
-    container(text(text_content.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED))
+    container(text(text_content.to_string()).size(pal::fs_micro()).color(pal::text_muted()))
         .padding(Padding::ZERO.horizontal(12.0))
         .width(Length::Fill)
         .into()
@@ -301,8 +301,8 @@ fn space_action_row(
 fn popup_error_bar(message: &str) -> Element<'static, Message> {
     container(
         row![
-            icon("info", 12.0, pal::DANGER),
-            text(message.to_string()).size(pal::fs_micro()).color(pal::DANGER),
+            icon("info", 12.0, pal::danger()),
+            text(message.to_string()).size(pal::fs_micro()).color(pal::danger()),
         ]
         .spacing(6),
     )
@@ -354,7 +354,7 @@ fn space_members_entries(
                 MenuEntry::Custom(
                     container(
                         row![
-                            text(question).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+                            text(question).size(pal::fs_caption()).color(pal::text_secondary()),
                             space().width(Length::Fill),
                             controls::btn(ok_label, &controls::btn_sm(), variant, Some(ok_msg)),
                             controls::btn(
@@ -377,8 +377,8 @@ fn space_members_entries(
             continue;
         }
         let mut row = row![
-            text(m.display_name.clone()).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
-            text(format!("@{}", m.username)).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text(m.display_name.clone()).size(pal::fs_caption()).color(pal::text_primary()),
+            text(format!("@{}", m.username)).size(pal::fs_micro()).color(pal::text_muted()),
             role_badge(m.role),
             space().width(Length::Fill),
         ]
@@ -445,7 +445,7 @@ fn invite_revoke_row(code: String, confirmed: bool) -> Element<'static, Message>
     if confirmed {
         return container(
             row![
-                text("撤销后该邀请码立即失效").size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+                text("撤销后该邀请码立即失效").size(pal::fs_micro()).color(pal::text_secondary()),
                 space().width(Length::Fill),
                 controls::btn(
                     "确认撤销",
@@ -468,12 +468,12 @@ fn invite_revoke_row(code: String, confirmed: bool) -> Element<'static, Message>
     }
     container(
         button(
-            text("撤销该邀请码").size(pal::fs_micro()).color(pal::DANGER),
+            text("撤销该邀请码").size(pal::fs_micro()).color(pal::danger()),
         )
         .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
         .style(|_t, status| button::Style {
             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                .then_some(pal::DANGER.scale_alpha(0.12).into()),
+                .then_some(pal::danger().scale_alpha(0.12).into()),
             border: border::rounded(pal::RADIUS_XS),
             ..Default::default()
         })
@@ -547,7 +547,7 @@ fn space_invite_entries(
                 column![
                     container(
                         row![
-                            text(info.code.clone()).size(pal::fs_body()).color(pal::ACCENT).font(mono()),
+                            text(info.code.clone()).size(pal::fs_body()).color(pal::accent()).font(mono()),
                             space().width(Length::Fill),
                             controls::btn(
                                 copy_label,
@@ -561,7 +561,7 @@ fn space_invite_entries(
                     .padding(Padding::ZERO.horizontal(12.0))
                     .width(Length::Fill),
                     container(
-                        text(invite_meta_line(info)).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                        text(invite_meta_line(info)).size(pal::fs_micro()).color(pal::text_muted()),
                     )
                     .padding(Padding::ZERO.horizontal(12.0))
                     .width(Length::Fill),
@@ -592,7 +592,7 @@ fn space_invite_entries(
                         if confirmed {
                             container(
                                 row![
-                                    text("撤销该邀请码？").size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+                                    text("撤销该邀请码？").size(pal::fs_caption()).color(pal::text_secondary()),
                                     space().width(Length::Fill),
                                     controls::btn(
                                         "确认撤销",
@@ -617,16 +617,16 @@ fn space_invite_entries(
                         } else {
                             container(
                                 row![
-                                    text(info.code.clone()).size(pal::fs_micro()).color(pal::TEXT_PRIMARY).font(mono()),
-                                    text(invite_meta_line(info)).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                                    text(info.code.clone()).size(pal::fs_micro()).color(pal::text_primary()).font(mono()),
+                                    text(invite_meta_line(info)).size(pal::fs_micro()).color(pal::text_muted()),
                                     space().width(Length::Fill),
                                     button(
-                                        text("撤销").size(pal::fs_micro()).color(pal::DANGER),
+                                        text("撤销").size(pal::fs_micro()).color(pal::danger()),
                                     )
                                     .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                                     .style(|_t, status| button::Style {
                                         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                                            .then_some(pal::DANGER.scale_alpha(0.12).into()),
+                                            .then_some(pal::danger().scale_alpha(0.12).into()),
                                         border: border::rounded(pal::RADIUS_XS),
                                         ..Default::default()
                                     })

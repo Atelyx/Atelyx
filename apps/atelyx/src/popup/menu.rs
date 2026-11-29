@@ -196,10 +196,10 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
                 row![
                     text(name.clone())
                         .size(pal::fs_caption())
-                        .color(if is_active { pal::ACCENT } else { pal::TEXT_PRIMARY }),
+                        .color(if is_active { pal::accent() } else { pal::text_primary() }),
                 ]
                 .push(if is_active {
-                    icon("check", 12.0, pal::ACCENT)
+                    icon("check", 12.0, pal::accent())
                 } else {
                     space().width(0.0).into()
                 })
@@ -209,7 +209,7 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
             .width(Length::Fill)
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             })
             .on_press(Message::SceneActivate(id.clone()))
@@ -219,22 +219,22 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
         if !is_default {
             // 行尾动作钮：圆角 + 悬停底（显形时机 = 常显）
             row = row.push(
-                button(icon("pencil", 11.0, pal::TEXT_MUTED))
+                button(icon("pencil", 11.0, pal::text_muted()))
                     .padding(2.0)
                     .style(|_t, status| button::Style {
                         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                            .then_some(pal::HOVER.into()),
+                            .then_some(pal::hover().into()),
                         border: border::rounded(pal::RADIUS_XS),
                         ..Default::default()
                     })
                     .on_press(Message::SceneRenameStart(id.clone())),
             );
             row = row.push(
-                button(icon("bin", 11.0, pal::DANGER))
+                button(icon("bin", 11.0, pal::danger()))
                     .padding(2.0)
                     .style(|_t, status| button::Style {
                         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                            .then_some(pal::HOVER.into()),
+                            .then_some(pal::hover().into()),
                         border: border::rounded(pal::RADIUS_XS),
                         ..Default::default()
                     })
@@ -256,17 +256,17 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
         let pane = column![
             text(format!("删除场景「{name}」？"))
                 .size(pal::fs_caption())
-                .color(pal::TEXT_PRIMARY)
+                .color(pal::text_primary())
                 .font(crate::ui::bold()),
             text(format!("其下 {count} 套布局将一并删除。"))
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
             row![
                 container(button(text("取消"))
                     .padding(Padding::ZERO.horizontal(10.0).vertical(4.0))
                     .style(|_t, _s| button::Style {
-                        text_color: pal::TEXT_SECONDARY,
-                        border: border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
+                        text_color: pal::text_secondary(),
+                        border: border::rounded(pal::RADIUS_SM).color(pal::border()).width(1.0),
                         ..Default::default()
                     })
                     .on_press(Message::Ui(crate::ui::UiMsg::PopupPane(0))))
@@ -274,8 +274,8 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
                 button(text("删除"))
                     .padding(Padding::ZERO.horizontal(10.0).vertical(4.0))
                     .style(|_t, _s| button::Style {
-                        text_color: pal::DANGER,
-                        border: border::rounded(pal::RADIUS_SM).color(pal::DANGER).width(1.0),
+                        text_color: pal::danger(),
+                        border: border::rounded(pal::RADIUS_SM).color(pal::danger()).width(1.0),
                         ..Default::default()
                     })
                     .on_press(Message::SceneDelete(id.clone())),

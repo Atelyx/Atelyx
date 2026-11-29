@@ -75,59 +75,59 @@ struct VariantStyle {
 fn variant_style(v: Variant) -> VariantStyle {
     match v {
         Variant::Secondary => VariantStyle {
-            bg: pal::BG_TERTIARY,
-            bg_hover: pal::HOVER,
-            text: pal::TEXT_PRIMARY,
-            text_hover: pal::TEXT_PRIMARY,
+            bg: pal::bg_tertiary(),
+            bg_hover: pal::hover(),
+            text: pal::text_primary(),
+            text_hover: pal::text_primary(),
             border: Color::TRANSPARENT,
         },
         Variant::Ghost => VariantStyle {
             bg: Color::TRANSPARENT,
-            bg_hover: pal::HOVER,
-            text: pal::TEXT_SECONDARY,
-            text_hover: pal::TEXT_PRIMARY,
+            bg_hover: pal::hover(),
+            text: pal::text_secondary(),
+            text_hover: pal::text_primary(),
             border: Color::TRANSPARENT,
         },
         Variant::AccentSoft => VariantStyle {
-            bg: pal::ACCENT_SOFT,
-            bg_hover: pal::ACCENT_SOFT,
-            text: pal::ACCENT,
-            text_hover: pal::ACCENT,
+            bg: pal::accent_soft(),
+            bg_hover: pal::accent_soft(),
+            text: pal::accent(),
+            text_hover: pal::accent(),
             border: Color::TRANSPARENT,
         },
         Variant::Primary => VariantStyle {
-            bg: pal::ACCENT,
-            bg_hover: pal::ACCENT_HOVER,
-            text: pal::ACCENT_FG,
-            text_hover: pal::ACCENT_FG,
+            bg: pal::accent(),
+            bg_hover: pal::accent_hover(),
+            text: pal::accent_fg(),
+            text_hover: pal::accent_fg(),
             border: Color::TRANSPARENT,
         },
         Variant::Outline => VariantStyle {
-            bg: pal::BG_SUNKEN,
-            bg_hover: pal::BG_OVERLAY,
-            text: pal::TEXT_PRIMARY,
-            text_hover: pal::TEXT_PRIMARY,
-            border: pal::BORDER_STRONG,
+            bg: pal::bg_sunken(),
+            bg_hover: pal::bg_overlay(),
+            text: pal::text_primary(),
+            text_hover: pal::text_primary(),
+            border: pal::border_strong(),
         },
         Variant::Soft => VariantStyle {
-            bg: pal::BG_SECONDARY,
-            bg_hover: pal::BG_TERTIARY,
-            text: pal::TEXT_SECONDARY,
-            text_hover: pal::TEXT_PRIMARY,
-            border: pal::BORDER,
+            bg: pal::bg_secondary(),
+            bg_hover: pal::bg_tertiary(),
+            text: pal::text_secondary(),
+            text_hover: pal::text_primary(),
+            border: pal::border(),
         },
         Variant::SubtleBg => VariantStyle {
             bg: Color::TRANSPARENT,
-            bg_hover: pal::BG_TERTIARY,
-            text: pal::TEXT_MUTED,
-            text_hover: pal::TEXT_PRIMARY,
+            bg_hover: pal::bg_tertiary(),
+            text: pal::text_muted(),
+            text_hover: pal::text_primary(),
             border: Color::TRANSPARENT,
         },
         Variant::Danger => VariantStyle {
             bg: Color::TRANSPARENT,
-            bg_hover: pal::DANGER.scale_alpha(0.14),
-            text: pal::DANGER,
-            text_hover: pal::DANGER,
+            bg_hover: pal::danger().scale_alpha(0.14),
+            text: pal::danger(),
+            text_hover: pal::danger(),
             border: Color::TRANSPARENT,
         },
     }
@@ -266,7 +266,7 @@ pub enum PillStatus {
 impl PillStatus {
     fn color(self) -> Color {
         match self {
-            PillStatus::Pending => pal::WARNING,
+            PillStatus::Pending => pal::warning(),
         }
     }
 }
@@ -315,14 +315,14 @@ fn empty_state_body<M: Clone + 'static>(
     icon_box: f32,
     icon_px: f32,
 ) -> Element<'static, M> {
-    let boxed = container(icon(icon_name, icon_px, pal::TEXT_SECONDARY))
+    let boxed = container(icon(icon_name, icon_px, pal::text_secondary()))
         .width(Length::Fixed(icon_box))
         .height(Length::Fixed(icon_box))
         .align_x(iced::alignment::Horizontal::Center)
         .align_y(iced::alignment::Vertical::Center)
         .style(|_t| Style {
-            background: Some(pal::BG_TERTIARY.into()),
-            border: border::rounded(pal::RADIUS_MD).color(pal::BORDER).width(1.0),
+            background: Some(pal::bg_tertiary().into()),
+            border: border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
             ..Style::default()
         });
     let mut col = column![boxed]
@@ -332,7 +332,7 @@ fn empty_state_body<M: Clone + 'static>(
         container(
             text(title.into())
                 .size(pal::fs_h2())
-                .color(pal::TEXT_PRIMARY)
+                .color(pal::text_primary())
                 .font(bold())
                 .align_x(iced::alignment::Horizontal::Center),
         )
@@ -343,7 +343,7 @@ fn empty_state_body<M: Clone + 'static>(
             container(
                 text(desc)
                     .size(pal::fs_ui())
-                    .color(pal::TEXT_MUTED)
+                    .color(pal::text_muted())
                     .align_x(iced::alignment::Horizontal::Center),
             )
             .max_width(EMPTY_DESC_MAX_W)
@@ -391,7 +391,7 @@ pub fn card<'a, M: 'a>(content: impl Into<Element<'a, M>>, padding: Padding) -> 
         .width(Length::Fill)
         .padding(padding)
         .style(|_t| Style {
-            background: Some(pal::BG_TERTIARY.into()),
+            background: Some(pal::bg_tertiary().into()),
             border: border::rounded(pal::RADIUS_MD),
             ..Style::default()
         })
@@ -413,7 +413,7 @@ pub fn divider<M: 'static>(vertical: bool, color: Color, length: Length) -> Elem
 
 /// 水平分隔线（`subtle` = 次级线色，用于工具条/分组分隔）。
 pub fn h_divider_subtle<M: 'static>() -> Element<'static, M> {
-    divider(false, pal::BORDER_SUBTLE, Length::Fill)
+    divider(false, pal::border_subtle(), Length::Fill)
 }
 
 /// 色点（直径 size，满圆）：协作色 / 状态点共用。
@@ -455,12 +455,12 @@ pub fn inline_input<M: Clone + 'static>(
         .style(|_theme, status| text_input::Style {
             background: Color::TRANSPARENT.into(),
             border: border::rounded(0.0)
-                .color(pal::ACCENT)
+                .color(pal::accent())
                 .width(if matches!(status, text_input::Status::Focused { .. }) { 1.0 } else { 0.0 }),
-            icon: pal::TEXT_MUTED,
-            placeholder: pal::INPUT_PLACEHOLDER,
-            value: pal::TEXT_PRIMARY,
-            selection: pal::SELECTION,
+            icon: pal::text_muted(),
+            placeholder: pal::input_placeholder(),
+            value: pal::text_primary(),
+            selection: pal::selection(),
         });
     // 按下上报走 PressReporter：输入框自行捕获左键按下（摆光标 / 起拖选），mouse_area 会漏报
     PressReporter::new(input.into(), press_inside).into()
@@ -487,9 +487,9 @@ pub fn toggle<M: Clone + 'static>(on: bool, on_toggle: Option<M>) -> Element<'st
             background: Some(if on {
                 Color::WHITE
             } else if enabled {
-                pal::TEXT_MUTED
+                pal::text_muted()
             } else {
-                pal::TEXT_MUTED.scale_alpha(0.5)
+                pal::text_muted().scale_alpha(0.5)
             }
             .into()),
             border: border::rounded(TOGGLE_KNOB / 2.0),
@@ -502,13 +502,13 @@ pub fn toggle<M: Clone + 'static>(on: bool, on_toggle: Option<M>) -> Element<'st
         .align_y(iced::alignment::Vertical::Center)
         .style(move |_t| Style {
             background: Some(if on {
-                if enabled { pal::ACCENT } else { pal::ACCENT.scale_alpha(0.4) }
+                if enabled { pal::accent() } else { pal::accent().scale_alpha(0.4) }
             } else {
-                pal::BG_SUNKEN
+                pal::bg_sunken()
             }
             .into()),
             border: border::rounded(TOGGLE_TRACK_H / 2.0)
-                .color(if enabled { pal::BORDER } else { pal::BORDER.scale_alpha(0.5) })
+                .color(if enabled { pal::border() } else { pal::border().scale_alpha(0.5) })
                 .width(1.0),
             ..Style::default()
         });
@@ -528,9 +528,9 @@ pub fn toggle<M: Clone + 'static>(on: bool, on_toggle: Option<M>) -> Element<'st
 /// 同层同色，不得用下沉底把它们拉到更低层级。
 pub fn dropdown_trigger<M: Clone + 'static>(label: &str, width: impl Into<Length>, on_open: Option<M>) -> Element<'static, M> {
     let content = row![
-        text(label.to_string()).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+        text(label.to_string()).size(pal::fs_caption()).color(pal::text_primary()),
         space().width(Length::Fill),
-        icon("chevron-down", 12.0, pal::TEXT_MUTED),
+        icon("chevron-down", 12.0, pal::text_muted()),
     ]
     .spacing(6);
     let widget = button(
@@ -543,8 +543,8 @@ pub fn dropdown_trigger<M: Clone + 'static>(label: &str, width: impl Into<Length
     .width(width.into())
     .padding(0.0)
     .style(move |_t, _status| button::Style {
-        background: Some(pal::BG_TERTIARY.into()),
-        border: border::rounded(pal::RADIUS_SM).color(pal::BORDER_STRONG).width(1.0),
+        background: Some(pal::bg_tertiary().into()),
+        border: border::rounded(pal::RADIUS_SM).color(pal::border_strong()).width(1.0),
         ..Default::default()
     });
     match on_open {
@@ -614,14 +614,14 @@ pub fn secret_input<M: UiHost>(
 /// 表单输入统一样式（设置表单与弹层表单同口径）。
 pub fn form_input_style(status: text_input::Status) -> text_input::Style {
     text_input::Style {
-        background: pal::BG_TERTIARY.into(),
+        background: pal::bg_tertiary().into(),
         border: border::rounded(pal::RADIUS_SM)
-            .color(if matches!(status, text_input::Status::Focused { .. }) { pal::ACCENT } else { pal::BORDER_STRONG })
+            .color(if matches!(status, text_input::Status::Focused { .. }) { pal::accent() } else { pal::border_strong() })
             .width(1.0),
-        icon: pal::TEXT_MUTED,
-        placeholder: pal::INPUT_PLACEHOLDER,
-        value: pal::TEXT_PRIMARY,
-        selection: pal::SELECTION,
+        icon: pal::text_muted(),
+        placeholder: pal::input_placeholder(),
+        value: pal::text_primary(),
+        selection: pal::selection(),
     }
 }
 
@@ -667,13 +667,13 @@ pub fn number_input<M: UiHost>(
 pub fn row_style(selected: bool, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_t, status| button::Style {
         background: if selected {
-            Some(pal::ACCENT_SOFT.into())
+            Some(pal::accent_soft().into())
         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-            Some(pal::HOVER.into())
+            Some(pal::hover().into())
         } else {
             None
         },
-        text_color: pal::TEXT_PRIMARY,
+        text_color: pal::text_primary(),
         border: border::rounded(radius),
         ..Default::default()
     }
@@ -707,12 +707,12 @@ pub fn checkbox<M: Clone + 'static>(state: CheckState, on_press: Option<M>) -> E
     // 方框边长；框内图形 11px 配 2.4 单位描边 ≈ 1px 视觉线宽，与框线同档。
     const BOX: f32 = 15.0;
     let (frame, glyph) = match state {
-        CheckState::On => (pal::ACCENT, Some("check")),
-        CheckState::Partial => (pal::ACCENT, Some("minus")),
-        CheckState::Off => (pal::TEXT_MUTED, None),
+        CheckState::On => (pal::accent(), Some("check")),
+        CheckState::Partial => (pal::accent(), Some("minus")),
+        CheckState::Off => (pal::text_muted(), None),
     };
     let mark: Element<'static, M> = match glyph {
-        Some(name) => icon_stroke(name, 11.0, pal::ACCENT, 2.4),
+        Some(name) => icon_stroke(name, 11.0, pal::accent(), 2.4),
         None => space().into(),
     };
     let boxed = container(mark)
@@ -728,7 +728,7 @@ pub fn checkbox<M: Clone + 'static>(state: CheckState, on_press: Option<M>) -> E
     // 无 on_press 时按钮状态恒为 Disabled，样式闭包不会画悬停底。
     let widget = button(boxed).padding(2.0).style(|_t, status| button::Style {
         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-            .then_some(pal::HOVER.into()),
+            .then_some(pal::hover().into()),
         border: border::rounded(3.0),
         ..Default::default()
     });
@@ -753,7 +753,7 @@ pub fn segmented_tabs<M: Clone + 'static>(
             button(
                 text((*label).to_string())
                     .size(pal::fs_caption())
-                    .color(if active { pal::ACCENT } else { pal::TEXT_SECONDARY }),
+                    .color(if active { pal::accent() } else { pal::text_secondary() }),
             )
             .padding(Padding::ZERO.horizontal(10.0).vertical(5.0))
             .style(row_style(active, pal::RADIUS_SM))
@@ -770,7 +770,7 @@ pub fn progress_bar<M: 'static>(ratio: f32, track_w: f32) -> Element<'static, M>
             .width(Length::Fixed(track_w * ratio.clamp(0.0, 1.0)))
             .height(Length::Fill)
             .style(|_t| Style {
-                background: Some(pal::ACCENT.into()),
+                background: Some(pal::accent().into()),
                 border: border::rounded(2.0),
                 ..Style::default()
             }),
@@ -778,7 +778,7 @@ pub fn progress_bar<M: 'static>(ratio: f32, track_w: f32) -> Element<'static, M>
     .width(Length::Fixed(track_w))
     .height(Length::Fixed(3.0))
     .style(|_t| Style {
-        background: Some(pal::BG_SUNKEN.into()),
+        background: Some(pal::bg_sunken().into()),
         border: border::rounded(2.0),
         ..Style::default()
     })
@@ -1005,15 +1005,15 @@ impl<M: Clone + 'static> iced::widget::canvas::Program<M> for WindowButtonWidget
         let mut frame = Frame::new(renderer, bounds.size());
         if hovered {
             let bg = match self.kind {
-                WindowButtonKind::Close => pal::TITLEBAR_CLOSE_HOVER,
-                _ => pal::TITLEBAR_HOVER,
+                WindowButtonKind::Close => pal::titlebar_close_hover(),
+                _ => pal::titlebar_hover(),
             };
             frame.fill_rectangle(bounds.position(), bounds.size(), bg);
         }
         let icon_color = if hovered && self.kind == WindowButtonKind::Close {
             Color::WHITE
         } else {
-            pal::TITLEBAR_ICON
+            pal::titlebar_icon()
         };
         let stroke = Stroke {
             style: Style::Solid(icon_color),

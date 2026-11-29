@@ -39,7 +39,7 @@ pub fn month_grid(app: &App, window: iced::window::Id) -> Element<'static, Messa
     let mut head = iced::widget::Row::<Message>::new().spacing(4).width(Length::Fill);
     for label in ["一", "二", "三", "四", "五", "六", "日"] {
         head = head.push(
-            container(text(label).size(pal::fs_micro()).color(pal::TEXT_MUTED))
+            container(text(label).size(pal::fs_micro()).color(pal::text_muted()))
                 .width(Length::Fill)
                 .center_x(Length::Fill),
         );
@@ -102,7 +102,7 @@ fn day_cell(
     body = body.push(
         text(day.to_string())
             .size(pal::fs_caption())
-            .color(if is_today { pal::ACCENT } else { pal::TEXT_PRIMARY }),
+            .color(if is_today { pal::accent() } else { pal::text_primary() }),
     );
     for it in items.iter().take(shown) {
         let c = item_color(it);
@@ -112,7 +112,7 @@ fn day_cell(
                     controls::dot(c, ITEM_DOT),
                     text(ellipsize_estimated(&it.title, ITEM_TEXT_MAX_W, pal::fs_micro()))
                         .size(pal::fs_micro())
-                        .color(pal::TEXT_PRIMARY),
+                        .color(pal::text_primary()),
                 ]
                 .spacing(4)
                 .align_y(iced::alignment::Vertical::Center),
@@ -133,7 +133,7 @@ fn day_cell(
             mouse_area(
                 text(format!("+{extra}"))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             ),
             window,
             label,
@@ -150,14 +150,14 @@ fn day_cell(
     .style(move |_t, status| button::Style {
         // 日期瓦片：默认三级底成卡片阵列，今天强调淡底，选中 accent 描边
         background: if is_today {
-            Some(pal::ACCENT_SOFT.into())
+            Some(pal::accent_soft().into())
         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-            Some(pal::HOVER.into())
+            Some(pal::hover().into())
         } else {
-            Some(pal::BG_TERTIARY.into())
+            Some(pal::bg_tertiary().into())
         },
         border: if is_selected {
-            border::rounded(pal::RADIUS_SM).width(1.0).color(pal::ACCENT)
+            border::rounded(pal::RADIUS_SM).width(1.0).color(pal::accent())
         } else {
             border::rounded(pal::RADIUS_SM)
         },

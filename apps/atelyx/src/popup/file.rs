@@ -83,7 +83,7 @@ fn vault_menu_entries(app: &App, root: &str) -> Vec<(usize, MenuEntry<'static, M
     if app.remove_vault_confirm.as_deref() == Some(root) {
         let pane = column![text("只从列表移除，不影响磁盘文件")
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED)];
+            .color(pal::text_muted())];
         entries.push((1, MenuEntry::Custom(pane.into(), 12.0 + 16.0 + 4.0)));
         entries.push((1, MenuEntry::action_icon(
             "确认移除",
@@ -254,14 +254,14 @@ fn file_menu_entries(
                 pane_col = pane_col.push(
                     text(format!("文件夹包含 {n} 个文件/文件夹"))
                         .size(pal::fs_caption())
-                        .color(pal::TEXT_SECONDARY),
+                        .color(pal::text_secondary()),
                 );
                 height += 16.0;
             }
             pane_col = pane_col.push(
                 text("删除后不可恢复")
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             );
             entries.push((1, MenuEntry::Custom(pane_col.into(), height)));
             entries.push((1, MenuEntry::danger("确认删除", "bin",

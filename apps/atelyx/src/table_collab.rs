@@ -52,9 +52,9 @@ impl PresenceState for TablePresence {
         let (color, color_hex) = match state.get("color").and_then(Value::as_str) {
             Some(raw) => match crate::layout_view::parse_hex_color(raw) {
                 Some(color) => (color, raw.to_string()),
-                None => (pal::FALLBACK_COLLAB, pal::FALLBACK_COLLAB_COLOR.to_string()),
+                None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
             },
-            None => (pal::FALLBACK_COLLAB, pal::FALLBACK_COLLAB_COLOR.to_string()),
+            None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
         };
         let name = state.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
         Some(RemoteSelection { name, color, color_hex, selection })
@@ -157,7 +157,7 @@ mod tests {
         let remote = collab.remote();
         assert_eq!(remote.len(), 1, "颜色畸形只回落颜色，条目仍可见");
         assert_eq!(remote[0].name, "鲍勃");
-        assert_eq!(remote[0].color, pal::FALLBACK_COLLAB);
+        assert_eq!(remote[0].color, pal::fallback_collab());
         assert_eq!(remote[0].color_hex, pal::FALLBACK_COLLAB_COLOR);
         assert_eq!(remote[0].selection, TableSelection::Column("f2".into()));
     }

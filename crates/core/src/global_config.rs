@@ -17,6 +17,8 @@ pub const MAX_SPACE_SERVERS: usize = 10;
 
 /// 界面基准字号缺省（px）。
 const DEFAULT_FONT_SIZE: u32 = 16;
+/// 界面主题档缺省（`dark`）。
+const DEFAULT_THEME: &str = "dark";
 /// 正文行宽缺省（px；0 = 不限）。
 const DEFAULT_CONTENT_WIDTH: u32 = 780;
 
@@ -91,6 +93,8 @@ pub struct GlobalConfig {
     pub font_size: u32,
     /// 界面字体族名（取自系统已安装字体；None = 跟随系统 UI 字体）。
     pub font_family: Option<String>,
+    /// 界面主题档（`dark` / `light`；未知值按深色）。
+    pub theme: String,
     /// 启动恢复上次打开的文件。
     pub auto_restore: bool,
     /// 自动检查更新（启动与运行期轮询）。
@@ -118,6 +122,7 @@ impl Default for GlobalConfig {
             device_id: None,
             font_size: DEFAULT_FONT_SIZE,
             font_family: None,
+            theme: DEFAULT_THEME.to_string(),
             auto_restore: true,
             auto_update: false,
             soft_wrap: true,
@@ -264,16 +269,20 @@ mod tests {
 
     #[test]
     fn serde_roundtrip_ignores_unknown_and_defaults_missing() {
-        let json = r#"{"recentVaults":[{"root":"/a","name":"a","lastOpenedAt":7}],"theme":"dark"}"#;
+        let json =
+            r#"{"recentVaults":[{"root":"/a","name":"a","lastOpenedAt":7}],"theme":"light","zzUnknown":1}"#;
         let cfg: GlobalConfig = serde_json::from_str(json).unwrap();
         assert_eq!(cfg.recent_vaults[0].root, "/a");
+        assert_eq!(cfg.theme, "light");
         // 未知字段被忽略，写回只含已知字段
         let out = serde_json::to_string(&cfg).unwrap();
-        assert!(!out.contains("theme"));
+        assert!(!out.contains("zzUnknown"));
+        assert!(out.contains(r#""theme":"light""#));
         assert!(out.contains("lastOpenedAt"));
         // 缺 recentVaults 走默认空；应用级偏好按 Default 补齐（字号/行宽档位、开关态）
         let cfg: GlobalConfig = serde_json::from_str("{}").unwrap();
         assert!(cfg.recent_vaults.is_empty());
+        assert_eq!(cfg.theme, "dark");
         assert_eq!(cfg.font_size, 16);
         assert_eq!(cfg.font_family, None);
         assert!(cfg.auto_restore);

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use iced::alignment::{Horizontal, Vertical};
 use iced::widget::{button, column, container, opaque, row, space};
-use iced::{Color, Element, Length, Padding, border, widget::container::Style};
+use iced::{Element, Length, Padding, border, widget::container::Style};
 
 use super::icon::icon;
 use super::palette as pal;
@@ -34,10 +34,10 @@ impl Level {
 
     fn color(self) -> iced::Color {
         match self {
-            Level::Info => pal::TEXT_SECONDARY,
-            Level::Success => pal::SUCCESS,
-            Level::Warning => pal::WARNING,
-            Level::Error => pal::DANGER,
+            Level::Info => pal::text_secondary(),
+            Level::Success => pal::success(),
+            Level::Warning => pal::warning(),
+            Level::Error => pal::danger(),
         }
     }
 
@@ -104,16 +104,16 @@ fn card<'a, M: Clone + 'a + 'static>(n: &'a Notification<M>, on_dismiss: M) -> E
     // 文本用 Shrink（自适应内容宽）：Fill 在 Shrink 容器内不放量会塌成 0 宽
     let body = text(n.text.clone())
         .size(pal::fs_caption())
-        .color(pal::TEXT_SECONDARY);
+        .color(pal::text_secondary());
     let mut col = column![
         row![
             icon(level.icon(), 16.0, level.color()),
             body,
-            button(icon("x", 13.0, pal::TEXT_MUTED))
+            button(icon("x", 13.0, pal::text_muted()))
                 .padding(2.0)
                 .style(|_t, status| button::Style {
                     background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                        .then_some(pal::HOVER.into()),
+                        .then_some(pal::hover().into()),
                     border: border::rounded(pal::RADIUS_XS),
                     ..Default::default()
                 })
@@ -146,15 +146,15 @@ fn card<'a, M: Clone + 'a + 'static>(n: &'a Notification<M>, on_dismiss: M) -> E
         .max_width(384)
         .padding(Padding::ZERO.horizontal(12.0).vertical(8.0))
         .style(move |_t| Style {
-            background: Some(pal::BG_SECONDARY.into()),
-            border: border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
+            background: Some(pal::bg_secondary().into()),
+            border: border::rounded(pal::RADIUS_SM).color(pal::border()).width(1.0),
             ..Style::default()
         });
     // 卡片本体吞掉按下（opaque）：文案 / 内边距上的点击不穿透到下层内容
     container(opaque(shadow_wrap))
         .padding(Padding { left: 3.0, top: 1.0, right: 3.0, bottom: 8.0 })
         .style(|_t| Style {
-            background: Some(Color::BLACK.scale_alpha(0.35).into()),
+            background: Some(pal::shadow().into()),
             border: border::rounded(pal::RADIUS_SM + 3.0),
             ..Style::default()
         })

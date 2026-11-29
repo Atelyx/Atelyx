@@ -220,7 +220,7 @@ pub fn overlay<'a>(spec: Spec<'a>) -> Element<'a, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .style(|_t| iced::widget::container::Style {
-            background: Some(iced::Background::Color(pal::SCRIM_STRONG)),
+            background: Some(iced::Background::Color(pal::scrim_strong())),
             ..Default::default()
         });
     let canvas: Element<'a, Message> =
@@ -238,12 +238,12 @@ pub fn overlay<'a>(spec: Spec<'a>) -> Element<'a, Message> {
         let badge = container(
             text(format!("原图读取失败：{error}"))
                 .size(pal::fs_micro())
-                .color(pal::TEXT_SECONDARY),
+                .color(pal::text_secondary()),
         )
         .padding(iced::Padding::ZERO.horizontal(pal::VIEWPORT_GAP).vertical(pal::VIEWPORT_GAP))
         .style(|_t| iced::widget::container::Style {
-            background: Some(pal::BG_OVERLAY.into()),
-            border: iced::border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
+            background: Some(pal::bg_overlay().into()),
+            border: iced::border::rounded(pal::RADIUS_SM).color(pal::border()).width(1.0),
             ..Default::default()
         });
         stack = stack.push(
@@ -281,7 +281,7 @@ pub fn overlay<'a>(spec: Spec<'a>) -> Element<'a, Message> {
                 .padding(8.0),
         );
         stack = stack.push(
-            container(text(format!("{}/{}", index + 1, count)).size(pal::fs_caption()).color(pal::TEXT_PRIMARY))
+            container(text(format!("{}/{}", index + 1, count)).size(pal::fs_caption()).color(pal::text_primary()))
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .align_y(alignment::Vertical::Bottom)
@@ -293,7 +293,7 @@ pub fn overlay<'a>(spec: Spec<'a>) -> Element<'a, Message> {
 }
 
 fn placeholder(label: &str) -> Element<'_, Message> {
-    container(text(label).size(pal::fs_caption()).color(pal::TEXT_MUTED))
+    container(text(label).size(pal::fs_caption()).color(pal::text_muted()))
         .width(Length::Fill)
         .height(Length::Fill)
         .center(Length::Fill)
@@ -302,10 +302,10 @@ fn placeholder(label: &str) -> Element<'_, Message> {
 
 /// 灯箱翻页圆钮（组件库外自绘口径，与图片单元格 hover 圆钮同款）。
 fn circle_btn_element(name: &'static str) -> Element<'static, Message> {
-    container(icon(name, 16.0, pal::TEXT_PRIMARY))
+    container(icon(name, 16.0, pal::text_primary()))
         .padding(8.0)
         .style(|_t| iced::widget::container::Style {
-            background: Some(iced::Background::Color(pal::SCRIM)),
+            background: Some(iced::Background::Color(pal::scrim())),
             border: iced::border::rounded(16.0),
             ..Default::default()
         })

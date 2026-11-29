@@ -2442,7 +2442,7 @@ fn installed_group(app: &App) -> Element<'static, Message> {
         row![
             text("从本地目录或压缩包安装插件")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
             space().width(Length::Fill),
             install_button("从本地目录", PluginsMsg::InstallDir, installing),
             install_button("从 zip 安装", PluginsMsg::InstallZip, installing),
@@ -2591,22 +2591,22 @@ fn market_card(
     let busy = app.plugins_state.market_busy.as_deref() == Some(entry.id.as_str());
     let official = matches!(entry.badge, Some(market::Badge::Official));
     let mut header = row![
-        icon("puzzle", 14.0, pal::TEXT_SECONDARY),
+        icon("puzzle", 14.0, pal::text_secondary()),
         text(entry.name.clone())
             .size(pal::fs_body())
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .font(bold()),
     ]
     .spacing(8)
     .align_y(iced::alignment::Vertical::Center);
     if let Some(badge) = entry.badge {
-        header = header.push(controls::badge(badge.label(), pal::BG_TERTIARY, pal::SUCCESS));
+        header = header.push(controls::badge(badge.label(), pal::bg_tertiary(), pal::success()));
     }
     if let Some(installed) = installed {
         header = header.push(controls::badge(
             format!("已安装 v{}", installed.version),
-            pal::BG_TERTIARY,
-            pal::TEXT_SECONDARY,
+            pal::bg_tertiary(),
+            pal::text_secondary(),
         ));
     }
     header = header.push(space().width(Length::Fill));
@@ -2642,25 +2642,25 @@ fn market_card(
         rows.push(
             text(blurb.to_string())
                 .size(pal::fs_caption())
-                .color(pal::TEXT_SECONDARY)
+                .color(pal::text_secondary())
                 .into(),
         );
     }
     let mut meta = row![
         text(entry.repo.clone())
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     ]
     .spacing(8)
     .align_y(iced::alignment::Vertical::Center);
     if let Some(kind) = &entry.r#type {
-        meta = meta.push(controls::badge(kind.clone(), pal::BG_TERTIARY, pal::TEXT_SECONDARY));
+        meta = meta.push(controls::badge(kind.clone(), pal::bg_tertiary(), pal::text_secondary()));
     }
     if let Some(stars) = entry.stars {
         meta = meta.push(
             text(format!("星标 {stars}"))
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     rows.push(meta.into());
@@ -2688,12 +2688,12 @@ fn plugin_card(app: &App, summary: &PluginSummary) -> Element<'static, Message> 
         PluginStatus::CircuitBroken | PluginStatus::Failed(_)
     );
     let mut header = row![
-        icon("puzzle", 14.0, pal::TEXT_SECONDARY),
-        text(summary.name.clone()).size(pal::fs_body()).color(pal::TEXT_PRIMARY),
+        icon("puzzle", 14.0, pal::text_secondary()),
+        text(summary.name.clone()).size(pal::fs_body()).color(pal::text_primary()),
         text(format!("v{}", summary.version))
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED),
-        controls::badge(label, pal::BG_TERTIARY, color),
+            .color(pal::text_muted()),
+        controls::badge(label, pal::bg_tertiary(), color),
     ]
     .spacing(8)
     .align_y(iced::alignment::Vertical::Center);
@@ -2756,14 +2756,14 @@ fn plugin_card(app: &App, summary: &PluginSummary) -> Element<'static, Message> 
         rows.push(
             text(format!("不可装载：{error}"))
                 .size(pal::fs_caption())
-                .color(pal::DANGER)
+                .color(pal::danger())
                 .into(),
         );
     } else if let PluginStatus::Failed(reason) = &summary.status {
         rows.push(
             text(format!("启动失败：{reason}"))
                 .size(pal::fs_caption())
-                .color(pal::DANGER)
+                .color(pal::danger())
                 .into(),
         );
     }
@@ -2849,7 +2849,7 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
         rows.push(
             text("未声明任何能力")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED)
+                .color(pal::text_muted())
                 .into(),
         );
     } else {
@@ -2857,10 +2857,10 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
         for (key, reason) in &summary.permissions {
             rows.push(
                 row![
-                    controls::badge(key.label(), pal::BG_TERTIARY, pal::TEXT_SECONDARY),
+                    controls::badge(key.label(), pal::bg_tertiary(), pal::text_secondary()),
                     text(reason.clone())
                         .size(pal::fs_caption())
-                        .color(pal::TEXT_SECONDARY),
+                        .color(pal::text_secondary()),
                 ]
                 .spacing(8)
                 .align_y(iced::alignment::Vertical::Center)
@@ -2876,7 +2876,7 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
     rows.push(
         text("未声明 = manifest 未声明但实际用到")
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED)
+            .color(pal::text_muted())
             .into(),
     );
     let mut audit = Column::new().spacing(4);
@@ -2884,30 +2884,30 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
         audit = audit.push(
             text("暂无能力调用记录")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     } else {
         for record in &app.plugins_state.detail_audit {
             let mut line = row![
                 text(atelyx_core::date::format_minutes(record.at.saturating_mul(MS_PER_SEC) as i64))
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_MUTED)
+                    .color(pal::text_muted())
                     .font(mono()),
                 text(record.method.clone())
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY)
+                    .color(pal::text_secondary())
                     .font(mono()),
             ]
             .spacing(8)
             .align_y(iced::alignment::Vertical::Center);
             if !record.declared {
-                line = line.push(controls::badge("未声明", pal::BG_TERTIARY, pal::WARNING));
+                line = line.push(controls::badge("未声明", pal::bg_tertiary(), pal::warning()));
             }
             if !record.detail.is_empty() {
                 line = line.push(
                     text(record.detail.clone())
                         .size(pal::fs_caption())
-                        .color(pal::TEXT_MUTED),
+                        .color(pal::text_muted()),
                 );
             }
             audit = audit.push(line);
@@ -2962,7 +2962,7 @@ fn detail_log(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
     let head = row![
         text("运行日志")
             .size(pal::fs_caption())
-            .color(pal::TEXT_SECONDARY),
+            .color(pal::text_secondary()),
         space().width(Length::Fill),
         actions,
     ]
@@ -2980,7 +2980,7 @@ fn detail_log(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
             (None, Some(lines)) if !lines.trim().is_empty() => scroll::v(
                 text(lines.clone())
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY)
+                    .color(pal::text_secondary())
                     .font(mono()),
             )
             .width(Length::Fill)
@@ -3007,15 +3007,15 @@ fn log_path_row(path: &str) -> Element<'static, Message> {
     if path.is_empty() {
         return text("日志文件未就绪")
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED)
+            .color(pal::text_muted())
             .into();
     }
     let shown = elide_path(path, path_budget_em());
     let label = row![
-        icon("copy", 12.0, pal::TEXT_MUTED),
+        icon("copy", 12.0, pal::text_muted()),
         text(shown)
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED)
+            .color(pal::text_muted())
             .font(mono())
             .wrapping(Wrapping::None),
     ]
@@ -3076,26 +3076,26 @@ fn modal_title(
     window: iced::window::Id,
 ) -> Element<'static, Message> {
     let mut head = row![
-        icon(icon_name, 14.0, pal::TEXT_SECONDARY),
+        icon(icon_name, 14.0, pal::text_secondary()),
         Column::new()
             .spacing(2)
             .push(
                 text(title)
                     .size(pal::fs_body())
-                    .color(pal::TEXT_PRIMARY)
+                    .color(pal::text_primary())
                     .font(bold()),
             )
             .push(
                 text(subtitle)
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             ),
     ]
     .spacing(8)
     .align_y(iced::alignment::Vertical::Center);
     head = head.push(space().width(Length::Fill));
     if let Some((label, color)) = status {
-        head = head.push(controls::badge(label, pal::BG_TERTIARY, color));
+        head = head.push(controls::badge(label, pal::bg_tertiary(), color));
     }
     head.push(controls::icon_button(
         "x",
@@ -3113,11 +3113,11 @@ fn meta_row(label: &'static str, value: String) -> Element<'static, Message> {
     row![
         text(label)
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED)
+            .color(pal::text_muted())
             .width(Length::Fixed(72.0)),
         text(value)
             .size(pal::fs_caption())
-            .color(pal::TEXT_SECONDARY),
+            .color(pal::text_secondary()),
     ]
     .spacing(8)
     .into()
@@ -3127,14 +3127,14 @@ fn meta_row(label: &'static str, value: String) -> Element<'static, Message> {
 fn section_head(label: &'static str, count: Option<usize>) -> Element<'static, Message> {
     let mut line = row![text(label)
         .size(pal::fs_caption())
-        .color(pal::TEXT_SECONDARY)]
+        .color(pal::text_secondary())]
     .spacing(6)
     .align_y(iced::alignment::Vertical::Center);
     if let Some(count) = count {
         line = line.push(controls::badge(
             count.to_string(),
-            pal::BG_TERTIARY,
-            pal::TEXT_MUTED,
+            pal::bg_tertiary(),
+            pal::text_muted(),
         ));
     }
     line.into()
@@ -3147,8 +3147,8 @@ fn panel(content: Element<'static, Message>, height: f32) -> Element<'static, Me
         .height(Length::Fixed(height))
         .padding(8)
         .style(|_t| Style {
-            background: Some(pal::BG_SUNKEN.into()),
-            border: border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
+            background: Some(pal::bg_sunken().into()),
+            border: border::rounded(pal::RADIUS_SM).color(pal::border()).width(1.0),
             ..Style::default()
         })
         .into()
@@ -3157,10 +3157,10 @@ fn panel(content: Element<'static, Message>, height: f32) -> Element<'static, Me
 /// 市场安装确认模态（非官方插件；官方插件直接安装，不经此窗）。
 fn install_confirm_modal(ask: &MarketInstallAsk) -> Element<'static, Message> {
     let header = row![
-        icon("alert", 14.0, pal::WARNING),
+        icon("alert", 14.0, pal::warning()),
         text(format!("安装「{}」", ask.name))
             .size(pal::fs_body())
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .font(bold()),
     ]
     .spacing(8)
@@ -3175,7 +3175,7 @@ fn install_confirm_modal(ask: &MarketInstallAsk) -> Element<'static, Message> {
                 ask.repo
             ))
             .size(pal::fs_caption())
-            .color(pal::TEXT_SECONDARY),
+            .color(pal::text_secondary()),
         )
         .push(
             row![
@@ -3204,8 +3204,8 @@ fn modal_card(width: f32, content: Element<'static, Message>, close: Message) ->
     let card = container(content)
         .width(Length::Fixed(width))
         .style(|_t| Style {
-            background: Some(pal::BG_OVERLAY.into()),
-            border: border::rounded(pal::RADIUS_MD).color(pal::BORDER).width(1.0),
+            background: Some(pal::bg_overlay().into()),
+            border: border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
             ..Style::default()
         });
     crate::ui::popup::modal_overlay_with(close, card.into())
@@ -3217,7 +3217,7 @@ fn stacked_card(rows: Vec<Element<'static, Message>>) -> Element<'static, Messag
         .width(Length::Fill)
         .padding(Padding::ZERO.horizontal(12.0).vertical(10.0))
         .style(|_t| Style {
-            background: Some(pal::BG_TERTIARY.into()),
+            background: Some(pal::bg_tertiary().into()),
             border: border::rounded(pal::RADIUS_MD),
             ..Style::default()
         })
@@ -3226,11 +3226,11 @@ fn stacked_card(rows: Vec<Element<'static, Message>>) -> Element<'static, Messag
 
 fn status_label(status: &PluginStatus) -> (&'static str, iced::Color) {
     match status {
-        PluginStatus::Stopped => ("未运行", pal::TEXT_MUTED),
-        PluginStatus::Running => ("运行中", pal::SUCCESS),
-        PluginStatus::Restarting => ("重启中", pal::WARNING),
-        PluginStatus::CircuitBroken => ("已熔断", pal::DANGER),
-        PluginStatus::Failed(_) => ("失败", pal::DANGER),
+        PluginStatus::Stopped => ("未运行", pal::text_muted()),
+        PluginStatus::Running => ("运行中", pal::success()),
+        PluginStatus::Restarting => ("重启中", pal::warning()),
+        PluginStatus::CircuitBroken => ("已熔断", pal::danger()),
+        PluginStatus::Failed(_) => ("失败", pal::danger()),
     }
 }
 

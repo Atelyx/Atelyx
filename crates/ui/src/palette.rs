@@ -1,8 +1,9 @@
-//! 深色主题调色板与度量常量：颜色、字号、圆角与布局尺寸的统一定义。
+//! 主题调色板与度量常量：深浅两套颜色 token、字号、圆角与布局尺寸。
 //!
 //! 单位约定：颜色用 sRGB 8bit/alpha；尺寸为 logical px；字号 / 圆角为固定档位。
 
 use iced::{Color, Theme, theme::Palette};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::from_rgb8(r, g, b)
@@ -12,120 +13,423 @@ const fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color {
     Color::from_rgba8(r, g, b, a)
 }
 
+/// 界面主题档：随设置切换，渲染侧一律经函数取色（常量只在 token 表里出现）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ThemeMode {
+    #[default]
+    Dark,
+    Light,
+}
+
+impl ThemeMode {
+    /// 配置键（`global.json` 的 `theme`）。
+    pub fn key(self) -> &'static str {
+        match self {
+            ThemeMode::Dark => "dark",
+            ThemeMode::Light => "light",
+        }
+    }
+
+    /// 解析配置值；未知值回落深色。
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "light" => ThemeMode::Light,
+            _ => ThemeMode::Dark,
+        }
+    }
+}
+
+static THEME_MODE: AtomicU8 = AtomicU8::new(0);
+
+/// 当前主题档。
+pub fn theme_mode() -> ThemeMode {
+    match THEME_MODE.load(Ordering::Relaxed) {
+        1 => ThemeMode::Light,
+        _ => ThemeMode::Dark,
+    }
+}
+
+/// 切换主题档（进程单例；调用方负责重建界面主题与缓存）。
+pub fn set_theme_mode(mode: ThemeMode) {
+    THEME_MODE.store(
+        match mode {
+            ThemeMode::Dark => 0,
+            ThemeMode::Light => 1,
+        },
+        Ordering::Relaxed,
+    );
+}
+
+/// 一套主题的全部颜色角色。
+struct Tokens {
+    bg_sunken: Color,
+    bg_primary: Color,
+    bg_secondary: Color,
+    bg_tertiary: Color,
+    bg_overlay: Color,
+    scrim: Color,
+    scrim_strong: Color,
+    text_primary: Color,
+    text_secondary: Color,
+    text_muted: Color,
+    border_subtle: Color,
+    border: Color,
+    border_strong: Color,
+    hover: Color,
+    hover_lift: Color,
+    input_placeholder: Color,
+    accent: Color,
+    accent_hover: Color,
+    accent_fg: Color,
+    accent_soft: Color,
+    selection: Color,
+    ref_highlight: Color,
+    success: Color,
+    warning: Color,
+    danger: Color,
+    success_soft: Color,
+    warning_soft: Color,
+    danger_soft: Color,
+    mark_bg: Color,
+    callout_note: Color,
+    callout_info: Color,
+    callout_tip: Color,
+    callout_question: Color,
+    callout_warning: Color,
+    callout_danger: Color,
+    callout_important: Color,
+    callout_example: Color,
+    callout_quote: Color,
+    event_colors: [Color; 7],
+    canvas_group_colors: [Color; 6],
+    titlebar_icon: Color,
+    titlebar_hover: Color,
+    titlebar_close_hover: Color,
+    shadow: Color,
+}
+
+/// 深色档：暖炭底 + 黄铜金强调。
+const DARK: Tokens = Tokens {
+    bg_sunken: rgb(0x0c, 0x0d, 0x10),
+    bg_primary: rgb(0x13, 0x14, 0x18),
+    bg_secondary: rgb(0x1b, 0x1e, 0x23),
+    bg_tertiary: rgb(0x23, 0x27, 0x2e),
+    bg_overlay: rgb(0x2a, 0x2e, 0x36),
+    scrim: rgba(0, 0, 0, 0.6),
+    scrim_strong: rgba(0, 0, 0, 0.85),
+    text_primary: rgb(0xe0, 0xdd, 0xd6),
+    text_secondary: rgb(0xab, 0xa9, 0xa2),
+    text_muted: rgb(0x91, 0x8f, 0x88),
+    border_subtle: rgb(0x25, 0x2a, 0x31),
+    border: rgb(0x2e, 0x33, 0x3a),
+    border_strong: rgb(0x38, 0x3d, 0x44),
+    hover: rgb(0x23, 0x27, 0x2e),
+    hover_lift: rgba(255, 255, 255, 0.06),
+    input_placeholder: rgb(0x91, 0x8f, 0x88),
+    accent: rgb(0xe0, 0xa9, 0x4e),
+    accent_hover: rgb(0xf0, 0xbc, 0x66),
+    accent_fg: rgb(0x14, 0x14, 0x14),
+    accent_soft: rgba(0xe0, 0xa9, 0x4e, 0.14),
+    selection: rgba(0xe0, 0xa9, 0x4e, 0.25),
+    ref_highlight: rgba(0xe0, 0xa9, 0x4e, 0.22),
+    success: rgb(0x5f, 0xbf, 0x8b),
+    warning: rgb(0xef, 0xc7, 0x5e),
+    danger: rgb(0xe8, 0x77, 0x6c),
+    success_soft: rgba(0x5f, 0xbf, 0x8b, 0.14),
+    warning_soft: rgba(0xef, 0xc7, 0x5e, 0.14),
+    danger_soft: rgba(0xe8, 0x77, 0x6c, 0.14),
+    mark_bg: rgba(255, 214, 71, 0.35),
+    callout_note: rgb(0x44, 0x8a, 0xff),
+    callout_info: rgb(0x00, 0xb0, 0xff),
+    callout_tip: rgb(0x00, 0xb0, 0xa6),
+    callout_question: rgb(0xeb, 0x98, 0x4e),
+    callout_warning: rgb(0xff, 0x95, 0x00),
+    callout_danger: rgb(0xff, 0x4d, 0x4d),
+    callout_important: rgb(0xff, 0x66, 0x80),
+    callout_example: rgb(0xa8, 0x55, 0xf7),
+    callout_quote: rgb(0x80, 0x80, 0x80),
+    event_colors: [
+        rgb(0xe0, 0x6c, 0x75),
+        rgb(0x61, 0xaf, 0xef),
+        rgb(0x98, 0xc3, 0x79),
+        rgb(0xe5, 0xc0, 0x7b),
+        rgb(0xc6, 0x78, 0xdd),
+        rgb(0x56, 0xb6, 0xc2),
+        rgb(0xd1, 0x9a, 0x66),
+    ],
+    canvas_group_colors: [
+        rgb(0x5f, 0xbf, 0x8b),
+        rgb(0xe0, 0xa9, 0x4e),
+        rgb(0xe8, 0x77, 0x6c),
+        rgb(0x64, 0xa8, 0xf0),
+        rgb(0xb0, 0x8c, 0xe0),
+        rgb(0x64, 0xc8, 0xc8),
+    ],
+    titlebar_icon: rgb(0xab, 0xa9, 0xa2),
+    titlebar_hover: rgba(255, 255, 255, 0.07),
+    titlebar_close_hover: rgb(0xe8, 0x11, 0x23),
+    shadow: rgba(0, 0, 0, 0.35),
+};
+
+/// 浅色档：暖纸白底 + 深黄铜金强调（不用纯白，正文近墨棕）。
+const LIGHT: Tokens = Tokens {
+    bg_sunken: rgb(0xe6, 0xe0, 0xd2),
+    bg_primary: rgb(0xf4, 0xf0, 0xe7),
+    bg_secondary: rgb(0xec, 0xe7, 0xdb),
+    bg_tertiary: rgb(0xfb, 0xf8, 0xf1),
+    bg_overlay: rgb(0xfe, 0xfc, 0xf7),
+    scrim: rgba(36, 30, 22, 0.45),
+    scrim_strong: rgba(26, 21, 15, 0.82),
+    text_primary: rgb(0x2b, 0x27, 0x21),
+    text_secondary: rgb(0x5f, 0x58, 0x4c),
+    text_muted: rgb(0x7d, 0x73, 0x62),
+    border_subtle: rgb(0xe4, 0xde, 0xd0),
+    border: rgb(0xd5, 0xcd, 0xbb),
+    border_strong: rgb(0xbd, 0xb2, 0x9c),
+    hover: rgba(43, 39, 33, 0.075),
+    hover_lift: rgba(43, 39, 33, 0.05),
+    input_placeholder: rgb(0x7d, 0x73, 0x62),
+    accent: rgb(0x8f, 0x62, 0x18),
+    accent_hover: rgb(0x7a, 0x53, 0x12),
+    accent_fg: rgb(0xff, 0xf7, 0xe8),
+    accent_soft: rgba(0x8f, 0x62, 0x18, 0.13),
+    selection: rgba(0x8f, 0x62, 0x18, 0.2),
+    ref_highlight: rgba(0x8f, 0x62, 0x18, 0.18),
+    success: rgb(0x2c, 0x7a, 0x52),
+    warning: rgb(0xa8, 0x5b, 0x09),
+    danger: rgb(0xb3, 0x3a, 0x2e),
+    success_soft: rgba(0x2c, 0x7a, 0x52, 0.12),
+    warning_soft: rgba(0xa8, 0x5b, 0x09, 0.12),
+    danger_soft: rgba(0xb3, 0x3a, 0x2e, 0.1),
+    mark_bg: rgba(236, 178, 32, 0.32),
+    callout_note: rgb(0x2f, 0x5f, 0xc4),
+    callout_info: rgb(0x0b, 0x6e, 0x96),
+    callout_tip: rgb(0x0a, 0x6e, 0x5c),
+    callout_question: rgb(0xa6, 0x5a, 0x14),
+    callout_warning: rgb(0xa8, 0x5a, 0x00),
+    callout_danger: rgb(0xb3, 0x3a, 0x30),
+    callout_important: rgb(0xb8, 0x3a, 0x5b),
+    callout_example: rgb(0x6e, 0x3c, 0xb2),
+    callout_quote: rgb(0x6f, 0x67, 0x5c),
+    event_colors: [
+        rgb(0xc0, 0x52, 0x5c),
+        rgb(0x3e, 0x7c, 0xb1),
+        rgb(0x5b, 0x8c, 0x42),
+        rgb(0xa8, 0x79, 0x2a),
+        rgb(0x8a, 0x56, 0xad),
+        rgb(0x2c, 0x87, 0x91),
+        rgb(0x96, 0x70, 0x3f),
+    ],
+    canvas_group_colors: [
+        rgb(0x2c, 0x7a, 0x52),
+        rgb(0x96, 0x63, 0x1a),
+        rgb(0xb5, 0x48, 0x3c),
+        rgb(0x33, 0x68, 0x9f),
+        rgb(0x7c, 0x55, 0xb0),
+        rgb(0x2a, 0x83, 0x91),
+    ],
+    titlebar_icon: rgb(0x5f, 0x58, 0x4c),
+    titlebar_hover: rgba(43, 39, 33, 0.07),
+    titlebar_close_hover: rgb(0xc4, 0x2b, 0x1c),
+    shadow: rgba(60, 48, 30, 0.16),
+};
+
+fn tokens() -> &'static Tokens {
+    match theme_mode() {
+        ThemeMode::Dark => &DARK,
+        ThemeMode::Light => &LIGHT,
+    }
+}
+
 // ===== 背景色阶（sunken < primary < secondary < tertiary < overlay）=====
-/// 最深背景：内陷区域底（输入框 / 分段控件）
-pub const BG_SUNKEN: Color = rgb(0x0c, 0x0d, 0x10);
-/// 主背景：面板内容区
-pub const BG_PRIMARY: Color = rgb(0x13, 0x14, 0x18);
-/// 次背景：面板头 / 工具条 / 标题栏
-pub const BG_SECONDARY: Color = rgb(0x1b, 0x1e, 0x23);
-/// 三级背景：内嵌卡片 / 激活布局 tab 底
-pub const BG_TERTIARY: Color = rgb(0x23, 0x27, 0x2e);
-/// 浮层背景
-pub const BG_OVERLAY: Color = rgb(0x2a, 0x2e, 0x36);
+/// 内陷区域底（输入框 / 分段控件）；浅色档为比面板更深的一档纸灰。
+pub fn bg_sunken() -> Color {
+    tokens().bg_sunken
+}
+/// 面板内容区。
+pub fn bg_primary() -> Color {
+    tokens().bg_primary
+}
+/// 面板头 / 工具条 / 标题栏。
+pub fn bg_secondary() -> Color {
+    tokens().bg_secondary
+}
+/// 内嵌卡片 / 激活布局 tab 底。
+pub fn bg_tertiary() -> Color {
+    tokens().bg_tertiary
+}
+/// 浮层背景。
+pub fn bg_overlay() -> Color {
+    tokens().bg_overlay
+}
 
 // ===== 遮罩 =====
-/// 常规遮罩：小控件衬底（图片按钮圆底等），半透明黑
-pub const SCRIM: Color = rgba(0, 0, 0, 0.6);
-/// 强遮罩：灯箱全屏底，半透明黑
-pub const SCRIM_STRONG: Color = rgba(0, 0, 0, 0.85);
+/// 小控件衬底（图片按钮圆底等）。
+pub fn scrim() -> Color {
+    tokens().scrim
+}
+/// 灯箱全屏底。
+pub fn scrim_strong() -> Color {
+    tokens().scrim_strong
+}
 
 // ===== 文本 =====
-/// 主文字
-pub const TEXT_PRIMARY: Color = rgb(0xe0, 0xdd, 0xd6);
-/// 次要文字
-pub const TEXT_SECONDARY: Color = rgb(0xab, 0xa9, 0xa2);
-/// 弱化文字（占位 / 说明）
-pub const TEXT_MUTED: Color = rgb(0x91, 0x8f, 0x88);
+/// 主文字。
+pub fn text_primary() -> Color {
+    tokens().text_primary
+}
+/// 次要文字。
+pub fn text_secondary() -> Color {
+    tokens().text_secondary
+}
+/// 弱化文字（占位 / 说明）。
+pub fn text_muted() -> Color {
+    tokens().text_muted
+}
 
 // ===== 边与交互态 =====
-/// 最弱分隔线
-pub const BORDER_SUBTLE: Color = rgb(0x25, 0x2a, 0x31);
-/// 常规边框
-pub const BORDER: Color = rgb(0x2e, 0x33, 0x3a);
-/// 强边框
-pub const BORDER_STRONG: Color = rgb(0x38, 0x3d, 0x44);
-/// 悬停底色
-pub const HOVER: Color = rgb(0x23, 0x27, 0x2e);
-/// 三级底（`BG_TERTIARY`）卡片内的悬停底：HOVER 与卡片底同色，卡内改叠一档白光。
-pub const HOVER_LIFT: Color = rgba(255, 255, 255, 0.06);
+/// 最弱分隔线。
+pub fn border_subtle() -> Color {
+    tokens().border_subtle
+}
+/// 常规边框。
+pub fn border() -> Color {
+    tokens().border
+}
+/// 强边框。
+pub fn border_strong() -> Color {
+    tokens().border_strong
+}
+/// 悬停底色（浅色档为半透明压深，叠在任何底上都不跳色）。
+pub fn hover() -> Color {
+    tokens().hover
+}
+/// `bg_tertiary()` 卡片内的悬停叠色。
+pub fn hover_lift() -> Color {
+    tokens().hover_lift
+}
+/// 浮层与外嵌卡的落影环。
+pub fn shadow() -> Color {
+    tokens().shadow
+}
 
 // ===== 表单 =====
-/// 输入框占位文字色
-pub const INPUT_PLACEHOLDER: Color = TEXT_MUTED;
+/// 输入框占位文字色。
+pub fn input_placeholder() -> Color {
+    tokens().input_placeholder
+}
 
 // ===== 强调（黄铜金）=====
-/// 强调色
-pub const ACCENT: Color = rgb(0xe0, 0xa9, 0x4e);
-/// 强调悬停（金提亮一档）。
-pub const ACCENT_HOVER: Color = rgb(0xf0, 0xbc, 0x66);
-/// 强调底上的前景（金底配深字）。
-pub const ACCENT_FG: Color = rgb(0x14, 0x14, 0x14);
+/// 强调色（浅色档为深黄铜，纸上仍可读）。
+pub fn accent() -> Color {
+    tokens().accent
+}
+/// 强调悬停（深色档提亮、浅色档压深）。
+pub fn accent_hover() -> Color {
+    tokens().accent_hover
+}
+/// 强调底上的前景。
+pub fn accent_fg() -> Color {
+    tokens().accent_fg
+}
 /// 强调淡底（激活态底色）。
-pub const ACCENT_SOFT: Color = rgba(224, 169, 78, 0.14);
+pub fn accent_soft() -> Color {
+    tokens().accent_soft
+}
 /// 文本选区高亮（全应用唯一取值：输入框、编辑器与自绘选区共用）。
-pub const SELECTION: Color = rgba(224, 169, 78, 0.25);
-/// `#` 引用标签底（输入面与表格 AI 字段模板里的引用标签，比 `ACCENT_SOFT` 更实）。
-pub const REF_HIGHLIGHT: Color = rgba(224, 169, 78, 0.22);
+pub fn selection() -> Color {
+    tokens().selection
+}
+/// `#` 引用标签底（比 `accent_soft` 更实）。
+pub fn ref_highlight() -> Color {
+    tokens().ref_highlight
+}
 
 // ===== 状态语义色 =====
-/// 成功
-pub const SUCCESS: Color = rgb(0x5f, 0xbf, 0x8b);
-/// 警告（琥珀，与强调金区分：警告与就绪提示不可同色）
-pub const WARNING: Color = rgb(0xef, 0xc7, 0x5e);
-/// 危险 / 错误
-pub const DANGER: Color = rgb(0xe8, 0x77, 0x6c);
+/// 成功。
+pub fn success() -> Color {
+    tokens().success
+}
+/// 警告（琥珀，与强调金区分）。
+pub fn warning() -> Color {
+    tokens().warning
+}
+/// 危险 / 错误。
+pub fn danger() -> Color {
+    tokens().danger
+}
+/// 成功软底（提示块 / 徽标底）。
+pub fn success_soft() -> Color {
+    tokens().success_soft
+}
+/// 警告软底。
+pub fn warning_soft() -> Color {
+    tokens().warning_soft
+}
+/// 危险软底。
+pub fn danger_soft() -> Color {
+    tokens().danger_soft
+}
 
-/// 成功软底（提示块 / 徽标底）
-pub const SUCCESS_SOFT: Color = rgba(0x5f, 0xbf, 0x8b, 0.14);
-/// 警告软底
-pub const WARNING_SOFT: Color = rgba(0xef, 0xc7, 0x5e, 0.14);
-/// 危险软底
-pub const DANGER_SOFT: Color = rgba(0xe8, 0x77, 0x6c, 0.14);
 // ===== Markdown 语义色 =====
 /// 行内高亮底色（`==文字==`）。
-pub const MARK_BG: Color = rgba(255, 214, 71, 0.35);
+pub fn mark_bg() -> Color {
+    tokens().mark_bg
+}
 /// callout 强调色（按类型取，未知类型回落强调金）。
-pub const CALLOUT_NOTE: Color = rgb(0x44, 0x8a, 0xff);
-pub const CALLOUT_INFO: Color = rgb(0x00, 0xb0, 0xff);
-pub const CALLOUT_TIP: Color = rgb(0x00, 0xb0, 0xa6);
-pub const CALLOUT_QUESTION: Color = rgb(0xeb, 0x98, 0x4e);
-pub const CALLOUT_WARNING: Color = rgb(0xff, 0x95, 0x00);
-pub const CALLOUT_DANGER: Color = rgb(0xff, 0x4d, 0x4d);
-pub const CALLOUT_IMPORTANT: Color = rgb(0xff, 0x66, 0x80);
-pub const CALLOUT_EXAMPLE: Color = rgb(0xa8, 0x55, 0xf7);
-pub const CALLOUT_QUOTE: Color = rgb(0x80, 0x80, 0x80);
+pub fn callout_note() -> Color {
+    tokens().callout_note
+}
+pub fn callout_info() -> Color {
+    tokens().callout_info
+}
+pub fn callout_tip() -> Color {
+    tokens().callout_tip
+}
+pub fn callout_question() -> Color {
+    tokens().callout_question
+}
+pub fn callout_warning() -> Color {
+    tokens().callout_warning
+}
+pub fn callout_danger() -> Color {
+    tokens().callout_danger
+}
+pub fn callout_important() -> Color {
+    tokens().callout_important
+}
+pub fn callout_example() -> Color {
+    tokens().callout_example
+}
+pub fn callout_quote() -> Color {
+    tokens().callout_quote
+}
 
 // ===== 日程色板 =====
-/// 日程标记 7 色循环（`CalendarItem.color` 存对应 hex，顺序即循环序）
-pub const EVENT_COLORS: [Color; 7] = [
-    rgb(0xe0, 0x6c, 0x75),
-    rgb(0x61, 0xaf, 0xef),
-    rgb(0x98, 0xc3, 0x79),
-    rgb(0xe5, 0xc0, 0x7b),
-    rgb(0xc6, 0x78, 0xdd),
-    rgb(0x56, 0xb6, 0xc2),
-    rgb(0xd1, 0x9a, 0x66),
-];
+/// 日程标记 7 色循环（`CalendarItem.color` 存对应 hex，顺序即循环序）。
+pub fn event_colors() -> &'static [Color; 7] {
+    &tokens().event_colors
+}
 
 // ===== 画布分组色板 =====
-/// 画布分组卡 6 色（`data.color` 存 "1".."6"，序即取值）
-pub const CANVAS_GROUP_COLORS: [Color; 6] = [
-    rgb(0x5f, 0xbf, 0x8b),
-    rgb(0xe0, 0xa9, 0x4e),
-    rgb(0xe8, 0x77, 0x6c),
-    rgb(0x64, 0xa8, 0xf0),
-    rgb(0xb0, 0x8c, 0xe0),
-    rgb(0x64, 0xc8, 0xc8),
-];
+/// 画布分组卡 6 色（`data.color` 存 "1".."6"，序即取值）。
+pub fn canvas_group_colors() -> &'static [Color; 6] {
+    &tokens().canvas_group_colors
+}
 
 // ===== 标题栏窗口控制 =====
-/// 标题栏按钮图标色
-pub const TITLEBAR_ICON: Color = TEXT_SECONDARY;
-/// 标题栏按钮悬停底色
-pub const TITLEBAR_HOVER: Color = rgba(255, 255, 255, 0.07);
-/// 关闭按钮悬停底色
-pub const TITLEBAR_CLOSE_HOVER: Color = rgb(0xe8, 0x11, 0x23);
+/// 标题栏按钮图标色。
+pub fn titlebar_icon() -> Color {
+    tokens().titlebar_icon
+}
+/// 标题栏按钮悬停底色。
+pub fn titlebar_hover() -> Color {
+    tokens().titlebar_hover
+}
+/// 关闭按钮悬停底色。
+pub fn titlebar_close_hover() -> Color {
+    tokens().titlebar_close_hover
+}
 
 // ===== 形状与度量 =====
 /// 圆角 xs
@@ -225,20 +529,77 @@ pub const REMOTE_TAG_GAP: f32 = 1.0;
 pub const REMOTE_TAG_MAX_W: f32 = 140.0;
 /// 远端成员色缺失 / 为空时的兜底（中性灰；畸形非空色由渲染层回落，不在此归一）。
 pub const FALLBACK_COLLAB_COLOR: &str = "#9aa0a6";
-/// [`FALLBACK_COLLAB_COLOR`] 的已解析形态（直接绘制的链路用）。
-pub const FALLBACK_COLLAB: Color = rgb(0x9a, 0xa0, 0xa6);
+/// [`FALLBACK_COLLAB_COLOR`] 的已解析形态（直接绘制的链路用）；成员色属于数据，不随主题变。
+pub fn fallback_collab() -> Color {
+    rgb(0x9a, 0xa0, 0xa6)
+}
 
-/// 内置 iced 主题：按本调色板定制（内置部件的 palette 色 = accent 等语义映射）。
+/// 内置 iced 主题：按当前主题档定制（内置部件的 palette 色 = accent 等语义映射）。
 pub fn app_theme() -> Theme {
+    let t = tokens();
+    let name = match theme_mode() {
+        ThemeMode::Dark => "Atelyx Dark",
+        ThemeMode::Light => "Atelyx Light",
+    };
     Theme::custom(
-        String::from("Atelyx Dark"),
+        String::from(name),
         Palette {
-            background: BG_PRIMARY,
-            text: TEXT_PRIMARY,
-            primary: ACCENT,
-            success: SUCCESS,
-            warning: WARNING,
-            danger: DANGER,
+            background: t.bg_primary,
+            text: t.text_primary,
+            primary: t.accent,
+            success: t.success,
+            warning: t.warning,
+            danger: t.danger,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// WCAG 对比度（相对亮度口径）。
+    fn contrast(a: Color, b: Color) -> f32 {
+        fn lin(c: f32) -> f32 {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.05) / 1.05).powf(2.4)
+            }
+        }
+        let lum = |c: Color| 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+        let (x, y) = (lum(a), lum(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    #[test]
+    fn theme_mode_key_roundtrip() {
+        assert_eq!(ThemeMode::parse("light"), ThemeMode::Light);
+        assert_eq!(ThemeMode::Light.key(), "light");
+        assert_eq!(ThemeMode::Dark.key(), "dark");
+        // 未知值回落深色
+        assert_eq!(ThemeMode::parse("sepia"), ThemeMode::Dark);
+    }
+
+    /// 浅色档是暖纸底而非纯白；正文与强调色在纸底上都要够读。
+    #[test]
+    fn light_is_paper_not_white() {
+        let t = &LIGHT;
+        for bg in [
+            t.bg_sunken,
+            t.bg_primary,
+            t.bg_secondary,
+            t.bg_tertiary,
+            t.bg_overlay,
+        ] {
+            assert!(
+                !(bg.r == 1.0 && bg.g == 1.0 && bg.b == 1.0),
+                "浅色档底色不得为纯白"
+            );
+        }
+        assert!(contrast(t.text_primary, t.bg_primary) >= 10.0);
+        assert!(contrast(t.text_secondary, t.bg_primary) >= 5.0);
+        assert!(contrast(t.accent, t.bg_primary) >= 4.5);
+        assert!(contrast(t.accent_fg, t.accent) >= 4.5);
+    }
 }

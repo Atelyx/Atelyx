@@ -163,7 +163,7 @@ pub fn panel<'a, M: Clone + 'a>(
         .height(Length::Fixed(24.0))
         .style(move |_t| container::Style {
             background: Some(preview_color.into()),
-            border: border::rounded(pal::RADIUS_XS).color(pal::BORDER_STRONG).width(1.0),
+            border: border::rounded(pal::RADIUS_XS).color(pal::border_strong()).width(1.0),
             ..container::Style::default()
         });
     let invalid = !hex.trim().is_empty() && parse_hex(hex).is_none();
@@ -177,7 +177,7 @@ pub fn panel<'a, M: Clone + 'a>(
         .style(move |_t, status| {
             let mut style = controls::form_input_style(status);
             if invalid {
-                style.border = border::rounded(pal::RADIUS_SM).color(pal::DANGER).width(1.0);
+                style.border = border::rounded(pal::RADIUS_SM).color(pal::danger()).width(1.0);
             }
             style
         });
@@ -189,7 +189,7 @@ pub fn panel<'a, M: Clone + 'a>(
     let mut height = PAD_Y * 2.0 + grid_h + ITEM_GAP * 2.0 + HUE_Y + HUE_H + ROW_H;
     if let Some((label, message)) = reset {
         content = content.push(
-            button(text(label).size(pal::fs_caption()).color(pal::TEXT_PRIMARY))
+            button(text(label).size(pal::fs_caption()).color(pal::text_primary()))
                 .width(Length::Fill)
                 .padding(Padding::ZERO.horizontal(8.0).vertical(6.0))
                 .style(controls::row_style(false, pal::RADIUS_SM))
@@ -213,7 +213,7 @@ fn swatch<'a, M: Clone + 'a>(color: Color, selected: bool, on_press: M) -> Eleme
         .style(move |_t| container::Style {
             background: Some(color.into()),
             border: border::rounded(pal::RADIUS_XS)
-                .color(if selected { pal::ACCENT } else { pal::BORDER_STRONG })
+                .color(if selected { pal::accent() } else { pal::border_strong() })
                 .width(if selected { 2.0 } else { 1.0 }),
             ..container::Style::default()
         });
@@ -221,7 +221,7 @@ fn swatch<'a, M: Clone + 'a>(color: Color, selected: bool, on_press: M) -> Eleme
         .padding(0.0)
         .style(|_t, status| button::Style {
             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                .then_some(pal::HOVER.into()),
+                .then_some(pal::hover().into()),
             border: border::rounded(pal::RADIUS_XS),
             ..button::Style::default()
         })
@@ -382,7 +382,7 @@ fn draw_picker(frame: &mut Frame, size: Size, hsv: Hsv) {
     );
 
     let border = Stroke {
-        style: canvas::Style::Solid(pal::BORDER_STRONG),
+        style: canvas::Style::Solid(pal::border_strong()),
         width: 1.0,
         ..Stroke::default()
     };

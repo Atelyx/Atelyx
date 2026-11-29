@@ -112,7 +112,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                     .and_then(|s| s.parse::<usize>().ok())
                     .unwrap_or(0);
                 entries.push((0, MenuEntry::Submenu { label: "颜色".into(), icon: Some("palette".into()), disabled: false, pane: 1 }));
-                for (i, color) in pal::CANVAS_GROUP_COLORS.iter().enumerate() {
+                for (i, color) in pal::canvas_group_colors().iter().enumerate() {
                     let idx = i + 1;
                     entries.push(color_row(
                         idx,
@@ -175,7 +175,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 ),
             ];
             // 颜色子面板（pane 1）：色板行 + 当前色角标
-            for (i, color) in crate::ui::palette::CANVAS_GROUP_COLORS.iter().enumerate() {
+            for (i, color) in crate::ui::palette::canvas_group_colors().iter().enumerate() {
                 let idx = i + 1;
                 entries.push(color_row(
                     idx,
@@ -328,7 +328,7 @@ fn color_row(
 ) -> (usize, MenuEntry<'static, Message>) {
     let swatch = container(space().width(12.0).height(12.0)).style(move |_| iced::widget::container::Style {
         background: Some(color.into()),
-        border: iced::border::rounded(3.0).color(pal::BORDER),
+        border: iced::border::rounded(3.0).color(pal::border()),
         ..Default::default()
     });
     let label = if index == current {

@@ -395,7 +395,7 @@ pub fn props_panel<'a>(
     if app.props.loading {
         return Some(status_row(
             "载入中…",
-            pal::TEXT_MUTED,
+            pal::text_muted(),
             "loader",
             None,
         ));
@@ -404,7 +404,7 @@ pub fn props_panel<'a>(
         let retry = app.ui.last_note_file.clone().map(Message::OpenFile);
         return Some(status_row(
             &format!("笔记载入失败，属性不可用：{reason}"),
-            pal::DANGER,
+            pal::danger(),
             "alert",
             retry,
         ));
@@ -416,10 +416,10 @@ pub fn props_panel<'a>(
     let body: Element<'a, Message> = match parsed {
         // YAML 解析失败：红条 + 源码模式入口（面板编辑全部禁用，防 stringify 丢弃旧数据）
         (_data, false) => row![
-            icon("alert", 13.0, pal::DANGER),
+            icon("alert", 13.0, pal::danger()),
             text("YAML 格式错误，属性面板暂不可编辑")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_SECONDARY),
+                .color(pal::text_secondary()),
             space(),
             controls::btn(
                 "打开源码模式",
@@ -456,7 +456,7 @@ fn status_row(
 ) -> Element<'static, Message> {
     let mut row = row![
         icon(icon_name, 13.0, color),
-        text(label.to_string()).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+        text(label.to_string()).size(pal::fs_caption()).color(pal::text_secondary()),
     ]
     .spacing(8)
     .align_y(iced::alignment::Vertical::Center);
@@ -493,10 +493,10 @@ fn props_column<'a>(
         col = col.push(
             button(
                 row![
-                    icon(chevron, 12.0, pal::TEXT_MUTED),
+                    icon(chevron, 12.0, pal::text_muted()),
                     text(format!("笔记属性 ({})", pairs.len()))
                         .size(pal::fs_caption())
-                        .color(pal::TEXT_SECONDARY),
+                        .color(pal::text_secondary()),
                 ]
                 .spacing(6),
             )
@@ -529,7 +529,7 @@ fn hover_delete<'a>(size: f32, visible: bool, msg: Message) -> Element<'a, Messa
         return space().width(Length::Fixed(size)).height(Length::Fixed(size)).into();
     }
     button(
-        container(icon("x", (size - 4.0).max(8.0), pal::DANGER))
+        container(icon("x", (size - 4.0).max(8.0), pal::danger()))
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(iced::alignment::Horizontal::Center)
@@ -557,7 +557,7 @@ fn prop_row<'a>(
     let key_ref = RowRef::row(key, surface);
 
     let type_btn = button(
-        container(icon(type_icon(ptype), 13.0, pal::TEXT_MUTED))
+        container(icon(type_icon(ptype), 13.0, pal::text_muted()))
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(iced::alignment::Horizontal::Center)
@@ -577,7 +577,7 @@ fn prop_row<'a>(
         probed_slot_input(app, "键名", Length::Fill, surface)
     } else {
         button(
-            container(text(key.to_string()).size(pal::fs_caption()).color(pal::TEXT_MUTED))
+            container(text(key.to_string()).size(pal::fs_caption()).color(pal::text_muted()))
                 .width(Length::Fill)
                 .align_y(iced::alignment::Vertical::Center),
         )
@@ -639,16 +639,16 @@ fn value_display<'a>(
                 let item_cell: Element<'a, Message> = if editing == Some(&Slot::Item(index, j)) {
                     probed_slot_input(app, "项", item_input_width(&app.props.draft), surface)
                 } else if scalar_text(item).is_some() {
-                    button(text(item_text(item)).size(pal::fs_caption()).color(pal::TEXT_PRIMARY))
+                    button(text(item_text(item)).size(pal::fs_caption()).color(pal::text_primary()))
                         .padding(Padding::ZERO.horizontal(4.0).vertical(1.0))
                         .style(|_t, _s| plain_btn())
                         .on_press(Message::Props(PropsMsg::StartEdit(Slot::Item(index, j), row_ref.clone())))
                         .into()
                 } else {
-                    text(item_text(item)).size(pal::fs_caption()).color(pal::TEXT_PRIMARY).into()
+                    text(item_text(item)).size(pal::fs_caption()).color(pal::text_primary()).into()
                 };
                 let line = row![
-                    icon("clock", 11.0, pal::TEXT_MUTED),
+                    icon("clock", 11.0, pal::text_muted()),
                     item_cell,
                     hover_delete(
                         13.0,
@@ -667,7 +667,7 @@ fn value_display<'a>(
             if editing == Some(&Slot::NewItem(index)) {
                 list = list.push(
                     row![
-                        icon("clock", 11.0, pal::TEXT_MUTED),
+                        icon("clock", 11.0, pal::text_muted()),
                         probed_slot_input(app, "项", item_input_width(&app.props.draft), surface),
                     ]
                     .spacing(4)
@@ -675,7 +675,7 @@ fn value_display<'a>(
                 );
             } else {
                 list = list.push(
-                    button(text("添加").size(pal::fs_micro()).color(pal::TEXT_MUTED))
+                    button(text("添加").size(pal::fs_micro()).color(pal::text_muted()))
                         .padding(Padding::ZERO.horizontal(4.0).vertical(1.0))
                         .style(|_t, _s| plain_btn())
                         .on_press(Message::Props(PropsMsg::AddItem(RowRef::row(key, surface)))),
@@ -697,7 +697,7 @@ fn value_display<'a>(
                     continue;
                 }
                 let editable = scalar_text(item).is_some();
-                let label = text(format!("#{}", item_text(item))).size(pal::fs_micro()).color(pal::ACCENT);
+                let label = text(format!("#{}", item_text(item))).size(pal::fs_micro()).color(pal::accent());
                 let text_cell: Element<'a, Message> = if editable {
                     button(label)
                         .padding(Padding::ZERO.horizontal(2.0).vertical(2.0))
@@ -721,7 +721,7 @@ fn value_display<'a>(
                 )
                 .padding(Padding::ZERO.horizontal(5.0).vertical(2.0))
                 .style(|_t| iced::widget::container::Style {
-                    background: Some(pal::ACCENT_SOFT.into()),
+                    background: Some(pal::accent_soft().into()),
                     border: border::rounded(9.0),
                     ..iced::widget::container::Style::default()
                 });
@@ -741,7 +741,7 @@ fn value_display<'a>(
             } else {
                 flow = flow.push(
                     button(
-                        container(icon("plus", 11.0, pal::TEXT_MUTED))
+                        container(icon("plus", 11.0, pal::text_muted()))
                             .width(Length::Fill)
                             .height(Length::Fill)
                             .align_x(iced::alignment::Horizontal::Center)
@@ -752,9 +752,9 @@ fn value_display<'a>(
                     .padding(0.0)
                     .style(|_t, status| button::Style {
                         text_color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                            pal::TEXT_PRIMARY
+                            pal::text_primary()
                         } else {
-                            pal::TEXT_MUTED
+                            pal::text_muted()
                         },
                         ..plain_btn()
                     })
@@ -772,7 +772,7 @@ fn value_display<'a>(
                     container(
                         text(shown)
                             .size(pal::fs_caption())
-                            .color(if s.is_empty() { pal::TEXT_MUTED } else { pal::TEXT_PRIMARY }),
+                            .color(if s.is_empty() { pal::text_muted() } else { pal::text_primary() }),
                     )
                     .width(Length::Fill)
                     .align_y(iced::alignment::Vertical::Center),
@@ -787,7 +787,7 @@ fn value_display<'a>(
                 .into()
             }
         }
-        other => text(item_text(other)).size(pal::fs_caption()).color(pal::TEXT_SECONDARY).into(),
+        other => text(item_text(other)).size(pal::fs_caption()).color(pal::text_secondary()).into(),
     }
 }
 
@@ -798,10 +798,10 @@ fn add_area<'a>(app: &'a App, surface: PropsSurface) -> Element<'a, Message> {
     col = col.push(
         button(
             row![
-                icon("plus", 11.0, pal::TEXT_MUTED),
+                icon("plus", 11.0, pal::text_muted()),
                 text("添加属性")
                     .size(pal::fs_micro())
-                    .color(if idle { pal::TEXT_MUTED } else { pal::TEXT_MUTED.scale_alpha(0.5) }),
+                    .color(if idle { pal::text_muted() } else { pal::text_muted().scale_alpha(0.5) }),
             ]
             .spacing(4)
             .align_y(iced::alignment::Vertical::Center),
@@ -811,7 +811,7 @@ fn add_area<'a>(app: &'a App, surface: PropsSurface) -> Element<'a, Message> {
         .on_press_maybe(idle.then(|| Message::Props(PropsMsg::StartAdd(surface)))),
     );
     if let Some(dup) = &app.props.duplicate {
-        col = col.push(text(dup.clone()).size(pal::fs_micro()).color(pal::DANGER));
+        col = col.push(text(dup.clone()).size(pal::fs_micro()).color(pal::danger()));
     }
     col.into()
 }
@@ -846,7 +846,7 @@ fn suggest_card<'a>(
                 container(
                     text(format!("标签索引不可用：{reason}"))
                         .size(pal::fs_caption())
-                        .color(pal::WARNING),
+                        .color(pal::warning()),
                 )
                 .width(Length::Fill)
                 .height(Length::Fixed(suggest_row_h()))
@@ -858,7 +858,7 @@ fn suggest_card<'a>(
         // 池非空而过滤无命中：留一行提示，卡片高度不随键入忽隐忽现
         let hint = if tags { "没有匹配的标签" } else { "没有匹配的键名" };
         return suggest_card_frame(
-            container(text(hint).size(pal::fs_caption()).color(pal::TEXT_MUTED))
+            container(text(hint).size(pal::fs_caption()).color(pal::text_muted()))
                 .width(Length::Fill)
                 .height(Length::Fixed(suggest_row_h()))
                 .padding(Padding::ZERO.horizontal(6.0))
@@ -871,10 +871,10 @@ fn suggest_card<'a>(
     let mut rows = Column::<Message>::new().spacing(0);
     for (i, item) in list.items.iter().enumerate() {
         let selected = arms && i == active;
-        let fg = if selected { pal::ACCENT } else { pal::TEXT_PRIMARY };
+        let fg = if selected { pal::accent() } else { pal::text_primary() };
         let label: Element<'a, Message> = if tags {
             row![
-                icon("tag", 12.0, if selected { pal::ACCENT } else { pal::TEXT_MUTED }),
+                icon("tag", 12.0, if selected { pal::accent() } else { pal::text_muted() }),
                 text(format!("#{item}")).size(pal::fs_caption()).color(fg),
             ]
             .spacing(5)
@@ -925,7 +925,7 @@ fn suggest_card_frame<'a>(content: Element<'a, Message>) -> Element<'a, Message>
         .width(Length::Fill)
         .padding(Padding::ZERO.vertical(2.0))
         .style(|_t| iced::widget::container::Style {
-            background: Some(pal::BG_TERTIARY.into()),
+            background: Some(pal::bg_tertiary().into()),
             border: border::rounded(pal::RADIUS_SM),
             ..iced::widget::container::Style::default()
         })
@@ -997,13 +997,13 @@ pub fn suggest_overlay<'a>(
 fn suggest_row_style(selected: bool) -> impl Fn(&iced::Theme, button::Status) -> button::Style {
     move |_t, status| button::Style {
         background: if selected {
-            Some(pal::ACCENT_SOFT.into())
+            Some(pal::accent_soft().into())
         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-            Some(pal::HOVER_LIFT.into())
+            Some(pal::hover_lift().into())
         } else {
             None
         },
-        text_color: pal::TEXT_PRIMARY,
+        text_color: pal::text_primary(),
         border: border::rounded(pal::RADIUS_XS),
         ..button::Style::default()
     }
@@ -1096,12 +1096,12 @@ fn slot_input<'a>(
         .style(|_theme, status| text_input::Style {
             background: Color::TRANSPARENT.into(),
             border: border::rounded(pal::RADIUS_XS)
-                .color(pal::ACCENT)
+                .color(pal::accent())
                 .width(if matches!(status, text_input::Status::Focused { .. }) { 1.0 } else { 0.0 }),
-            icon: pal::TEXT_MUTED,
-            placeholder: pal::INPUT_PLACEHOLDER,
-            value: pal::TEXT_PRIMARY,
-            selection: pal::SELECTION,
+            icon: pal::text_muted(),
+            placeholder: pal::input_placeholder(),
+            value: pal::text_primary(),
+            selection: pal::selection(),
         })
 }
 

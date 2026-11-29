@@ -152,7 +152,7 @@ fn entry_element<'a, M: UiHost>(entry: MenuEntry<'a, M>, window: iced::window::I
             (item(&label, ic, danger, disabled, on_press, note, hint, window), pal::MENU_ITEM_H)
         }
         MenuEntry::Group(name) => (
-            container(text(name).size(pal::fs_micro()).color(pal::TEXT_MUTED))
+            container(text(name).size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(Padding::ZERO.left(12.0).top(6.0).bottom(2.0))
                 .width(Length::Fill)
                 .into(),
@@ -195,18 +195,18 @@ fn item<M: UiHost>(
 ) -> Element<'static, M> {
     // 行尾角标条目（「当前」）：无论是否禁用都着强调色；其余按 danger/常规取色
     let text_color = if note.is_some() {
-        pal::ACCENT
+        pal::accent()
     } else if disabled {
-        pal::TEXT_MUTED
+        pal::text_muted()
     } else if danger {
-        pal::DANGER
+        pal::danger()
     } else {
-        pal::TEXT_PRIMARY
+        pal::text_primary()
     };
     let hover_bg = if danger {
-        pal::DANGER.scale_alpha(0.14)
+        pal::danger().scale_alpha(0.14)
     } else {
-        pal::HOVER
+        pal::hover()
     };
     let mut row = row![].spacing(6).width(Length::Fill);
     if let Some(name) = icon_name {
@@ -227,10 +227,10 @@ fn checked_item<M: UiHost>(
     window: iced::window::Id,
 ) -> Element<'static, M> {
     let mut row = row![].spacing(6).width(Length::Fill);
-    row = row.push(text(label.to_string()).size(pal::fs_caption()).color(pal::ACCENT));
+    row = row.push(text(label.to_string()).size(pal::fs_caption()).color(pal::accent()));
     row = row.push(space().width(Length::Fill));
-    row = row.push(icon("check", 13.0, pal::ACCENT));
-    item_button(container(row), pal::HOVER, false, Some(on_press), None, window)
+    row = row.push(icon("check", 13.0, pal::accent()));
+    item_button(container(row), pal::hover(), false, Some(on_press), None, window)
 }
 
 fn submenu_item<M: UiHost>(
@@ -239,7 +239,7 @@ fn submenu_item<M: UiHost>(
     disabled: bool,
     pane: usize,
     window: iced::window::Id,
-) -> Element<'static, M> {    let text_color = if disabled { pal::TEXT_MUTED } else { pal::TEXT_PRIMARY };
+) -> Element<'static, M> {    let text_color = if disabled { pal::text_muted() } else { pal::text_primary() };
     let mut row = row![].spacing(6).width(Length::Fill);
     row = row.push(icon("chevron-right", 13.0, text_color));
     if let Some(name) = icon_name {
@@ -247,11 +247,11 @@ fn submenu_item<M: UiHost>(
     }
     row = row.push(text(label.to_string()).size(pal::fs_caption()).color(text_color));
     if disabled {
-        item_button(container(row), pal::HOVER, true, None, None, window)
+        item_button(container(row), pal::hover(), true, None, None, window)
     } else {
         item_button(
             container(row),
-            pal::HOVER,
+            pal::hover(),
             false,
             Some(M::ui(UiMsg::PopupPane(pane))),
             None,
@@ -262,14 +262,14 @@ fn submenu_item<M: UiHost>(
 
 fn back_item<M: UiHost>(window: iced::window::Id) -> Element<'static, M> {
     let row = row![
-        icon("chevron-left", 13.0, pal::TEXT_PRIMARY),
-        text("返回").size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+        icon("chevron-left", 13.0, pal::text_primary()),
+        text("返回").size(pal::fs_caption()).color(pal::text_primary()),
     ]
     .spacing(6)
     .width(Length::Fill);
     item_button(
         container(row),
-        pal::HOVER,
+        pal::hover(),
         false,
         Some(M::ui(UiMsg::PopupPane(0))),
         None,
@@ -301,7 +301,7 @@ fn item_button<M: UiHost>(
             .style(move |_t, status| iced::widget::button::Style {
                 background: matches!(status, iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed)
                     .then_some(hover_bg.into()),
-                text_color: pal::TEXT_PRIMARY,
+                text_color: pal::text_primary(),
                 ..Default::default()
             })
             .on_press_maybe(on_press)
@@ -341,7 +341,7 @@ fn divider<M: 'static>() -> Element<'static, M> {
             .height(Length::Fixed(1.0))
             .width(Length::Fill)
             .style(|_t| Style {
-                background: Some(pal::BORDER.into()),
+                background: Some(pal::border().into()),
                 ..Style::default()
             }),
     )

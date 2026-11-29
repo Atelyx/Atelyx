@@ -19,7 +19,7 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     col = col.push(
         text("点击键串框录制新键位；冲突时先登记者生效")
             .size(pal::fs_micro())
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     );
     // 领域分组卡片（组序随命令注册表：笔记在前；空领域不出组）
     for scope in [Scope::Note, Scope::Table, Scope::Canvas] {
@@ -43,7 +43,7 @@ fn scope_group(
     let mut inner = column![
         text(scope.label())
             .size(pal::fs_caption())
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     ]
     .spacing(2)
     .padding(Padding::ZERO.horizontal(12.0).top(8.0).bottom(4.0));
@@ -64,9 +64,9 @@ fn command_row(
     let recording = app.shortcut_recording == Some(id);
     // 键串框呈表单输入形态：默认态描边 BORDER_STRONG，录制（= 聚焦）态金描边
     let (label, label_color) = if recording {
-        ("按下组合键，Esc 取消".to_string(), pal::ACCENT)
+        ("按下组合键，Esc 取消".to_string(), pal::accent())
     } else {
-        (display_keys(binding), pal::TEXT_PRIMARY)
+        (display_keys(binding), pal::text_primary())
     };
     let key_box = container(
         text(label)
@@ -77,9 +77,9 @@ fn command_row(
     .width(Length::Fixed(150.0))
     .padding(Padding::ZERO.horizontal(10.0).vertical(5.0))
     .style(move |_t| iced::widget::container::Style {
-        background: Some(pal::BG_TERTIARY.into()),
+        background: Some(pal::bg_tertiary().into()),
         border: border::rounded(pal::RADIUS_SM)
-            .color(if recording { pal::ACCENT } else { pal::BORDER_STRONG })
+            .color(if recording { pal::accent() } else { pal::border_strong() })
             .width(1.0),
         ..iced::widget::container::Style::default()
     });
@@ -107,7 +107,7 @@ fn command_row(
         row![
             text(id.label())
                 .size(pal::fs_body())
-                .color(pal::TEXT_PRIMARY)
+                .color(pal::text_primary())
                 .font(crate::ui::bold()),
             space().width(Length::Fill),
             r,
@@ -132,10 +132,10 @@ fn conflict_mark(
     }
     let names: Vec<String> = others.iter().map(|c| c.label().to_string()).collect();
     let tip = format!("与 {} 冲突，按键时先登记的命令生效", names.join("、"));
-    let bg = if crate::now_secs().is_multiple_of(2) { pal::ACCENT_SOFT } else { pal::BG_TERTIARY };
+    let bg = if crate::now_secs().is_multiple_of(2) { pal::accent_soft() } else { pal::bg_tertiary() };
     Some(
         crate::hover_tip::with_tip(
-            mouse_area(controls::badge("冲突", bg, pal::WARNING)),
+            mouse_area(controls::badge("冲突", bg, pal::warning())),
             window,
             tip,
             24.0,

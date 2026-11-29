@@ -64,10 +64,10 @@ fn settings_item_dyn(id: &str, label: &str, icon_name: &str, active_tab: &str) -
     let active = id == active_tab;
     button(
         row![
-            icon_stroke(icon_name, 14.0, if active { pal::ACCENT } else { pal::TEXT_SECONDARY }, 2.0),
+            icon_stroke(icon_name, 14.0, if active { pal::accent() } else { pal::text_secondary() }, 2.0),
             text(label.to_string())
                 .size(pal::fs_caption())
-                .color(if active { pal::ACCENT } else { pal::TEXT_SECONDARY })
+                .color(if active { pal::accent() } else { pal::text_secondary() })
                 .font(bold()),
         ]
         .spacing(8),
@@ -76,13 +76,13 @@ fn settings_item_dyn(id: &str, label: &str, icon_name: &str, active_tab: &str) -
     .width(Length::Fill)
     .style(move |_t, status| button::Style {
         background: if active {
-            Some(pal::ACCENT_SOFT.into())
+            Some(pal::accent_soft().into())
         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-            Some(pal::HOVER.into())
+            Some(pal::hover().into())
         } else {
             None
         },
-        text_color: pal::TEXT_PRIMARY,
+        text_color: pal::text_primary(),
         border: border::rounded(pal::RADIUS_SM),
         ..Default::default()
     })
@@ -124,11 +124,11 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
 
     let header: Element<'static, Message> = if collapsed {
         container(
-            button(icon("arrow-left", 15.0, pal::TEXT_SECONDARY))
+            button(icon("arrow-left", 15.0, pal::text_secondary()))
                 .padding(6.0)
                 .style(|_t, status| button::Style {
                     background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                        .then_some(pal::HOVER.into()),
+                        .then_some(pal::hover().into()),
                     border: border::rounded(pal::RADIUS_SM),
                     ..Default::default()
                 })
@@ -140,13 +140,13 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
         .into()
     } else {
         row![
-            text("设置").size(pal::fs_body()).color(pal::TEXT_PRIMARY).font(bold()),
+            text("设置").size(pal::fs_body()).color(pal::text_primary()).font(bold()),
             space().width(Length::Fill),
-            button(icon("x", 14.0, pal::TEXT_SECONDARY))
+            button(icon("x", 14.0, pal::text_secondary()))
                 .padding(4.0)
                 .style(|_t, status| button::Style {
                     background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                        .then_some(pal::HOVER.into()),
+                        .then_some(pal::hover().into()),
                     ..Default::default()
                 })
                 .on_press(Message::SettingsToggle),
@@ -170,11 +170,11 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     let collapse_label: Element<'static, Message> = if collapsed {
         space().width(Length::Fixed(0.0)).into()
     } else {
-        text("折叠".to_string()).size(pal::fs_caption()).color(pal::TEXT_SECONDARY).into()
+        text("折叠".to_string()).size(pal::fs_caption()).color(pal::text_secondary()).into()
     };
     let collapse_btn = button(
         row![
-            icon(if collapsed { "chevron-right" } else { "chevron-left" }, 14.0, pal::TEXT_SECONDARY),
+            icon(if collapsed { "chevron-right" } else { "chevron-left" }, 14.0, pal::text_secondary()),
             collapse_label,
         ]
         .spacing(4),
@@ -182,7 +182,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     .padding(Padding::ZERO.horizontal(8.0).vertical(6.0))
     .style(|_t, status| button::Style {
         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-            .then_some(pal::HOVER.into()),
+            .then_some(pal::hover().into()),
         border: border::rounded(pal::RADIUS_SM),
         ..Default::default()
     })
@@ -193,7 +193,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
         .width(Length::Fixed(nav_w))
         .height(Length::Fill)
         .style(|_t| Style {
-            background: Some(pal::BG_PRIMARY.into()),
+            background: Some(pal::bg_primary().into()),
             ..Style::default()
         });
 
@@ -201,18 +201,18 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     let (title, scope_vault, desc) = tab_meta(active, app);
     let scope_pill = controls::badge(
         if scope_vault { "仓库级" } else { "应用级" },
-        if scope_vault { pal::ACCENT_SOFT } else { pal::BG_TERTIARY },
-        if scope_vault { pal::ACCENT } else { pal::TEXT_PRIMARY },
+        if scope_vault { pal::accent_soft() } else { pal::bg_tertiary() },
+        if scope_vault { pal::accent() } else { pal::text_primary() },
     );
     let body = column![
         container(
             column![
                 row![
-                    text(title.to_string()).size(pal::fs_h2()).color(pal::TEXT_PRIMARY).font(bold()),
+                    text(title.to_string()).size(pal::fs_h2()).color(pal::text_primary()).font(bold()),
                     space().width(Length::Fill),
                     scope_pill,
                 ],
-                text(desc).size(pal::fs_caption()).color(pal::TEXT_MUTED),
+                text(desc).size(pal::fs_caption()).color(pal::text_muted()),
             ]
             .spacing(2),
         )
@@ -224,7 +224,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     .width(Length::Fill)
     .height(Length::Fill);
 
-    row![aside, controls::divider(true, pal::BORDER_SUBTLE, Length::Fill), container(body).width(Length::Fill).height(Length::Fill)]
+    row![aside, controls::divider(true, pal::border_subtle(), Length::Fill), container(body).width(Length::Fill).height(Length::Fill)]
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
@@ -270,9 +270,9 @@ pub fn setting_row(
             column![
                 text(title.to_string())
                     .size(pal::fs_body())
-                    .color(pal::TEXT_PRIMARY)
+                    .color(pal::text_primary())
                     .font(bold()),
-                text(desc.to_string()).size(pal::fs_caption()).color(pal::TEXT_MUTED),
+                text(desc.to_string()).size(pal::fs_caption()).color(pal::text_muted()),
             ]
             .spacing(2)
             .width(Length::Fill),
@@ -321,14 +321,14 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
             col = col.push(group_head("登录身份", &identity.server_url, false));
             col = col.push(controls::card(
                 row![
-                    icon("user", 14.0, pal::ACCENT),
+                    icon("user", 14.0, pal::accent()),
                     text(identity.display_name.clone())
                         .size(pal::fs_body())
-                        .color(pal::TEXT_PRIMARY)
+                        .color(pal::text_primary())
                         .font(bold()),
                     text(format!("@ {}", identity.server_url))
                         .size(pal::fs_caption())
-                        .color(pal::TEXT_MUTED),
+                        .color(pal::text_muted()),
                     space().width(Length::Fill),
                     controls::btn(
                         "退出登录",
@@ -348,15 +348,15 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                 .collab_color
                 .clone()
                 .and_then(|hex| parse_hex_color(&hex))
-                .unwrap_or(pal::TEXT_MUTED);
+                .unwrap_or(pal::text_muted());
             let swatch_row = row![
                 controls::dot(color_swatch, 12.0),
                 text(app.global.collab_color.clone().unwrap_or_else(|| "未指派".into()))
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY)
+                    .color(pal::text_secondary())
                     .font(mono()),
                 space().width(Length::Fill),
-                text("选色").size(pal::fs_micro()).color(pal::ACCENT),
+                text("选色").size(pal::fs_micro()).color(pal::accent()),
             ]
             .spacing(8)
             .align_y(iced::alignment::Vertical::Center);
@@ -374,7 +374,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
             col = col.push(group_head("设备会话", &format!("{} 台在线记录", app.space_devices.len()), false));
             for d in &app.space_devices {
                 let badge: Element<'static, Message> = if d.current {
-                    text("本机").size(pal::fs_micro()).color(pal::TEXT_MUTED).into()
+                    text("本机").size(pal::fs_micro()).color(pal::text_muted()).into()
                 } else {
                     controls::btn(
                         "吊销",
@@ -389,15 +389,15 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                         icon(
                             if d.current { "monitor-check" } else { "monitor" },
                             14.0,
-                            if d.current { pal::ACCENT } else { pal::TEXT_MUTED },
+                            if d.current { pal::accent() } else { pal::text_muted() },
                         ),
                         text(d.device_name.clone())
                             .size(pal::fs_body())
-                            .color(pal::TEXT_PRIMARY)
+                            .color(pal::text_primary())
                             .font(bold()),
                         text(format!("最近活跃 {}", atelyx_core::date::format_minutes(d.last_seen_at * 1000)))
                             .size(pal::fs_caption())
-                            .color(pal::TEXT_MUTED),
+                            .color(pal::text_muted()),
                         space().width(Length::Fill),
                         badge,
                     ]
@@ -408,7 +408,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
             }
             if app.space_devices.is_empty() {
                 col = col.push(container(
-                    text("暂无设备记录").size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                    text("暂无设备记录").size(pal::fs_micro()).color(pal::text_muted()),
                 ));
             }
         }
@@ -421,8 +421,8 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
 
 /// 分组头：竖条 + 标题 + 右对齐 hint（hint 空串 = 不展示）。
 pub fn group_head(label: &str, hint: &str, repo_level: bool) -> Element<'static, Message> {
-    let bar_color = if repo_level { pal::ACCENT } else { pal::BORDER_STRONG };
-    let text_color = if repo_level { pal::ACCENT } else { pal::TEXT_MUTED };
+    let bar_color = if repo_level { pal::accent() } else { pal::border_strong() };
+    let text_color = if repo_level { pal::accent() } else { pal::text_muted() };
     let mut head = row![
         container(space())
             .width(Length::Fixed(3.0))
@@ -442,7 +442,7 @@ pub fn group_head(label: &str, hint: &str, repo_level: bool) -> Element<'static,
     if !hint.is_empty() {
         head = head
             .push(space().width(Length::Fill))
-            .push(text(hint.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED).font(mono()));
+            .push(text(hint.to_string()).size(pal::fs_micro()).color(pal::text_muted()).font(mono()));
     }
     container(head)
         .padding(Padding::ZERO.horizontal(8.0).bottom(8.0))

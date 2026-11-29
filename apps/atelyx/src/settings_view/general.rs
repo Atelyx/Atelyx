@@ -6,6 +6,7 @@ use iced::{Element, Length, Padding};
 use crate::layout_view::{open_popup, PopupState};
 use crate::settings_view::{group_head, setting_row};
 use crate::ui::controls;
+use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::{App, Message};
 
@@ -21,6 +22,15 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     let font_label = interface_font_label(app.global.font_family.as_deref());
     let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     col = col.push(group_head("界面", "", false));
+    col = col.push(setting_row(
+        "界面主题",
+        "深色适配暗处；浅色为暖纸底",
+        controls::segmented_tabs(
+            &[("dark", "深色"), ("light", "浅色")],
+            pal::theme_mode().key(),
+            |id| Message::ThemeSet(pal::ThemeMode::parse(id)),
+        ),
+    ));
     col = col.push(setting_row(
         "界面字体",
         "界面文字的字体族，默认跟随系统",

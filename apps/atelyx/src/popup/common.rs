@@ -24,7 +24,7 @@ pub(super) fn popup_text_input(
 }
 
 pub(super) fn popup_hint(text_content: &str) -> Element<'static, Message> {
-    container(text(text_content.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED))
+    container(text(text_content.to_string()).size(pal::fs_micro()).color(pal::text_muted()))
         .padding(Padding::ZERO.horizontal(12.0))
         .width(Length::Fill)
         .into()

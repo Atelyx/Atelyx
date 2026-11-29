@@ -90,9 +90,9 @@ fn parsed_color(state: &Value) -> (iced::Color, String) {
     match state.get("color").and_then(Value::as_str) {
         Some(raw) => match crate::layout_view::parse_hex_color(raw) {
             Some(color) => (color, raw.to_string()),
-            None => (pal::FALLBACK_COLLAB, pal::FALLBACK_COLLAB_COLOR.to_string()),
+            None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
         },
-        None => (pal::FALLBACK_COLLAB, pal::FALLBACK_COLLAB_COLOR.to_string()),
+        None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
     }
 }
 
@@ -234,7 +234,7 @@ mod tests {
         collab.apply("p1", &remote_payload(9, 2, bad), now + Duration::from_millis(60));
         let remote = collab.remote();
         assert_eq!(remote.len(), 1, "畸形字段降级，条目仍可见");
-        assert_eq!(remote[0].color, pal::FALLBACK_COLLAB);
+        assert_eq!(remote[0].color, pal::fallback_collab());
         assert_eq!(remote[0].selection, vec!["n1".to_string()]);
         assert_eq!(remote[0].locks("n1"), None, "缺 since 的锁声明丢弃");
         assert_eq!(remote[0].locks("n2"), Some(9));

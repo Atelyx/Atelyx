@@ -1829,7 +1829,7 @@ fn on_double_press(
 /// 现有组数轮转色号（"1"-"6"）。
 fn next_group_color(canvas: &atelyx_core::vault::CanvasFile) -> usize {
     let count = canvas.nodes.iter().filter(|n| n.node_type == "group").count();
-    count % crate::ui::palette::CANVAS_GROUP_COLORS.len() + 1
+    count % crate::ui::palette::canvas_group_colors().len() + 1
 }
 
 /// 以选中卡建组：包围盒外扩 GROUP_PAD，成员按中心点自动归属（纯空间判定不落盘）。

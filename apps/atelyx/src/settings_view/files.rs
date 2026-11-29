@@ -36,7 +36,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
         col = col.push(
             text("协作空间的文件与路径设置由服务端管理")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     col = col.push(group_head("文件面板", "", true));

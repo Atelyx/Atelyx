@@ -71,14 +71,14 @@ where
 pub fn style(_theme: &Theme, status: scrollable::Status) -> scrollable::Style {
     let rail = |hovered: bool, dragged: bool| {
         let scroller = if dragged {
-            pal::ACCENT
+            pal::accent()
         } else if hovered {
-            pal::TEXT_SECONDARY
+            pal::text_secondary()
         } else {
-            pal::BORDER_STRONG
+            pal::border_strong()
         };
         scrollable::Rail {
-            background: Some(pal::BG_SUNKEN.into()),
+            background: Some(pal::bg_sunken().into()),
             border: border::Border::default(),
             scroller: scrollable::Scroller {
                 background: iced::Background::Color(scroller),

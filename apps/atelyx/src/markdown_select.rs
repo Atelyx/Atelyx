@@ -457,7 +457,7 @@ impl Widget<Message, iced::Theme, iced::Renderer> for SelectableRich<'_> {
             for rect in selection_rects(&cells, range) {
                 renderer.fill_quad(
                     Quad { bounds: rect + translation, ..Quad::default() },
-                    pal::SELECTION,
+                    pal::selection(),
                 );
             }
         }

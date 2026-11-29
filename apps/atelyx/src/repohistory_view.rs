@@ -308,7 +308,7 @@ pub fn repohistory_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
         None => {
             text(if app.repo_history_loading { "加载中…" } else { "暂无历史记录" })
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED)
+                .color(pal::text_muted())
                 .into()
         }
     };
@@ -337,18 +337,18 @@ fn group_card(g: &RepoHistoryGroup, window: iced::window::Id) -> Element<'static
     controls::card(
         button(
             row![
-                icon(kind_icon(g.kind), 14.0, pal::TEXT_MUTED),
+                icon(kind_icon(g.kind), 14.0, pal::text_muted()),
                 column![
                     row![
                         text(name)
                             .size(pal::fs_body())
-                            .color(pal::TEXT_PRIMARY),
+                            .color(pal::text_primary()),
                         space().width(Length::Fill),
-                        controls::badge(count, pal::BG_SUNKEN, pal::TEXT_SECONDARY),
+                        controls::badge(count, pal::bg_sunken(), pal::text_secondary()),
                     ]
                     .spacing(8)
                     .align_y(Vertical::Center),
-                    text(g.file.clone()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                    text(g.file.clone()).size(pal::fs_micro()).color(pal::text_muted()),
                 ]
                 .spacing(2)
                 .width(Length::Fill),

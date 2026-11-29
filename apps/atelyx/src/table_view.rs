@@ -1770,7 +1770,7 @@ fn named_family(value: &str) -> iced::font::Family {
 }
 
 fn style_color(st: &CellStyle) -> Color {
-    st.color.as_deref().and_then(parse_hex).unwrap_or(pal::TEXT_PRIMARY)
+    st.color.as_deref().and_then(parse_hex).unwrap_or(pal::text_primary())
 }
 
 /// 显示字号：基准字号随 zoom，样式字号（数据值）同样乘 zoom 保持同步缩放。
@@ -2271,7 +2271,7 @@ fn draw_table(
     let h = g.height;
 
     // 背景（表头 / 状态栏带体在行内容之后再铺：滚入内容被不透明压住，不透底）
-    frame.fill_rectangle(Point::ORIGIN, Size::new(w, h), pal::BG_PRIMARY);
+    frame.fill_rectangle(Point::ORIGIN, Size::new(w, h), pal::bg_primary());
 
     let region = table_ops::region_of(view.selection.as_ref(), &data.fields, &data.rows);
     let remote_regions = remote_regions_of(data, remote);
@@ -2282,7 +2282,7 @@ fn draw_table(
             if let Some(r) = data.rows.iter().position(|x| &x.id == id) {
                 let y = g.cache.row_y[r] - view.scroll_y + g.header_h();
                 if y + g.cache.row_h[r] > g.header_h() && y < g.rows_bottom() {
-                    frame.fill_rectangle(Point::new(0.0, y), Size::new(w, g.cache.row_h[r]), pal::ACCENT_SOFT);
+                    frame.fill_rectangle(Point::new(0.0, y), Size::new(w, g.cache.row_h[r]), pal::accent_soft());
                 }
             }
         }
@@ -2292,7 +2292,7 @@ fn draw_table(
                 frame.fill_rectangle(
                     Point::new(x, g.header_h()),
                     Size::new(g.cache.col_w[c], g.rows_bottom() - g.header_h()),
-                    pal::ACCENT_SOFT,
+                    pal::accent_soft(),
                 );
             }
         }
@@ -2311,7 +2311,7 @@ fn draw_table(
             continue;
         }
         // 行边线（行号列区段由 chrome 覆盖层绘制）
-        frame.fill_rectangle(Point::new(g.gutter_w(), y + rh - 1.0), Size::new(w - g.gutter_w(), 1.0), pal::BORDER_SUBTLE);
+        frame.fill_rectangle(Point::new(g.gutter_w(), y + rh - 1.0), Size::new(w - g.gutter_w(), 1.0), pal::border_subtle());
 
         // 各列
         let Some((c0, c1)) = cols else { continue };
@@ -2324,7 +2324,7 @@ fn draw_table(
                 frame.fill_rectangle(cell.position(), cell.size(), bg);
             }
             draw_cell_content(session, &g, frame, r, c, cell, row, field, &st, hover);
-            frame.fill_rectangle(Point::new(x + g.cache.col_w[c] - 1.0, y), Size::new(1.0, rh), pal::BORDER_SUBTLE);
+            frame.fill_rectangle(Point::new(x + g.cache.col_w[c] - 1.0, y), Size::new(1.0, rh), pal::border_subtle());
         }
     }
 
@@ -2349,16 +2349,16 @@ fn draw_table(
         let nr = rect(g.gutter_w(), new_row_y, (g.total_w() - view.scroll_x - g.gutter_w()).max(0.0), strip_h);
         let hovered = hover.is_some_and(|p| nr.contains(p));
         if hovered {
-            frame.fill_rectangle(nr.position(), nr.size(), pal::HOVER);
+            frame.fill_rectangle(nr.position(), nr.size(), pal::hover());
         }
-        draw_icon(frame, "plus", Point::new(nr.x + 10.0 * g.z, nr.y + (nr.height - 12.0 * g.z) / 2.0), 12.0 * g.z, pal::TEXT_MUTED);
+        draw_icon(frame, "plus", Point::new(nr.x + 10.0 * g.z, nr.y + (nr.height - 12.0 * g.z) / 2.0), 12.0 * g.z, pal::text_muted());
         fill_text(
             frame,
             "新行",
             Point::new(nr.x + 26.0 * g.z, nr.y + (nr.height - num_font() * g.z * LINE_FACTOR) / 2.0),
             num_font() * g.z,
             ui_font(),
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         );
     }
 
@@ -2380,7 +2380,7 @@ fn draw_table(
             rect(x0, y0, bw, y1 - y0),
             rect(x1 - bw, y0, bw, y1 - y0),
         ] {
-            frame.fill_rectangle(line.position(), line.size(), pal::ACCENT);
+            frame.fill_rectangle(line.position(), line.size(), pal::accent());
         }
     }
 
@@ -2400,7 +2400,7 @@ fn draw_table(
                 && x + w > g.gutter_w()
                 && x < g.cols_viewport_right();
             if visible {
-                frame.fill_rectangle(Point::new(x, y), Size::new(w, h), pal::ACCENT_SOFT);
+                frame.fill_rectangle(Point::new(x, y), Size::new(w, h), pal::accent_soft());
                 let bw = 2.0 * g.z;
                 for line in [
                     rect(x, y, w, bw),
@@ -2408,7 +2408,7 @@ fn draw_table(
                     rect(x, y, bw, h),
                     rect(x + w - bw, y, bw, h),
                 ] {
-                    frame.fill_rectangle(line.position(), line.size(), pal::ACCENT);
+                    frame.fill_rectangle(line.position(), line.size(), pal::accent());
                 }
             }
         }
@@ -2418,7 +2418,7 @@ fn draw_table(
     if let Some(reo) = &view.reorder {
         if reo.active {
             let y = insert_line_y(&g, reo.insert_at);
-            frame.fill_rectangle(Point::new(g.gutter_w(), y - 1.0), Size::new(w - g.gutter_w(), 2.0), pal::ACCENT);
+            frame.fill_rectangle(Point::new(g.gutter_w(), y - 1.0), Size::new(w - g.gutter_w(), 2.0), pal::accent());
         }
     }
     // 字段拖拽插入线（表头以下的内容区；表头带体由 chrome 覆盖层绘制，线画上去会被盖掉）
@@ -2428,7 +2428,7 @@ fn draw_table(
             let top = g.header_h();
             let bottom = g.rows_viewport_bottom();
             if x >= g.gutter_w() && x <= g.cols_viewport_right() && bottom > top {
-                frame.fill_rectangle(Point::new(x - 1.0, top), Size::new(2.0, bottom - top), pal::ACCENT);
+                frame.fill_rectangle(Point::new(x - 1.0, top), Size::new(2.0, bottom - top), pal::accent());
             }
         }
     }
@@ -2628,35 +2628,35 @@ fn draw_chrome(session: &TableSession, frame: &mut canvas::Frame, size: Size, ho
     let view = &session.view;
     // 行号列最先画：部分滚出可视区的行会画过表头/状态栏区带，由其后的不透明底色压回
     draw_gutter(session, &g, frame);
-    frame.fill_rectangle(Point::ORIGIN, Size::new(g.width, g.header_h()), pal::BG_SECONDARY);
+    frame.fill_rectangle(Point::ORIGIN, Size::new(g.width, g.header_h()), pal::bg_secondary());
     draw_header(session, &g, frame);
-    frame.fill_rectangle(Point::new(0.0, g.rows_bottom()), Size::new(g.width, g.status_h()), pal::BG_SECONDARY);
+    frame.fill_rectangle(Point::new(0.0, g.rows_bottom()), Size::new(g.width, g.status_h()), pal::bg_secondary());
     draw_status(session, &g, frame);
     // 横向滚动条（无横向可滚 = 不画）；滑块三态与 ui::scroll 同语言：
     // 悬停轨道即亮（拖动 ACCENT / 悬停 TEXT_SECONDARY / 常态 BORDER_STRONG）
     if let Some(bar) = g.hscrollbar() {
         let track = rect(g.gutter_w(), bar.y, g.width - g.gutter_w(), HSCROLLBAR_H);
-        frame.fill_rectangle(track.position(), track.size(), pal::BG_SUNKEN);
-        frame.fill_rectangle(Point::new(track.x, track.y), Size::new(track.width, 1.0), pal::BORDER_SUBTLE);
+        frame.fill_rectangle(track.position(), track.size(), pal::bg_sunken());
+        frame.fill_rectangle(Point::new(track.x, track.y), Size::new(track.width, 1.0), pal::border_subtle());
         let thumb = if view.hscroll_drag.is_some() {
-            pal::ACCENT
+            pal::accent()
         } else if hover.is_some_and(|p| track.contains(p)) {
-            pal::TEXT_SECONDARY
+            pal::text_secondary()
         } else {
-            pal::BORDER_STRONG
+            pal::border_strong()
         };
         frame.fill_rectangle(bar.position(), bar.size(), thumb);
     }
     // 竖向滚动条（无竖向可滚 = 不画）；轨道高 = 行区视口高（横向条占位时上收），滑块三态同上
     if let Some(bar) = g.vscrollbar() {
         let track = rect(g.width - VSCROLLBAR_W, g.header_h(), VSCROLLBAR_W, g.rows_viewport_bottom() - g.header_h());
-        frame.fill_rectangle(track.position(), track.size(), pal::BG_SUNKEN);
+        frame.fill_rectangle(track.position(), track.size(), pal::bg_sunken());
         let thumb = if view.vscroll_drag.is_some() {
-            pal::ACCENT
+            pal::accent()
         } else if hover.is_some_and(|p| track.contains(p)) {
-            pal::TEXT_SECONDARY
+            pal::text_secondary()
         } else {
-            pal::BORDER_STRONG
+            pal::border_strong()
         };
         frame.fill_rectangle(bar.position(), bar.size(), thumb);
     }
@@ -2715,7 +2715,7 @@ fn draw_gutter(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
     let view = &session.view;
     let data = &session.data;
     let gw = g.gutter_w();
-    frame.fill_rectangle(Point::ORIGIN, Size::new(gw, (g.rows_bottom() - g.header_h()).max(0.0)), pal::BG_SECONDARY);
+    frame.fill_rectangle(Point::ORIGIN, Size::new(gw, (g.rows_bottom() - g.header_h()).max(0.0)), pal::bg_secondary());
     let (first, last) = g.visible_rows(data.rows.len());
     for r in first..=last {
         let y = g.cache.row_y[r] - view.scroll_y + g.header_h();
@@ -2725,8 +2725,8 @@ fn draw_gutter(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
         }
         let selected_row = matches!(&view.selection, Some(TableSelection::Row(id)) if data.rows.get(r).is_some_and(|x| &x.id == id));
         if selected_row {
-            frame.fill_rectangle(Point::new(0.0, y), Size::new(gw, rh), pal::BG_TERTIARY);
-            frame.fill_rectangle(Point::new(0.0, y), Size::new(2.0, rh), pal::ACCENT);
+            frame.fill_rectangle(Point::new(0.0, y), Size::new(gw, rh), pal::bg_tertiary());
+            frame.fill_rectangle(Point::new(0.0, y), Size::new(2.0, rh), pal::accent());
         }
         let num = (r + 1).to_string();
         // 行号靠左、拖拽钮靠右，恒显示不重叠
@@ -2736,10 +2736,10 @@ fn draw_gutter(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
             Point::new(6.0 * g.z, y + (rh - num_font() * g.z * LINE_FACTOR) / 2.0),
             num_font() * g.z,
             mono_font(),
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         );
-        draw_icon(frame, "grip-vertical", Point::new(gw - 15.0 * g.z, y + rh / 2.0 - 5.0 * g.z), 10.0 * g.z, if selected_row { pal::TEXT_SECONDARY } else { pal::BORDER_STRONG });
-        frame.fill_rectangle(Point::new(0.0, y + rh - 1.0), Size::new(gw, 1.0), pal::BORDER_SUBTLE);
+        draw_icon(frame, "grip-vertical", Point::new(gw - 15.0 * g.z, y + rh / 2.0 - 5.0 * g.z), 10.0 * g.z, if selected_row { pal::text_secondary() } else { pal::border_strong() });
+        frame.fill_rectangle(Point::new(0.0, y + rh - 1.0), Size::new(gw, 1.0), pal::border_subtle());
     }
 }
 
@@ -2748,7 +2748,7 @@ fn draw_header(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
     let view = &session.view;
     let h = g.header_h();
     let font_size = num_font() * g.z;
-    draw_icon(frame, "expand", Point::new(g.gutter_w() / 2.0 - 5.0 * g.z, (h - 10.0 * g.z) / 2.0), 10.0 * g.z, pal::TEXT_MUTED);
+    draw_icon(frame, "expand", Point::new(g.gutter_w() / 2.0 - 5.0 * g.z, (h - 10.0 * g.z) / 2.0), 10.0 * g.z, pal::text_muted());
     if let Some((c0, c1)) = g.visible_cols(session.data.fields.len()) {
         for c in c0..=c1 {
             let Some(field) = session.data.fields.get(c) else { continue };
@@ -2756,7 +2756,7 @@ fn draw_header(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
             let w = g.cache.col_w[c];
             let col_selected = matches!(&view.selection, Some(TableSelection::Column(id)) if &field.id == id);
             if col_selected {
-                frame.fill_rectangle(Point::new(x, 0.0), Size::new(w, h), pal::ACCENT_SOFT);
+                frame.fill_rectangle(Point::new(x, 0.0), Size::new(w, h), pal::accent_soft());
             }
             let grip_w = FIELD_GRIP_W * g.z;
             // 列左缘滚出行号列右缘后把手不再画：避免压到固定的角钮区
@@ -2766,7 +2766,7 @@ fn draw_header(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
                     "grip-horizontal",
                     Point::new(x + 4.0 * g.z, (h - 10.0 * g.z) / 2.0),
                     10.0 * g.z,
-                    if col_selected { pal::TEXT_SECONDARY } else { pal::BORDER_STRONG },
+                    if col_selected { pal::text_secondary() } else { pal::border_strong() },
                 );
             }
             let ai_mark = atelyx_core::table_ai::is_ai(field);
@@ -2777,7 +2777,7 @@ fn draw_header(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
                     "bot",
                     Point::new(x + grip_w + CELL_PAD_X * g.z, (h - 12.0 * g.z) / 2.0),
                     12.0 * g.z,
-                    pal::TEXT_MUTED,
+                    pal::text_muted(),
                 );
             }
             let name = ellipsize_estimated(
@@ -2791,23 +2791,23 @@ fn draw_header(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
                 Point::new(x + grip_w + CELL_PAD_X * g.z + mark_w, (h - font_size * LINE_FACTOR) / 2.0),
                 font_size,
                 ui_font(),
-                pal::TEXT_SECONDARY,
+                pal::text_secondary(),
             );
             // ⋮ 居于菜单命中区（右缘 18px 内、避开 8px 拖宽把手）
-            draw_icon(frame, "ellipsis", Point::new(x + w - FIELD_BTN_W * g.z + (FIELD_BTN_W * g.z - 11.0 * g.z) / 2.0 - 4.0 * g.z, (h - 11.0 * g.z) / 2.0), 11.0 * g.z, pal::TEXT_MUTED);
-            frame.fill_rectangle(Point::new(x + w - 1.0, 0.0), Size::new(1.0, h), pal::BORDER);
-            frame.fill_rectangle(Point::new(x + w - COL_HANDLE_W * g.z, h - 3.0 * g.z), Size::new(COL_HANDLE_W * g.z, 3.0 * g.z), pal::ACCENT.scale_alpha(0.5));
-            frame.fill_rectangle(Point::new(x, h - 1.0), Size::new(w, 1.0), pal::BORDER);
+            draw_icon(frame, "ellipsis", Point::new(x + w - FIELD_BTN_W * g.z + (FIELD_BTN_W * g.z - 11.0 * g.z) / 2.0 - 4.0 * g.z, (h - 11.0 * g.z) / 2.0), 11.0 * g.z, pal::text_muted());
+            frame.fill_rectangle(Point::new(x + w - 1.0, 0.0), Size::new(1.0, h), pal::border());
+            frame.fill_rectangle(Point::new(x + w - COL_HANDLE_W * g.z, h - 3.0 * g.z), Size::new(COL_HANDLE_W * g.z, 3.0 * g.z), pal::accent().scale_alpha(0.5));
+            frame.fill_rectangle(Point::new(x, h - 1.0), Size::new(w, 1.0), pal::border());
         }
     }
     draw_add_field_col(g, frame, view, h);
-    frame.fill_rectangle(Point::new(0.0, h - 1.0), Size::new(g.width, 1.0), pal::BORDER);
+    frame.fill_rectangle(Point::new(0.0, h - 1.0), Size::new(g.width, 1.0), pal::border());
     // 字段拖拽插入线：表头带体内补一段（内容区的线由主体画布绘制，覆盖层会压住表头部分）
     if let Some(reo) = &view.field_reorder {
         if reo.active {
             let x = field_insert_line_x(g, reo.insert_at);
             if x >= g.gutter_w() && x <= g.cols_viewport_right() {
-                frame.fill_rectangle(Point::new(x - 1.0, 0.0), Size::new(2.0, h), pal::ACCENT);
+                frame.fill_rectangle(Point::new(x - 1.0, 0.0), Size::new(2.0, h), pal::accent());
             }
         }
     }
@@ -2817,10 +2817,10 @@ fn draw_header(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
 fn draw_add_field_col(g: &Geo, frame: &mut canvas::Frame, view: &TableViewState, h: f32) {
     let add_x = g.gutter_w() + g.cols_w() - view.scroll_x;
     if add_x < g.width {
-        frame.fill_rectangle(Point::new(add_x, 0.0), Size::new(g.add_col_w(), h), pal::BG_SECONDARY);
-        draw_icon(frame, "plus", Point::new(add_x + (g.add_col_w() - 12.0 * g.z) / 2.0, (h - 12.0 * g.z) / 2.0), 12.0 * g.z, pal::TEXT_MUTED);
-        frame.fill_rectangle(Point::new(add_x - 1.0, 0.0), Size::new(1.0, h), pal::BORDER);
-        frame.fill_rectangle(Point::new(add_x + g.add_col_w() - 1.0, 0.0), Size::new(1.0, h), pal::BORDER);
+        frame.fill_rectangle(Point::new(add_x, 0.0), Size::new(g.add_col_w(), h), pal::bg_secondary());
+        draw_icon(frame, "plus", Point::new(add_x + (g.add_col_w() - 12.0 * g.z) / 2.0, (h - 12.0 * g.z) / 2.0), 12.0 * g.z, pal::text_muted());
+        frame.fill_rectangle(Point::new(add_x - 1.0, 0.0), Size::new(1.0, h), pal::border());
+        frame.fill_rectangle(Point::new(add_x + g.add_col_w() - 1.0, 0.0), Size::new(1.0, h), pal::border());
     }
 }
 
@@ -2828,9 +2828,9 @@ fn draw_add_field_col(g: &Geo, frame: &mut canvas::Frame, view: &TableViewState,
 fn draw_status(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
     let y = g.rows_bottom();
     let h = g.status_h();
-    draw_icon(frame, "sigma", Point::new((g.gutter_w() - 13.0 * g.z) / 2.0, y + (h - 13.0 * g.z) / 2.0), 13.0 * g.z, pal::TEXT_MUTED);
+    draw_icon(frame, "sigma", Point::new((g.gutter_w() - 13.0 * g.z) / 2.0, y + (h - 13.0 * g.z) / 2.0), 13.0 * g.z, pal::text_muted());
     let Some((c0, c1)) = g.visible_cols(session.data.fields.len()) else {
-        frame.fill_rectangle(Point::new(0.0, y), Size::new(g.width, 1.0), pal::BORDER);
+        frame.fill_rectangle(Point::new(0.0, y), Size::new(g.width, 1.0), pal::border());
         return;
     };
     for c in c0..=c1 {
@@ -2847,10 +2847,10 @@ fn draw_status(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
             Point::new(x + CELL_PAD_X * g.z, y + (h - size * LINE_FACTOR) / 2.0),
             size,
             mono_font(),
-            pal::TEXT_PRIMARY,
+            pal::text_primary(),
         );
     }
-    frame.fill_rectangle(Point::new(0.0, y), Size::new(g.width, 1.0), pal::BORDER);
+    frame.fill_rectangle(Point::new(0.0, y), Size::new(g.width, 1.0), pal::border());
 }
 
 /// 单元格内容（文本 / 数字 / 单选 / 图片）；编辑中的格不再画原值（覆盖阶段草稿为空除外）。
@@ -2882,7 +2882,7 @@ fn draw_cell_content(
         "image" => draw_image_cell(session, g, frame, r, c, cell, v, hover),
         "singleSelect" => {
             let text = v.and_then(serde_json::Value::as_str).unwrap_or("未选择");
-            let color = if v.is_some() { style_color(st) } else { pal::TEXT_MUTED };
+            let color = if v.is_some() { style_color(st) } else { pal::text_muted() };
             let size = style_size(st, base, g.z);
             // 右缘常显下拉箭头（选择弹层入口示意），文本避让箭头区
             let chevron_x = cell.x + cell.width - (CELL_PAD_X + 12.0) * g.z;
@@ -2998,7 +2998,7 @@ fn draw_ai_cell(
         .runs
         .contains(&(row.id.clone(), field.id.clone()));
     if running {
-        draw_ai_label(frame, cell, g, size, "生成中…", pal::TEXT_MUTED);
+        draw_ai_label(frame, cell, g, size, "生成中…", pal::text_muted());
         return;
     }
     let value = row.values.get(&field.id).and_then(|v| v.as_str()).unwrap_or("");
@@ -3006,7 +3006,7 @@ fn draw_ai_cell(
     if value.is_empty() {
         match meta {
             Some(meta) if meta.status == "failed" => {
-                draw_ai_label(frame, cell, g, size, "生成失败", pal::DANGER);
+                draw_ai_label(frame, cell, g, size, "生成失败", pal::danger());
             }
             _ => {
                 let configured = view
@@ -3024,7 +3024,7 @@ fn draw_ai_cell(
                 } else {
                     "未生成"
                 };
-                draw_ai_label(frame, cell, g, size, label, pal::TEXT_MUTED);
+                draw_ai_label(frame, cell, g, size, label, pal::text_muted());
             }
         }
         return;
@@ -3033,14 +3033,14 @@ fn draw_ai_cell(
     let clip_h = cell.height - 2.0 * CELL_PAD_Y * g.z;
     draw_wrapped_text(g, frame, cell, st, base_font_size(field) * g.z, value, Some(clip_h));
     let icon_color = if meta.is_some_and(|m| m.status == "failed") {
-        Some(pal::DANGER)
+        Some(pal::danger())
     } else if view
         .ai
         .stale
         .get(&field.id)
         .is_some_and(|rows| rows.contains(&row.id))
     {
-        Some(pal::WARNING)
+        Some(pal::warning())
     } else {
         None
     };
@@ -3100,9 +3100,9 @@ fn draw_image_cell(
 
     if let Some(empty_add) = layout.empty_add {
         if hovered {
-            frame.fill_rectangle(empty_add.position(), empty_add.size(), pal::HOVER);
+            frame.fill_rectangle(empty_add.position(), empty_add.size(), pal::hover());
         }
-        draw_icon(frame, "image-plus", Point::new(empty_add.x + (empty_add.width - 14.0 * g.z) / 2.0, empty_add.y + (empty_add.height - 14.0 * g.z) / 2.0), 14.0 * g.z, pal::TEXT_MUTED);
+        draw_icon(frame, "image-plus", Point::new(empty_add.x + (empty_add.width - 14.0 * g.z) / 2.0, empty_add.y + (empty_add.height - 14.0 * g.z) / 2.0), 14.0 * g.z, pal::text_muted());
         return;
     }
 
@@ -3132,21 +3132,21 @@ fn draw_image_cell(
         // 队列条（窗口随当前页滚动，下标取布局携带的真实图片下标）
         for (img_idx, rel, rect) in &layout.thumbs {
             let current = *img_idx == idx;
-            frame.fill_rectangle(rect.position(), rect.size(), pal::BG_SUNKEN);
+            frame.fill_rectangle(rect.position(), rect.size(), pal::bg_sunken());
             draw_thumb_contain(session, frame, rel, shrink(*rect, 2.0 * g.z));
-            outline(frame, *rect, 2.0 * g.z, if current { pal::ACCENT } else { pal::BORDER });
+            outline(frame, *rect, 2.0 * g.z, if current { pal::accent() } else { pal::border() });
         }
         // hover 圆钮在 chrome 覆盖层绘制（draw_image_buttons）：同画布几何会被图片压住
     } else {
         for (_, rel, rect) in &layout.tiles {
-            frame.fill_rectangle(rect.position(), rect.size(), pal::BG_SUNKEN);
+            frame.fill_rectangle(rect.position(), rect.size(), pal::bg_sunken());
             draw_thumb_contain(session, frame, rel, *rect);
         }
         // 拖拽占位（被拖格描边）
         if let Some(drag) = &view.img_drag {
             if drag.row_id == row.id && drag.field_id == field.id {
                 if let Some((_, _, from_rect)) = layout.tiles.get(drag.from) {
-                    outline(frame, *from_rect, 1.0, pal::ACCENT);
+                    outline(frame, *from_rect, 1.0, pal::accent());
                 }
             }
         }
@@ -3198,9 +3198,9 @@ fn outline(frame: &mut canvas::Frame, area: Rectangle, w: f32, color: Color) {
 
 fn circle_btn(frame: &mut canvas::Frame, area: Rectangle, icon_name: &str) {
     let path = Path::circle(Point::new(area.center_x(), area.center_y()), area.width / 2.0);
-    frame.fill(&path, pal::SCRIM);
+    frame.fill(&path, pal::scrim());
     let icon_size = area.width * 0.55;
-    draw_icon(frame, icon_name, Point::new(area.center_x() - icon_size / 2.0, area.center_y() - icon_size / 2.0), icon_size, pal::TEXT_PRIMARY);
+    draw_icon(frame, icon_name, Point::new(area.center_x() - icon_size / 2.0, area.center_y() - icon_size / 2.0), icon_size, pal::text_primary());
 }
 
 // ===== 视图组装 =====
@@ -3225,7 +3225,7 @@ pub fn table_view<'a>(app: &'a crate::App, window: iced::window::Id) -> Element<
                 .width(Length::Fill)
                 .height(Length::Fixed(TOOLBAR_H))
                 .style(|_t| iced::widget::container::Style {
-                    background: Some(iced::Background::Color(pal::SCRIM_STRONG)),
+                    background: Some(iced::Background::Color(pal::scrim_strong())),
                     ..Default::default()
                 })
                 .into()
@@ -3275,7 +3275,7 @@ fn collab_members(app: &crate::App, session: &TableSession) -> Vec<(iced::Color,
     app.space_peers
         .iter()
         .filter(|p| crate::space_actions::peer_has_open_file(p.presence.as_ref(), &session.file))
-        .map(|p| (crate::layout_view::parse_hex_color(&p.color).unwrap_or(pal::TEXT_MUTED), p.nickname.clone()))
+        .map(|p| (crate::layout_view::parse_hex_color(&p.color).unwrap_or(pal::text_muted()), p.nickname.clone()))
         .collect()
 }
 
@@ -3296,7 +3296,7 @@ fn toolbar<'a>(
     let save_state: Element<Message> = if let Some(err) = &session.save_error {
         text(ellipsize_estimated(err, 220.0, pal::fs_micro()))
             .size(pal::fs_micro())
-            .color(pal::DANGER)
+            .color(pal::danger())
             .into()
     } else {
         space().width(Length::Shrink).into()
@@ -3317,7 +3317,7 @@ fn toolbar<'a>(
             row![
                 text(format!("AI 生成中 {finished}/{}", batch.total))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_SECONDARY),
+                    .color(pal::text_secondary()),
                 crate::ui::controls::btn(
                     "停止",
                     &crate::ui::controls::btn_sm(),
@@ -3339,8 +3339,8 @@ fn toolbar<'a>(
         save_state,
         collab_pills,
         ai_pills,
-        text(zoom_label).size(pal::fs_caption()).color(pal::TEXT_MUTED),
-        text(stats).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+        text(zoom_label).size(pal::fs_caption()).color(pal::text_muted()),
+        text(stats).size(pal::fs_caption()).color(pal::text_secondary()),
         icon_btn(window, "ellipsis", "更多", Message::Table(TableMsg::OpenMoreMenu(window))),
     ]
     .spacing(10)
@@ -3361,7 +3361,7 @@ fn view_select<'a>(
         session.view.active_view.as_deref().unwrap_or("table"),
     );
     row![
-        text("视图：").size(pal::fs_caption()).color(pal::TEXT_MUTED),
+        text("视图：").size(pal::fs_caption()).color(pal::text_muted()),
         crate::ui::controls::dropdown_trigger(
             &label,
             VIEW_TRIGGER_W,
@@ -3379,11 +3379,11 @@ fn icon_btn(
     tip: &'static str,
     on_press: Message,
 ) -> Element<'static, Message> {
-    let btn = iced::widget::button(crate::ui::icon::icon(name, 13.0, pal::TEXT_SECONDARY))
+    let btn = iced::widget::button(crate::ui::icon::icon(name, 13.0, pal::text_secondary()))
         .padding(4.0)
         .style(|_t, status| iced::widget::button::Style {
             background: matches!(status, iced::widget::button::Status::Hovered)
-                .then_some(pal::HOVER.into()),
+                .then_some(pal::hover().into()),
             ..Default::default()
         })
         .on_press(on_press);
@@ -3417,7 +3417,7 @@ fn editor_overlay<'a>(session: &'a TableSession) -> Option<Element<'a, Message>>
         height = want.max(height).min(bottom.max(height));
     }
     // 加高后浮层压住下方行：给不透明底，下层行文字不透出来
-    let expanded_bg = (height > cell.height.max(24.0) + 0.5).then_some(pal::BG_OVERLAY);
+    let expanded_bg = (height > cell.height.max(24.0) + 0.5).then_some(pal::bg_overlay());
     let style_color_value = style_color(&st);
     let editor = text_editor(&edit.content)
         .id(iced::widget::Id::new(CELL_EDITOR_ID))
@@ -3435,9 +3435,9 @@ fn editor_overlay<'a>(session: &'a TableSession) -> Option<Element<'a, Message>>
             background: iced::Background::Color(expanded_bg.unwrap_or(Color::TRANSPARENT)),
             // 编辑框不另画边框：选中框（2px 强调色贴格缘）即编辑态边框（与单元格编辑同款式）
             border: iced::Border { color: Color::TRANSPARENT, width: 0.0, radius: 0.0.into() },
-            placeholder: pal::TEXT_MUTED,
+            placeholder: pal::text_muted(),
             value: style_color_value,
-            selection: pal::SELECTION,
+            selection: pal::selection(),
         });
     // 编辑框不另包 mouse_area：编辑器内按压必被 text_editor 捕获（外层观察不到），
     // 「按压在编辑器内」由 Edited 的鼠标动作（Click/Drag 等）作信号上报
@@ -3588,23 +3588,23 @@ pub fn format_bar_overlay<'a>(
     let bar = row![
         font_pick(app, window, summary),
         size_pick(window, summary),
-        controls::divider(true, pal::BORDER, Length::Fixed(18.0)),
+        controls::divider(true, pal::border(), Length::Fixed(18.0)),
         tri_btn("B", StyleKey::Bold, &summary.bold),
         tri_btn("I", StyleKey::Italic, &summary.italic),
         tri_btn("U", StyleKey::Underline, &summary.underline),
         tri_btn("S", StyleKey::Strike, &summary.strike),
-        controls::divider(true, pal::BORDER, Length::Fixed(18.0)),
+        controls::divider(true, pal::border(), Length::Fixed(18.0)),
         color_btn(app, window, false, &summary.color),
         color_btn(app, window, true, &summary.bg),
-        controls::divider(true, pal::BORDER, Length::Fixed(18.0)),
+        controls::divider(true, pal::border(), Length::Fixed(18.0)),
         clear_btn(),
     ]
     .spacing(BAR_ITEM_GAP)
     .padding(iced::Padding::ZERO.horizontal(BAR_PAD_X).vertical(BAR_PAD_Y));
     // 气泡矩形内的按下不穿透到表格画布：内边距 / 按钮间隙按下若落到画布会改选区并收起气泡
     let bar = opaque(container(bar).style(|_t| iced::widget::container::Style {
-        background: Some(pal::BG_OVERLAY.into()),
-        border: iced::border::rounded(pal::RADIUS_SM).color(pal::BORDER_STRONG).width(1.0),
+        background: Some(pal::bg_overlay().into()),
+        border: iced::border::rounded(pal::RADIUS_SM).color(pal::border_strong()).width(1.0),
         ..Default::default()
     }));
     Some(
@@ -3636,7 +3636,7 @@ fn bar_size_label(summary: &table_ops::StyleSummary) -> String {
 }
 
 fn font_pick<'a>(app: &'a crate::App, window: iced::window::Id, summary: &table_ops::StyleSummary) -> Element<'a, Message> {
-    let btn = iced::widget::button(text(bar_font_label(summary)).size(pal::fs_caption()).color(pal::TEXT_PRIMARY))
+    let btn = iced::widget::button(text(bar_font_label(summary)).size(pal::fs_caption()).color(pal::text_primary()))
         .padding(iced::Padding::ZERO.horizontal(BAR_BTN_PAD_X).vertical(BAR_BTN_PAD_Y))
         .style(bar_btn_style())
         .on_press_maybe(app.table.as_ref().map(|_| Message::Table(TableMsg::OpenFontMenu(window))));
@@ -3644,7 +3644,7 @@ fn font_pick<'a>(app: &'a crate::App, window: iced::window::Id, summary: &table_
 }
 
 fn size_pick(window: iced::window::Id, summary: &table_ops::StyleSummary) -> Element<'static, Message> {
-    iced::widget::button(text(bar_size_label(summary)).size(pal::fs_caption()).color(pal::TEXT_PRIMARY))
+    iced::widget::button(text(bar_size_label(summary)).size(pal::fs_caption()).color(pal::text_primary()))
         .padding(iced::Padding::ZERO.horizontal(BAR_BTN_PAD_X).vertical(BAR_BTN_PAD_Y))
         .style(bar_btn_style())
         .on_press(Message::Table(TableMsg::OpenSizeMenu(window)))
@@ -3669,7 +3669,7 @@ fn table_ops_font_label(key: &str) -> String {
 
 fn bar_btn_style() -> impl Fn(&iced::Theme, iced::widget::button::Status) -> iced::widget::button::Style {
     |_t, status| iced::widget::button::Style {
-        background: matches!(status, iced::widget::button::Status::Hovered).then_some(pal::HOVER.into()),
+        background: matches!(status, iced::widget::button::Status::Hovered).then_some(pal::hover().into()),
         ..Default::default()
     }
 }
@@ -3681,11 +3681,11 @@ fn tri_btn(label: &'static str, key: StyleKey, state: &OptState<bool>) -> Elemen
         OptState::Mixed => (false, true),
         _ => (false, false),
     };
-    iced::widget::button(text(label).size(pal::fs_caption()).color(if on { pal::ACCENT } else { pal::TEXT_PRIMARY }))
+    iced::widget::button(text(label).size(pal::fs_caption()).color(if on { pal::accent() } else { pal::text_primary() }))
         .padding(iced::Padding::ZERO.horizontal(BAR_BTN_PAD_X).vertical(BAR_BTN_PAD_Y))
         .style(move |_t, status| iced::widget::button::Style {
             background: (on || mixed || matches!(status, iced::widget::button::Status::Hovered))
-                .then_some(if on { pal::ACCENT_SOFT } else { pal::HOVER }.into()),
+                .then_some(if on { pal::accent_soft() } else { pal::hover() }.into()),
             ..Default::default()
         })
         .on_press(Message::Table(TableMsg::StyleToggle(key)))
@@ -3702,13 +3702,13 @@ fn color_btn<'a>(app: &'a crate::App, window: iced::window::Id, bg: bool, state:
         .width(Length::Fixed(BAR_SWATCH))
         .height(Length::Fixed(BAR_SWATCH))
         .style(move |_t| iced::widget::container::Style {
-            background: Some(current.unwrap_or(pal::TEXT_PRIMARY).into()),
-            border: iced::border::rounded(pal::RADIUS_XS).color(pal::BORDER_STRONG).width(1.0),
+            background: Some(current.unwrap_or(pal::text_primary()).into()),
+            border: iced::border::rounded(pal::RADIUS_XS).color(pal::border_strong()).width(1.0),
             ..Default::default()
         });
     let label = if bg { "底" } else { "字" };
     let btn = iced::widget::button(
-        row![text(label).size(pal::fs_caption()).color(pal::TEXT_PRIMARY), swatch].spacing(BAR_SWATCH_GAP),
+        row![text(label).size(pal::fs_caption()).color(pal::text_primary()), swatch].spacing(BAR_SWATCH_GAP),
     )
     .padding(iced::Padding::ZERO.horizontal(BAR_BTN_PAD_X).vertical(BAR_BTN_PAD_Y))
     .style(bar_btn_style())
@@ -3721,7 +3721,7 @@ fn color_btn<'a>(app: &'a crate::App, window: iced::window::Id, bg: bool, state:
 }
 
 fn clear_btn() -> Element<'static, Message> {
-    iced::widget::button(crate::ui::icon::icon("eraser", BAR_ERASER_ICON, pal::TEXT_PRIMARY))
+    iced::widget::button(crate::ui::icon::icon("eraser", BAR_ERASER_ICON, pal::text_primary()))
         .padding(iced::Padding::ZERO.horizontal(BAR_ERASER_PAD_X).vertical(BAR_BTN_PAD_Y))
         .style(bar_btn_style())
         .on_press(Message::Table(TableMsg::ClearFormat))

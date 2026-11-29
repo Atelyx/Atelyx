@@ -179,10 +179,10 @@ fn browser_card<'a>(
     let name = file.rsplit('/').next().unwrap_or(file);
     let header = container(
         row![
-            icon("history", 14.0, pal::TEXT_SECONDARY),
+            icon("history", 14.0, pal::text_secondary()),
             text(format!("历史记录 · {kind_label} · {name}"))
                 .size(pal::fs_body())
-                .color(pal::TEXT_PRIMARY)
+                .color(pal::text_primary())
                 .font(bold()),
             space().width(Length::Fill),
             controls::icon_button(
@@ -241,8 +241,8 @@ fn browser_card<'a>(
         .width(Length::Fixed(CARD_WIDTH))
         .height(Length::Fixed(card_h))
         .style(|_t| Style {
-            background: Some(pal::BG_OVERLAY.into()),
-            border: border::rounded(pal::RADIUS_MD).color(pal::BORDER).width(1.0),
+            background: Some(pal::bg_overlay().into()),
+            border: border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
             ..Style::default()
         })
         .into()
@@ -250,7 +250,7 @@ fn browser_card<'a>(
 
 /// 空态/加载中占位。
 fn stand_placeholder(label: &str) -> Element<'static, Message> {
-    container(text(label.to_string()).size(pal::fs_caption()).color(pal::TEXT_MUTED))
+    container(text(label.to_string()).size(pal::fs_caption()).color(pal::text_muted()))
         .width(Length::Fill)
         .height(Length::Fill)
         .align_x(Horizontal::Center)
@@ -269,11 +269,11 @@ fn version_row(v: &HistoryVersion, viewer: bool, expanded: bool, window: iced::w
         icon(
             if expanded { "chevron-down" } else { "chevron-right" },
             12.0,
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         ),
         text(action)
             .size(pal::fs_caption())
-            .color(pal::ACCENT)
+            .color(pal::accent())
             .font(crate::ui::bold()),
     ]
     .spacing(8)
@@ -282,24 +282,24 @@ fn version_row(v: &HistoryVersion, viewer: bool, expanded: bool, window: iced::w
     if let Some(editor) = &v.editor {
         let label = format!("由 AI（{}）编辑", editor.agent_name);
         head = head.push(crate::hover_tip::with_tip(
-            iced::widget::mouse_area(controls::badge("AI", pal::ACCENT_SOFT, pal::ACCENT)),
+            iced::widget::mouse_area(controls::badge("AI", pal::accent_soft(), pal::accent())),
             window,
             label,
             18.0,
         ));
     }
     head = head
-        .push(text(author_line(v)).size(pal::fs_micro()).color(pal::TEXT_SECONDARY))
-        .push(text(v.summary.clone().unwrap_or_default()).size(pal::fs_micro()).color(pal::TEXT_MUTED))
+        .push(text(author_line(v)).size(pal::fs_micro()).color(pal::text_secondary()))
+        .push(text(v.summary.clone().unwrap_or_default()).size(pal::fs_micro()).color(pal::text_muted()))
         .push(space().width(Length::Fill))
-        .push(text(atelyx_core::date::format_minutes(v.ts)).size(pal::fs_micro()).color(pal::TEXT_MUTED));
+        .push(text(atelyx_core::date::format_minutes(v.ts)).size(pal::fs_micro()).color(pal::text_muted()));
     let expand = button(head)
     .padding(0.0)
     .width(Length::Fill)
     .style(controls::row_style(false, pal::RADIUS_SM))
     .on_press(Message::History(HistoryBrowserMsg::Toggle(seq)));
     // 回滚：金色文字钮（viewer 无 on_press = 禁用态，内容降透明度并补只读提示）
-    let fg = if viewer { pal::ACCENT.scale_alpha(0.4) } else { pal::ACCENT };
+    let fg = if viewer { pal::accent().scale_alpha(0.4) } else { pal::accent() };
     let rollback_inner = row![
         icon("undo", 12.0, fg),
         text("回滚").size(pal::fs_caption()).color(fg),
@@ -311,7 +311,7 @@ fn version_row(v: &HistoryVersion, viewer: bool, expanded: bool, window: iced::w
             .padding(Padding::ZERO.horizontal(6.0).vertical(3.0))
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 border: border::rounded(pal::RADIUS_SM),
                 ..button::Style::default()
             });
@@ -340,7 +340,7 @@ fn confirm_bar(seq: u64, ts: i64) -> Element<'static, Message> {
         row![
             text(format!("回滚到 {} 的版本？未保存的编辑将被覆盖", atelyx_core::date::format_minutes(ts)))
                 .size(pal::fs_caption())
-                .color(pal::TEXT_SECONDARY)
+                .color(pal::text_secondary())
                 .width(Length::Fill),
             controls::btn(
                 "确认回滚",
@@ -361,7 +361,7 @@ fn confirm_bar(seq: u64, ts: i64) -> Element<'static, Message> {
     .width(Length::Fill)
     .padding(Padding::ZERO.horizontal(12.0).vertical(10.0))
     .style(|_t| Style {
-        background: Some(pal::DANGER.scale_alpha(0.08).into()),
+        background: Some(pal::danger().scale_alpha(0.08).into()),
         border: border::rounded(pal::RADIUS_SM),
         ..Style::default()
     })
@@ -394,8 +394,8 @@ fn preview_block<'a>(app: &'a App, v: &'a HistoryVersion) -> Element<'a, Message
     .width(Length::Fill)
     .padding(Padding::ZERO.horizontal(8.0).bottom(6.0))
     .style(|_t| Style {
-        background: Some(pal::BG_SUNKEN.into()),
-        border: border::rounded(pal::RADIUS_SM).color(pal::BORDER_SUBTLE).width(1.0),
+        background: Some(pal::bg_sunken().into()),
+        border: border::rounded(pal::RADIUS_SM).color(pal::border_subtle()).width(1.0),
         ..Style::default()
     })
     .into()
@@ -436,7 +436,7 @@ fn note_plain_block<'a>(lines: &[&'a str]) -> Element<'a, Message> {
         .font(mono())
         .shaping(iced::advanced::text::Shaping::Advanced)
         .size(pal::fs_micro())
-        .color(pal::TEXT_PRIMARY)
+        .color(pal::text_primary())
         .width(Length::Fill)
         .into()
 }
@@ -444,8 +444,8 @@ fn note_plain_block<'a>(lines: &[&'a str]) -> Element<'a, Message> {
 /// 改动行（空行补空格保持行高）。
 fn note_diff_line<'a>(l: &'a DiffLine) -> Element<'a, Message> {
     let (bg, fg) = match l.kind {
-        DiffLineKind::Add => (pal::SUCCESS.scale_alpha(0.14), pal::TEXT_PRIMARY),
-        _ => (pal::DANGER.scale_alpha(0.14), pal::TEXT_PRIMARY),
+        DiffLineKind::Add => (pal::success().scale_alpha(0.14), pal::text_primary()),
+        _ => (pal::danger().scale_alpha(0.14), pal::text_primary()),
     };
     let content = if l.text.is_empty() { " ".to_string() } else { l.text.clone() };
     container(
@@ -477,7 +477,7 @@ fn render_table_items<'a>(
                 inner = inner.push(
                     text(format!("{} · 第 {} 行：{} → {}", c.field, c.row, c.from, c.to))
                         .size(pal::fs_micro())
-                        .color(pal::TEXT_SECONDARY)
+                        .color(pal::text_secondary())
                         .width(Length::Fill),
                 )
             }
@@ -504,9 +504,9 @@ fn colored_diff_line(l: &DiffLine) -> Element<'_, Message> {
 
 fn diff_color(kind: DiffLineKind) -> iced::Color {
     match kind {
-        DiffLineKind::Add => pal::SUCCESS,
-        DiffLineKind::Remove => pal::DANGER,
-        DiffLineKind::Change | DiffLineKind::Same => pal::TEXT_SECONDARY,
+        DiffLineKind::Add => pal::success(),
+        DiffLineKind::Remove => pal::danger(),
+        DiffLineKind::Change | DiffLineKind::Same => pal::text_secondary(),
     }
 }
 
@@ -514,7 +514,7 @@ fn diff_color(kind: DiffLineKind) -> iced::Color {
 fn stat_line(label: String) -> Element<'static, Message> {
     text(label)
         .size(pal::fs_micro())
-        .color(pal::TEXT_SECONDARY)
+        .color(pal::text_secondary())
         .font(crate::ui::bold())
         .into()
 }

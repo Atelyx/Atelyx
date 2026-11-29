@@ -39,14 +39,14 @@ pub fn heatmap(app: &App, window: iced::window::Id) -> Element<'static, Message>
             col = col.push(
                 text(format!("活动统计失败：{e}"))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             );
         }
         None if matches!(app.repo_kind, RepoKind::Local) => {
             col = col.push(
                 text("活动统计中…")
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             );
         }
         _ => {}
@@ -132,7 +132,7 @@ fn month_block(
         .push(
             text(calendar_grid::month_label(y, m))
                 .size(pal::fs_micro())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         )
         .push(weeks_row)
         .into()
@@ -162,8 +162,8 @@ fn heat_cell(window: iced::window::Id, days: i64, count: u32) -> Element<'static
     let (_y, m, d) = atelyx_core::date::civil_from_days(days);
     let label = format!("{m}月{d}日 · {count} 条活动");
     let bg = match calendar_grid::activity_level(count) {
-        0 => pal::BG_TERTIARY,
-        i => pal::ACCENT.scale_alpha(LEVEL_ALPHAS[(i - 1) as usize]),
+        0 => pal::bg_tertiary(),
+        i => pal::accent().scale_alpha(LEVEL_ALPHAS[(i - 1) as usize]),
     };
     crate::hover_tip::with_tip(
         mouse_area(

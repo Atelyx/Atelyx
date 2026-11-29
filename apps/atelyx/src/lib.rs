@@ -1356,6 +1356,8 @@ enum Message {
     FontPickerQuery(String),
     /// 设置-通用：界面字体族选定（None = 跟随系统）；立即生效并落盘。
     InterfaceFontSet(Option<String>),
+    /// 设置-通用：界面主题档切换（深色 / 浅色）。
+    ThemeSet(ui::palette::ThemeMode),
     /// 设置-通用：自动恢复上次打开文件开关。
     AutoRestoreToggle,
     /// 设置-通用：自动检查更新开关（启动与运行期轮询的开关源）。
@@ -2388,6 +2390,8 @@ impl App {
         let market_cache_path = app_data_dir().map(|d| d.join("market-cache.json"));
         // 界面基准字号随配置（缺字段走默认档；越界钳回合法区间）
         ui::palette::set_ui_base(global.font_size.clamp(12, 20));
+        // 界面主题档随配置（未知值回落深色）
+        ui::palette::set_theme_mode(ui::palette::ThemeMode::parse(&global.theme));
         // 界面字体族随配置（未安装或空值 = 跟随系统 UI 字体）
         ui::set_family(global.font_family.as_deref());
         // 启动自动进入：最后激活身份优先，缺省回落最近仓库首位（路径失效则停留未激活态）
@@ -3077,6 +3081,7 @@ impl App {
             | Message::FontSizeCommit
             | Message::FontPickerQuery(..)
             | Message::InterfaceFontSet(..)
+            | Message::ThemeSet(..)
             | Message::AutoRestoreToggle
             | Message::AutoUpdateToggle
             | Message::AutostartToggle
@@ -5509,6 +5514,23 @@ impl App {
                 }
                 if let Some(c) = self.canvas.as_mut() {
                     c.redraw();
+                }
+                self.save_global_now();
+                Task::none()
+            }
+            Message::ThemeSet(mode) => {
+                if mode == ui::palette::theme_mode() {
+                    return Task::none();
+                }
+                // 取色是进程单例：先换档再重建界面主题；画布网格与世界层缓存都压着旧底色
+                ui::palette::set_theme_mode(mode);
+                self.global.theme = mode.key().to_string();
+                self.theme = ui::palette::app_theme();
+                if let Some(c) = self.canvas.as_mut() {
+                    c.theme_changed();
+                }
+                for c in self.canvases.values_mut() {
+                    c.theme_changed();
                 }
                 self.save_global_now();
                 Task::none()

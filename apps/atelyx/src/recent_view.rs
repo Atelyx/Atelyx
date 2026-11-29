@@ -207,15 +207,15 @@ pub fn recent_view(app: &App, _window: iced::window::Id) -> Element<'_, Message>
             controls::card(
                 button(
                     row![
-                        icon(kind_icon, 14.0, pal::TEXT_MUTED),
+                        icon(kind_icon, 14.0, pal::text_muted()),
                         column![
                             text(name)
                                 .size(pal::fs_body())
-                                .color(pal::TEXT_PRIMARY),
+                                .color(pal::text_primary()),
                             row![
-                                text(parent).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                                text(parent).size(pal::fs_micro()).color(pal::text_muted()),
                                 space().width(Length::Fill),
-                                text(time).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                                text(time).size(pal::fs_micro()).color(pal::text_muted()),
                             ]
                             .width(Length::Fill),
                         ]

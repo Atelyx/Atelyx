@@ -62,7 +62,7 @@ pub fn apply_op(items: &mut Vec<CalendarItem>, op: &CalendarOp) -> bool {
                 .color
                 .as_deref()
                 .and_then(color_index)
-                .map_or(0, |i| (i + 1) % pal::EVENT_COLORS.len());
+                .map_or(0, |i| (i + 1) % pal::event_colors().len());
             slot.color = Some(color_hex(next));
             true
         }
@@ -71,14 +71,14 @@ pub fn apply_op(items: &mut Vec<CalendarItem>, op: &CalendarOp) -> bool {
 
 /// 色板下标 → hex（`CalendarItem.color` 存储格式）。
 pub fn color_hex(idx: usize) -> String {
-    let c = pal::EVENT_COLORS[idx % pal::EVENT_COLORS.len()];
+    let c = pal::event_colors()[idx % pal::event_colors().len()];
     format!("#{:02x}{:02x}{:02x}", (c.r * 255.0).round() as u8, (c.g * 255.0).round() as u8, (c.b * 255.0).round() as u8)
 }
 
 /// hex → 色板下标（不在色板内 = None，大小写不敏感）。
 fn color_index(hex: &str) -> Option<usize> {
     let hex = hex.to_ascii_lowercase();
-    (0..pal::EVENT_COLORS.len()).find(|i| color_hex(*i) == hex)
+    (0..pal::event_colors().len()).find(|i| color_hex(*i) == hex)
 }
 
 /// 日历视图会话态（容器切换整体重置）。
@@ -605,7 +605,7 @@ mod tests {
     #[test]
     fn cycle_color_walks_palette_and_wraps() {
         let mut items = vec![item("a", "x")];
-        for expected in 0..pal::EVENT_COLORS.len() {
+        for expected in 0..pal::event_colors().len() {
             assert!(apply_op(&mut items, &CalendarOp::CycleColor("a".into())));
             assert_eq!(
                 items[0].color.as_deref(),

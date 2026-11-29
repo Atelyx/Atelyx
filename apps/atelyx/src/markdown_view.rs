@@ -549,7 +549,7 @@ impl Palette {
             accent: p.primary,
             border: p.text.scale_alpha(0.2),
             panel: p.text.scale_alpha(0.06),
-            mark_bg: pal::MARK_BG,
+            mark_bg: pal::mark_bg(),
         }
     }
 }
@@ -2465,15 +2465,15 @@ fn block_to(block: &MarkdownBlock) -> usize {
 /// callout 类型色板（未知类型返回 None，由调用方回落强调色）。
 fn callout_color(name: &str) -> Option<Color> {
     let color = match name.to_ascii_lowercase().as_str() {
-        "note" => pal::CALLOUT_NOTE,
-        "abstract" | "summary" | "tldr" | "info" | "todo" => pal::CALLOUT_INFO,
-        "tip" | "success" | "check" | "done" => pal::CALLOUT_TIP,
-        "question" | "help" | "faq" => pal::CALLOUT_QUESTION,
-        "warning" | "caution" => pal::CALLOUT_WARNING,
-        "failure" | "fail" | "missing" | "danger" | "error" | "bug" => pal::CALLOUT_DANGER,
-        "important" => pal::CALLOUT_IMPORTANT,
-        "example" => pal::CALLOUT_EXAMPLE,
-        "quote" | "cite" => pal::CALLOUT_QUOTE,
+        "note" => pal::callout_note(),
+        "abstract" | "summary" | "tldr" | "info" | "todo" => pal::callout_info(),
+        "tip" | "success" | "check" | "done" => pal::callout_tip(),
+        "question" | "help" | "faq" => pal::callout_question(),
+        "warning" | "caution" => pal::callout_warning(),
+        "failure" | "fail" | "missing" | "danger" | "error" | "bug" => pal::callout_danger(),
+        "important" => pal::callout_important(),
+        "example" => pal::callout_example(),
+        "quote" | "cite" => pal::callout_quote(),
         _ => return None,
     };
     Some(color)
@@ -2713,7 +2713,7 @@ mod tests {
     #[test]
     fn callout_color_covers_known_types() {
         assert!(callout_color("NOTE").is_some());
-        assert_eq!(callout_color("warning"), Some(pal::CALLOUT_WARNING));
+        assert_eq!(callout_color("warning"), Some(pal::callout_warning()));
         assert!(callout_color("unknown-type").is_none());
     }
 

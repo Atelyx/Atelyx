@@ -324,7 +324,7 @@ fn plugin_window_chrome<'a>(
                 row![
                     text(ellipsize_estimated(title, PLUGIN_TITLEBAR_TITLE_W, pal::fs_caption()))
                         .size(pal::fs_caption())
-                        .color(pal::TEXT_SECONDARY),
+                        .color(pal::text_secondary()),
                     space().width(Length::Fill).height(Length::Fill),
                 ]
                 .height(Length::Fill)
@@ -342,7 +342,7 @@ fn plugin_window_chrome<'a>(
     .height(Length::Fixed(pal::TITLEBAR_H))
     .padding(Padding::ZERO.left(PLUGIN_TITLEBAR_PAD_X))
     .style(|_t| Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Style::default()
     });
     column![
@@ -362,19 +362,19 @@ fn workspace_chrome<'a>(
 ) -> Element<'a, Message> {
     column![
         titlebar(app, window),
-        controls::divider(false, pal::BORDER, Length::Fill),
+        controls::divider(false, pal::border(), Length::Fill),
         container(content)
             .width(Length::Fill)
             .height(Length::Fill)
             .style(|_t| Style {
-                background: Some(pal::BG_PRIMARY.into()),
+                background: Some(pal::bg_primary().into()),
                 ..Style::default()
             }),
         container(space())
             .width(Length::Fill)
             .height(Length::Fixed(1.0))
             .style(|_t| Style {
-                background: Some(pal::BORDER_SUBTLE.into()),
+                background: Some(pal::border_subtle().into()),
                 ..Style::default()
             }),
         status_bar(app),
@@ -550,11 +550,11 @@ fn with_overlays<'a>(
     // 悬停提示：跟随光标（锚在光标下方半边长 + 4），视口钳制 + 上下翻转
     if let Some((w, label, _, shown, _, _)) = &app.tooltip {
         if *w == window && *shown {
-            let tip = container(text(label.clone()).size(pal::fs_micro()).color(pal::TEXT_SECONDARY))
+            let tip = container(text(label.clone()).size(pal::fs_micro()).color(pal::text_secondary()))
                 .padding(Padding::ZERO.horizontal(8.0).vertical(4.0))
                 .style(|_t| Style {
-                    background: Some(pal::BG_OVERLAY.into()),
-                    border: border::rounded(pal::RADIUS_MD).color(pal::BORDER).width(1.0),
+                    background: Some(pal::bg_overlay().into()),
+                    border: border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
                     ..Style::default()
                 });
             let pos = app.cursor_for(window);
@@ -588,15 +588,15 @@ fn with_overlays<'a>(
                 let local = Point::new(drag.current.x - wpos.x, drag.current.y - wpos.y);
                 let ghost = container(
                     row![
-                        icon_stroke(&view_icon(app, &drag.view), 13.0, pal::TEXT_PRIMARY, 2.0),
-                        text(drag.label.clone()).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+                        icon_stroke(&view_icon(app, &drag.view), 13.0, pal::text_primary(), 2.0),
+                        text(drag.label.clone()).size(pal::fs_caption()).color(pal::text_primary()),
                     ]
                     .spacing(6),
                 )
                 .padding(Padding::ZERO.horizontal(10.0).vertical(4.0))
                 .style(|_t| Style {
-                    background: Some(pal::BG_OVERLAY.into()),
-                    border: border::rounded(pal::RADIUS_SM).color(pal::ACCENT).width(1.0),
+                    background: Some(pal::bg_overlay().into()),
+                    border: border::rounded(pal::RADIUS_SM).color(pal::accent()).width(1.0),
                     ..Style::default()
                 });
                 let positioned = container(ghost)
@@ -646,8 +646,8 @@ fn with_overlays<'a>(
                 let reject = reject.is_some();
                 let mut card = column![
                     row![
-                        icon_stroke(&icon_name, 13.0, pal::TEXT_PRIMARY, 2.0),
-                        text(drag.label.clone()).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+                        icon_stroke(&icon_name, 13.0, pal::text_primary(), 2.0),
+                        text(drag.label.clone()).size(pal::fs_caption()).color(pal::text_primary()),
                     ]
                     .spacing(6),
                 ]
@@ -656,15 +656,15 @@ fn with_overlays<'a>(
                     card = card.push(
                         text(hint)
                             .size(pal::fs_micro())
-                            .color(if reject { pal::DANGER } else { pal::TEXT_SECONDARY }),
+                            .color(if reject { pal::danger() } else { pal::text_secondary() }),
                     );
                 }
                 let ghost = container(card)
                     .padding(Padding::ZERO.horizontal(10.0).vertical(4.0))
                     .style(move |_t| Style {
-                        background: Some(pal::BG_OVERLAY.into()),
+                        background: Some(pal::bg_overlay().into()),
                         border: border::rounded(pal::RADIUS_SM)
-                            .color(if reject { pal::DANGER } else { pal::ACCENT })
+                            .color(if reject { pal::danger() } else { pal::accent() })
                             .width(1.0),
                         ..Style::default()
                     });
@@ -815,8 +815,8 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
             row![
                 text(ellipsize_estimated(&scene_name, 120.0, pal::fs_caption()))
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY),
-                icon("chevron-down", 12.0, pal::TEXT_SECONDARY),
+                    .color(pal::text_secondary()),
+                icon("chevron-down", 12.0, pal::text_secondary()),
             ]
             .spacing(4),
         )
@@ -862,7 +862,7 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
         }),
         text(BRAND_TEXT)
             .size(pal::fs_caption())
-            .color(pal::TEXT_SECONDARY)
+            .color(pal::text_secondary())
             .font(crate::ui::bold())
             .width(Length::Fixed(estimate_width(BRAND_TEXT, 12.0))),
     ]
@@ -899,7 +899,7 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
     .height(Length::Fixed(pal::TITLEBAR_H))
     .padding(Padding::ZERO.horizontal(4.0))
     .style(|_t| Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Style::default()
     })
     .into()
@@ -916,7 +916,7 @@ fn layout_tab(
     window: iced::window::Id,
     cursor: Point,
 ) -> Element<'static, Message> {
-    let text_color = if active { pal::TEXT_PRIMARY } else { pal::TEXT_SECONDARY };
+    let text_color = if active { pal::text_primary() } else { pal::text_secondary() };
     // 重命名在途 = 与激活态同款高亮（底色 + 金下边），无论该 tab 是否激活
     let draft = app.rename.as_ref().and_then(|r| match &r.target {
         RenameTarget::Layout(lid) if lid == id => Some(r.value.as_str()),
@@ -954,7 +954,7 @@ fn layout_tab(
                 .width(Length::Fill)
                 .height(Length::Fixed(2.0))
                 .style(move |_t| Style {
-                    background: highlighted.then_some(pal::ACCENT.into()),
+                    background: highlighted.then_some(pal::accent().into()),
                     border: border::rounded(1.0),
                     ..Style::default()
                 }),
@@ -968,7 +968,7 @@ fn layout_tab(
     let underline = container(content)
         .height(Length::Fixed(28.0))
         .style(move |_t| Style {
-            background: highlighted.then_some(pal::BG_TERTIARY.into()),
+            background: highlighted.then_some(pal::bg_tertiary().into()),
             border: border::rounded(pal::RADIUS_SM),
             ..Style::default()
         });
@@ -980,7 +980,7 @@ fn layout_tab(
             .style(move |_t, status| button::Style {
                 background: (!highlighted
                     && matches!(status, button::Status::Hovered | button::Status::Pressed))
-                .then_some(pal::BG_TERTIARY.into()),
+                .then_some(pal::bg_tertiary().into()),
                 border: border::rounded(pal::RADIUS_SM),
                 ..Default::default()
             })
@@ -994,7 +994,7 @@ fn layout_tab(
             .style(move |_t, status| button::Style {
                 background: (!highlighted
                     && matches!(status, button::Status::Hovered | button::Status::Pressed))
-                .then_some(pal::BG_TERTIARY.into()),
+                .then_some(pal::bg_tertiary().into()),
                 border: border::rounded(pal::RADIUS_SM),
                 ..Default::default()
             })
@@ -1027,8 +1027,8 @@ fn layout_tab(
 fn hover_btn_style() -> impl Fn(&iced::Theme, button::Status) -> button::Style {
     |_t, status| button::Style {
         background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-            .then_some(pal::BG_TERTIARY.into()),
-        text_color: pal::TEXT_SECONDARY,
+            .then_some(pal::bg_tertiary().into()),
+        text_color: pal::text_secondary(),
         border: border::rounded(pal::RADIUS_SM),
         ..Default::default()
     }
@@ -1046,19 +1046,19 @@ fn status_bar(app: &App) -> Element<'static, Message> {
     // 组间 12px、组内 6px 两级间距；文件数统计在途不渲染占位
     let mut left = row![
         row![
-            icon(icon_name, 12.0, pal::TEXT_MUTED),
-            text(name).size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+            icon(icon_name, 12.0, pal::text_muted()),
+            text(name).size(pal::fs_micro()).color(pal::text_secondary()),
         ]
         .spacing(6),
     ]
     .spacing(12);
     if let Some(n) = app.file_count {
         left = left
-            .push(controls::divider(true, pal::BORDER, Length::Fixed(12.0)))
+            .push(controls::divider(true, pal::border(), Length::Fixed(12.0)))
             .push(
                 text(format!("{n} 文件"))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED)
+                    .color(pal::text_muted())
                     .font(mono()),
             );
     }
@@ -1068,7 +1068,7 @@ fn status_bar(app: &App) -> Element<'static, Message> {
         .padding(Padding::ZERO.horizontal(12.0))
         .align_y(Vertical::Center)
         .style(|_t| Style {
-            background: Some(pal::BG_SECONDARY.into()),
+            background: Some(pal::bg_secondary().into()),
             ..Style::default()
         })
         .into()
@@ -1166,9 +1166,9 @@ fn divider(hovered: bool, horizontal: bool) -> Element<'static, Message> {
             .height(height)
             .style(move |_t| Style {
                 background: if hovered {
-                    Some(pal::ACCENT.scale_alpha(0.5).into())
+                    Some(pal::accent().scale_alpha(0.5).into())
                 } else {
-                    Some(pal::BORDER.into())
+                    Some(pal::border().into())
                 },
                 ..Style::default()
             }),
@@ -1233,14 +1233,14 @@ fn panel_view<'a>(
     }
     right = right.push(
         mouse_area(
-            button(icon("menu", 13.0, pal::TEXT_MUTED))
+            button(icon("menu", 13.0, pal::text_muted()))
                 .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                 .style(|_t, status| button::Style {
                     background: None,
                     text_color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                        pal::TEXT_MUTED.scale_alpha(0.7)
+                        pal::text_muted().scale_alpha(0.7)
                     } else {
-                        pal::TEXT_MUTED
+                        pal::text_muted()
                     },
                     border: border::rounded(pal::RADIUS_XS),
                     ..Default::default()
@@ -1258,11 +1258,11 @@ fn panel_view<'a>(
             .width(Length::Fill)
             .height(Length::Fill)
             .style(|_t| Style {
-                background: Some(pal::BG_SECONDARY.into()),
+                background: Some(pal::bg_secondary().into()),
                 ..Style::default()
             }),
         // 底边线贴底 1px：container 背景铺满自身 bounds，靠上内边距只会把整块染成线色
-        container(controls::divider(false, pal::BORDER, Length::Fill))
+        container(controls::divider(false, pal::border(), Length::Fill))
             .height(Length::Fill)
             .align_y(Vertical::Bottom),
         {
@@ -1361,11 +1361,11 @@ fn primary_badge() -> Element<'static, Message> {
                 .width(Length::Fixed(3.0))
                 .height(Length::Fixed(14.0))
                 .style(|_t| Style {
-                    background: Some(pal::ACCENT.into()),
+                    background: Some(pal::accent().into()),
                     border: border::rounded(1.0),
                     ..Style::default()
                 }),
-            text(PRIMARY_BADGE_TEXT).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text(PRIMARY_BADGE_TEXT).size(pal::fs_micro()).color(pal::text_muted()),
         ]
         .spacing(6)
         .align_y(Vertical::Center),
@@ -1382,7 +1382,7 @@ fn insertion_marker() -> Element<'static, Message> {
         .width(Length::Fixed(2.0))
         .height(Length::Fill)
         .style(|_t| Style {
-            background: Some(pal::ACCENT.into()),
+            background: Some(pal::accent().into()),
             ..Style::default()
         })
         .into()
@@ -1397,7 +1397,7 @@ fn titlebar_insert_marker() -> Element<'static, Message> {
 /// （FillPortion 行列实现，带宽随面板尺寸自适应）。
 fn drop_indicator(kind: DropZone) -> Element<'static, Message> {
     let band_style = |_t: &iced::Theme| Style {
-        background: Some(pal::ACCENT.scale_alpha(0.22).into()),
+        background: Some(pal::accent().scale_alpha(0.22).into()),
         ..Style::default()
     };
     let band = || {
@@ -1412,9 +1412,9 @@ fn drop_indicator(kind: DropZone) -> Element<'static, Message> {
             .width(Length::Fill)
             .height(Length::Fill)
             .style(move |_t| Style {
-                background: Some(pal::ACCENT.scale_alpha(0.22).into()),
+                background: Some(pal::accent().scale_alpha(0.22).into()),
                 border: iced::border::Border {
-                    color: pal::ACCENT.scale_alpha(0.6),
+                    color: pal::accent().scale_alpha(0.6),
                     width: 1.0,
                     radius: iced::border::Radius::from(4.0),
                 },
@@ -1452,7 +1452,7 @@ fn tab_button<'a>(
     active: bool,
     close: Message,
 ) -> iced::widget::Button<'a, Message> {
-    let text_color = if active { pal::TEXT_PRIMARY } else { pal::TEXT_SECONDARY };
+    let text_color = if active { pal::text_primary() } else { pal::text_secondary() };
     let mut label_row = row![].spacing(4);
     label_row = label_row.push(icon_stroke(&view_icon(app, view), 13.0, text_color, 2.0));
     label_row = label_row.push(
@@ -1465,14 +1465,14 @@ fn tab_button<'a>(
     }
     if has_file && !locked {
         label_row = label_row.push(
-            button(icon("x", 11.0, pal::TEXT_MUTED))
+            button(icon("x", 11.0, pal::text_muted()))
                 .padding(2.0)
                 .style(|_t, status| button::Style {
                     background: None,
                     text_color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                        pal::TEXT_MUTED.scale_alpha(0.7)
+                        pal::text_muted().scale_alpha(0.7)
                     } else {
-                        pal::TEXT_MUTED
+                        pal::text_muted()
                     },
                     border: border::rounded(pal::RADIUS_XS),
                     ..Default::default()
@@ -1500,7 +1500,7 @@ fn tab_button<'a>(
             .width(Length::Fill)
             .height(Length::Fixed(2.0))
             .style(move |_t| Style {
-                background: if active { Some(pal::ACCENT.into()) } else { None },
+                background: if active { Some(pal::accent().into()) } else { None },
                 ..Style::default()
             }),
     ])
@@ -1509,9 +1509,9 @@ fn tab_button<'a>(
     .height(Length::Fixed(UiMetrics::TAB_BAR_H))
     .style(move |_t, status| button::Style {
         background: if active {
-            Some(pal::BG_PRIMARY.into())
+            Some(pal::bg_primary().into())
         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-            Some(pal::HOVER.into())
+            Some(pal::hover().into())
         } else {
             None
         },
@@ -1585,11 +1585,11 @@ fn note_status_pill(app: &App) -> Option<Element<'static, Message>> {
         let mut actions = row![
             text(ellipsize_estimated(err, room, 11.0))
                 .size(pal::fs_micro())
-                .color(pal::DANGER),
-            button(text("重试").size(pal::fs_micro()).color(pal::DANGER))
+                .color(pal::danger()),
+            button(text("重试").size(pal::fs_micro()).color(pal::danger()))
                 .padding(Padding::ZERO.horizontal(6.0).vertical(1.0))
                 .style(|_t, _s| button::Style {
-                    background: Some(pal::DANGER.scale_alpha(0.2).into()),
+                    background: Some(pal::danger().scale_alpha(0.2).into()),
                     border: border::rounded(pal::RADIUS_XS),
                     ..Default::default()
                 })
@@ -1603,12 +1603,12 @@ fn note_status_pill(app: &App) -> Option<Element<'static, Message>> {
                 button(
                     text(if armed { "确认放弃" } else { "放弃改动" })
                         .size(pal::fs_micro())
-                        .color(pal::DANGER),
+                        .color(pal::danger()),
                 )
                 .padding(Padding::ZERO.horizontal(6.0).vertical(1.0))
                 .style(move |_t, _s| button::Style {
                     background: Some(
-                        pal::DANGER
+                        pal::danger()
                             .scale_alpha(if armed { 0.4 } else { 0.2 })
                             .into(),
                     ),
@@ -1619,7 +1619,7 @@ fn note_status_pill(app: &App) -> Option<Element<'static, Message>> {
             );
         }
         actions = actions.push(
-            button(icon("x", 11.0, pal::DANGER))
+            button(icon("x", 11.0, pal::danger()))
                 .padding(1.0)
                 .style(|_t, _s| button::Style::default())
                 .on_press(Message::SaveErrorDismiss),
@@ -1628,7 +1628,7 @@ fn note_status_pill(app: &App) -> Option<Element<'static, Message>> {
             container(actions)
                 .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                 .style(|_t| Style {
-                    background: Some(pal::DANGER.scale_alpha(0.12).into()),
+                    background: Some(pal::danger().scale_alpha(0.12).into()),
                     border: border::rounded(pal::RADIUS_XS),
                     ..Style::default()
                 })
@@ -1658,9 +1658,9 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
         crate::RepoKind::Space(_) => {
             // 连接状态头部（帧泵 Ready 置位 / 断开与摘泵清零）+ 设置入口
             let (net_icon, net_label, net_color) = if app.space_connected {
-                ("wifi", "已连接", pal::SUCCESS)
+                ("wifi", "已连接", pal::success())
             } else {
-                ("wifi-off", "未连接", pal::TEXT_MUTED)
+                ("wifi-off", "未连接", pal::text_muted())
             };
             col = col.push(
                 container(
@@ -1670,15 +1670,15 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                         space().width(Length::Fill),
                         button(
                             row![
-                                icon("settings", 12.0, pal::TEXT_SECONDARY),
-                                text("协作设置").size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+                                icon("settings", 12.0, pal::text_secondary()),
+                                text("协作设置").size(pal::fs_micro()).color(pal::text_secondary()),
                             ]
                             .spacing(4),
                         )
                         .padding(Padding::ZERO.horizontal(8.0).vertical(3.0))
                         .style(|_t, status| button::Style {
                             background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                                .then_some(pal::HOVER.into()),
+                                .then_some(pal::hover().into()),
                             border: border::rounded(pal::RADIUS_SM),
                             ..Default::default()
                         })
@@ -1698,7 +1698,7 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                     col = col.push(
                         text(format!("成员名册加载失败：{err}"))
                             .size(pal::fs_micro())
-                            .color(pal::DANGER),
+                            .color(pal::danger()),
                     );
                 }
                 (None, Some(list)) => {
@@ -1709,7 +1709,7 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                                 row![
                                     text(m.display_name.clone())
                                         .size(pal::fs_body())
-                                        .color(pal::TEXT_PRIMARY)
+                                        .color(pal::text_primary())
                                         .font(crate::ui::bold()),
                                     space().width(Length::Fill),
                                     role_badge(m.role),
@@ -1718,7 +1718,7 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                                 .align_y(iced::alignment::Vertical::Center),
                                 text(format!("@{}", m.username))
                                     .size(pal::fs_micro())
-                                    .color(pal::TEXT_MUTED),
+                                    .color(pal::text_muted()),
                             ]
                             .spacing(2),
                             Padding::ZERO.horizontal(10.0).vertical(6.0),
@@ -1729,7 +1729,7 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                     col = col.push(
                         text(if app.space_members_loading { "加载中…" } else { "暂无名册" })
                             .size(pal::fs_micro())
-                            .color(pal::TEXT_MUTED),
+                            .color(pal::text_muted()),
                     );
                 }
             }
@@ -1771,7 +1771,7 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                 col = col.push(
                     text(if app.space_connected { "当前空间没有其他设备在线" } else { "连接中…" })
                         .size(pal::fs_micro())
-                        .color(pal::TEXT_MUTED),
+                        .color(pal::text_muted()),
                 );
             }
         }
@@ -1801,15 +1801,15 @@ fn device_row(
     files: Vec<String>,
     is_self: bool,
 ) -> Element<'static, Message> {
-    let color = parse_hex_color(&color_hex).unwrap_or(pal::TEXT_MUTED);
+    let color = parse_hex_color(&color_hex).unwrap_or(pal::text_muted());
     let mut head = row![
         controls::dot(color, 8.0),
-        text(nickname).size(pal::fs_body()).color(pal::TEXT_PRIMARY).font(crate::ui::bold()),
+        text(nickname).size(pal::fs_body()).color(pal::text_primary()).font(crate::ui::bold()),
     ]
     .spacing(6)
     .align_y(iced::alignment::Vertical::Center);
     if is_self {
-        head = head.push(mini_badge("我", pal::ACCENT));
+        head = head.push(mini_badge("我", pal::accent()));
     }
     let mut col = iced::widget::Column::<Message>::new()
         .spacing(3)
@@ -1817,10 +1817,10 @@ fn device_row(
     col = col.push(
         text(device_meta_line(platform.as_deref(), version.as_deref()))
             .size(pal::fs_micro())
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     );
     if files.is_empty() {
-        col = col.push(text("暂无打开文件").size(pal::fs_micro()).color(pal::TEXT_MUTED));
+        col = col.push(text("暂无打开文件").size(pal::fs_micro()).color(pal::text_muted()));
     } else {
         for rel in files {
             let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
@@ -1828,15 +1828,15 @@ fn device_row(
             col = col.push(
                 button(
                     row![
-                        icon(&icon_key, 11.0, pal::TEXT_SECONDARY),
-                        text(name).size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+                        icon(&icon_key, 11.0, pal::text_secondary()),
+                        text(name).size(pal::fs_micro()).color(pal::text_secondary()),
                     ]
                     .spacing(4),
                 )
                 .padding(Padding::ZERO.horizontal(4.0).vertical(1.0))
                 .style(|_t, status| button::Style {
                     background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                        .then_some(pal::HOVER.into()),
+                        .then_some(pal::hover().into()),
                     border: border::rounded(pal::RADIUS_XS),
                     ..Default::default()
                 })
@@ -1956,7 +1956,7 @@ pub(crate) fn search_view(app: &App, window: iced::window::Id) -> Element<'_, Me
     let mut header = column![search_mode_row(window), search_input_row(&app.search_query, window)]
         .spacing(6);
     if let Some(count) = search_count_label(total, hits.len(), &app.search_query) {
-        header = header.push(text(count).size(pal::fs_micro()).color(pal::TEXT_MUTED));
+        header = header.push(text(count).size(pal::fs_micro()).color(pal::text_muted()));
     }
     let header = container(header)
         .width(Length::Fill)
@@ -2020,9 +2020,9 @@ fn search_count_label(total: usize, shown: usize, query: &str) -> Option<String>
 fn search_mode_row(window: iced::window::Id) -> Element<'static, Message> {
     let chip = |label: &'static str, active: bool| {
         let (fg, bg) = if active {
-            (pal::TEXT_PRIMARY, Some(pal::BG_TERTIARY))
+            (pal::text_primary(), Some(pal::bg_tertiary()))
         } else {
-            (pal::TEXT_MUTED, None)
+            (pal::text_muted(), None)
         };
         container(text(label).size(pal::fs_micro()).color(fg))
             .padding(Padding::ZERO.horizontal(8.0).vertical(3.0))
@@ -2052,14 +2052,14 @@ fn search_input_row(query: &str, window: iced::window::Id) -> Element<'static, M
         .width(Length::Fill)
         .on_input(Message::SearchInput)
         .style(|_theme, status| text_input::Style {
-            background: pal::BG_SUNKEN.into(),
+            background: pal::bg_sunken().into(),
             border: border::rounded(pal::RADIUS_SM)
-                .color(if matches!(status, text_input::Status::Focused { .. }) { pal::ACCENT } else { pal::BORDER })
+                .color(if matches!(status, text_input::Status::Focused { .. }) { pal::accent() } else { pal::border() })
                 .width(1.0),
-            icon: pal::TEXT_MUTED,
-            placeholder: pal::INPUT_PLACEHOLDER,
-            value: pal::TEXT_PRIMARY,
-            selection: pal::SELECTION,
+            icon: pal::text_muted(),
+            placeholder: pal::input_placeholder(),
+            value: pal::text_primary(),
+            selection: pal::selection(),
         });
     let clear: Element<'static, Message> = if query.is_empty() {
         space().width(Length::Fixed(SEARCH_CLEAR_BOX)).into()
@@ -2080,10 +2080,10 @@ fn search_input_row(query: &str, window: iced::window::Id) -> Element<'static, M
 /// 附件没有面板内打开面，只呈现不响应点击。
 fn search_row(hit: &SearchHit, name_w: f32, window: iced::window::Id) -> Element<'static, Message> {
     // 不可打开 ≡ 禁用态：文字降一级，与列表里其它禁用表达一致
-    let name_color = if hit.openable { pal::TEXT_PRIMARY } else { pal::TEXT_MUTED };
+    let name_color = if hit.openable { pal::text_primary() } else { pal::text_muted() };
     let mut lines = column![
         row![
-            icon(hit.icon.as_ref(), SEARCH_ROW_ICON, pal::TEXT_MUTED),
+            icon(hit.icon.as_ref(), SEARCH_ROW_ICON, pal::text_muted()),
             text(ellipsize_estimated(&hit.name, name_w, pal::fs_caption()))
                 .size(pal::fs_caption())
                 .color(name_color),
@@ -2099,7 +2099,7 @@ fn search_row(hit: &SearchHit, name_w: f32, window: iced::window::Id) -> Element
             container(
                 text(ellipsize_estimated(&hit.parent, parent_w, pal::fs_micro()))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             )
             .padding(Padding::ZERO.left(SEARCH_ROW_ICON + SEARCH_ROW_GAP)),
         );
@@ -2136,7 +2136,7 @@ pub(crate) fn inspector_view<'a>(app: &'a App, window: iced::window::Id) -> Elem
         );
     }
     crate::properties_view::props_panel(app, window, true)
-        .unwrap_or_else(|| text("当前笔记无属性").size(pal::fs_caption()).color(pal::TEXT_MUTED).into())
+        .unwrap_or_else(|| text("当前笔记无属性").size(pal::fs_caption()).color(pal::text_muted()).into())
 }
 
 /// 占位视图：大图标 + 名称 + 未实现说明（PanelPlaceholder 同款形态）。
@@ -2150,7 +2150,7 @@ fn placeholder_view(app: &App, kind: &str) -> Element<'static, Message> {
 }
 
 fn placeholder_panel(label: &str) -> Element<'static, Message> {
-    container(text(label.to_string()).size(pal::fs_ui()).color(pal::TEXT_MUTED))
+    container(text(label.to_string()).size(pal::fs_ui()).color(pal::text_muted()))
         .width(Length::Fill)
         .height(Length::Fill)
         .center_x(Length::Fill)
@@ -2212,14 +2212,14 @@ pub fn detached_view<'a>(
     let mut right = row![].spacing(4).padding(Padding::ZERO.right(6.0));
     right = right.push(
         mouse_area(
-            button(icon("menu", 13.0, pal::TEXT_MUTED))
+            button(icon("menu", 13.0, pal::text_muted()))
                 .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                 .style(|_t, status| button::Style {
                     background: None,
                     text_color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                        pal::TEXT_MUTED.scale_alpha(0.7)
+                        pal::text_muted().scale_alpha(0.7)
                     } else {
-                        pal::TEXT_MUTED
+                        pal::text_muted()
                     },
                     border: border::rounded(pal::RADIUS_XS),
                     ..Default::default()
@@ -2230,11 +2230,11 @@ pub fn detached_view<'a>(
 
     let header = stack![
         container(space()).width(Length::Fill).height(Length::Fill).style(|_t| Style {
-            background: Some(pal::BG_SECONDARY.into()),
+            background: Some(pal::bg_secondary().into()),
             ..Style::default()
         }),
         // 底边线贴底 1px：container 背景铺满自身 bounds，靠上内边距只会把整块染成线色
-        container(controls::divider(false, pal::BORDER, Length::Fill))
+        container(controls::divider(false, pal::border(), Length::Fill))
             .height(Length::Fill)
             .align_y(Vertical::Bottom),
         row![
@@ -2256,11 +2256,11 @@ pub fn detached_view<'a>(
         .map(|t| view_label(app, &t.view))
         .unwrap_or_else(|| "Atelyx".into());
     let pin_btn: Element<'static, Message> = mouse_area(
-        button(icon("lock-open", 14.0, pal::TEXT_SECONDARY))
+        button(icon("lock-open", 14.0, pal::text_secondary()))
             .padding(6.0)
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             }),
     )
@@ -2268,7 +2268,7 @@ pub fn detached_view<'a>(
     .into();
     let titlebar = container(
         row![
-            text(active_title).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+            text(active_title).size(pal::fs_caption()).color(pal::text_secondary()),
             mouse_area(space().width(Length::Fill).height(Length::Fill))
                 .on_press(Message::TitleBarPress(window)),
             pin_btn,
@@ -2280,7 +2280,7 @@ pub fn detached_view<'a>(
     .height(Length::Fixed(pal::TITLEBAR_H))
     .align_y(Vertical::Center)
     .style(|_t| Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Style::default()
     });
 
@@ -2352,16 +2352,16 @@ fn root_drop_zone(app: &App) -> Element<'static, Message> {
     let zone = container(
         text(label)
             .size(pal::fs_caption())
-            .color(if hovered { pal::ACCENT } else { pal::TEXT_MUTED }),
+            .color(if hovered { pal::accent() } else { pal::text_muted() }),
     )
     .width(Length::Fill)
     .height(Length::Fixed(120.0))
     .align_x(Horizontal::Center)
     .align_y(Vertical::Center)
     .style(move |_t| Style {
-        background: hovered.then_some(pal::ACCENT_SOFT.into()),
+        background: hovered.then_some(pal::accent_soft().into()),
         border: border::rounded(pal::RADIUS_SM)
-            .color(if hovered { pal::ACCENT } else { pal::TEXT_MUTED.scale_alpha(0.45) })
+            .color(if hovered { pal::accent() } else { pal::text_muted().scale_alpha(0.45) })
             .width(1.0),
         ..Style::default()
     });
@@ -2406,7 +2406,7 @@ pub(crate) fn files_view(app: &App, _window: iced::window::Id) -> Element<'_, Me
     .width(Length::Fill)
     .padding(Padding::ZERO.horizontal(8.0).vertical(6.0))
     .style(|_t| Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Style::default()
     });
 
@@ -2452,7 +2452,7 @@ pub(crate) fn files_view(app: &App, _window: iced::window::Id) -> Element<'_, Me
         // 重名自动加序号的提醒条（3s 自动消失）；标题发起的改名提示贴标题，不在此重复
         if let Some(n) = app.rename_notice.as_ref().filter(|n| !n.at_title) {
             tree_col = tree_col.push(
-                container(text(n.text.clone()).size(pal::fs_caption()).color(pal::WARNING))
+                container(text(n.text.clone()).size(pal::fs_caption()).color(pal::warning()))
                     .width(Length::Fill)
                     .padding(Padding::ZERO.horizontal(12.0).vertical(4.0)),
             );
@@ -2511,7 +2511,7 @@ pub(crate) fn files_view(app: &App, _window: iced::window::Id) -> Element<'_, Me
         // 重名自动加序号的提醒条（3s 自动消失）；标题发起的改名提示贴标题，不在此重复
         if let Some(n) = app.rename_notice.as_ref().filter(|n| !n.at_title) {
             tree_col = tree_col.push(
-                container(text(n.text.clone()).size(pal::fs_caption()).color(pal::WARNING))
+                container(text(n.text.clone()).size(pal::fs_caption()).color(pal::warning()))
                     .width(Length::Fill)
                     .padding(Padding::ZERO.horizontal(12.0).vertical(4.0)),
             );
@@ -2582,12 +2582,12 @@ fn vault_row(
         icon(
             if vault_open { "chevron-down" } else { "chevron-right" },
             14.0,
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         ),
-        icon("hard-drive", 14.0, if active { pal::ACCENT } else { pal::TEXT_MUTED }),
+        icon("hard-drive", 14.0, if active { pal::accent() } else { pal::text_muted() }),
         text(vault.name.clone())
             .size(pal::fs_caption())
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .font(crate::ui::bold()),
     ]
     .spacing(8)
@@ -2603,11 +2603,11 @@ fn vault_row(
             background: Some(if !active {
                 Color::TRANSPARENT
             } else if rejected {
-                pal::DANGER_SOFT
+                pal::danger_soft()
             } else if drag_target {
-                pal::ACCENT.scale_alpha(0.35)
+                pal::accent().scale_alpha(0.35)
             } else {
-                pal::ACCENT.scale_alpha(0.2)
+                pal::accent().scale_alpha(0.2)
             }
             .into()),
             border: border::rounded(pal::RADIUS_SM),
@@ -2624,7 +2624,7 @@ fn vault_row(
             .width(Length::Fill)
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             })
             .on_press(on_press),
@@ -2659,9 +2659,9 @@ pub(crate) fn ai_pill_row(
     let mut row = iced::widget::Row::<Message>::new().spacing(4);
     for remote in remotes.iter().take(MAX_SHOWN) {
         let dot = if remote.editing && pulse {
-            pal::ACCENT
+            pal::accent()
         } else {
-            pal::ACCENT.scale_alpha(0.4)
+            pal::accent().scale_alpha(0.4)
         };
         let label = if remote.editing {
             format!("AI · {}", remote.agent_name)
@@ -2681,16 +2681,16 @@ pub(crate) fn ai_pill_row(
         };
         let pill = container(
             iced::widget::row![
-                icon("sparkles", 11.0, pal::ACCENT),
+                icon("sparkles", 11.0, pal::accent()),
                 controls::dot(dot, 8.0),
-                text(label).size(pal::fs_micro()).color(pal::TEXT_PRIMARY),
+                text(label).size(pal::fs_micro()).color(pal::text_primary()),
             ]
             .spacing(5)
             .align_y(Vertical::Center),
         )
         .padding(Padding::ZERO.horizontal(8.0).vertical(4.0))
         .style(|_t| Style {
-            background: Some(pal::ACCENT_SOFT.into()),
+            background: Some(pal::accent_soft().into()),
             border: border::rounded(999.0),
             ..Style::default()
         });
@@ -2701,11 +2701,11 @@ pub(crate) fn ai_pill_row(
             container(
                 text(format!("+{}", remotes.len() - MAX_SHOWN))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_SECONDARY),
+                    .color(pal::text_secondary()),
             )
             .padding(Padding::ZERO.horizontal(8.0).vertical(4.0))
             .style(|_t| Style {
-                background: Some(pal::ACCENT_SOFT.into()),
+                background: Some(pal::accent_soft().into()),
                 border: border::rounded(999.0),
                 ..Style::default()
             }),
@@ -2727,7 +2727,7 @@ pub(crate) fn collab_pill_row(members: &[(iced::Color, String)]) -> Element<'sta
                     controls::dot(dot, 8.0),
                     text(name.clone())
                         .size(pal::fs_micro())
-                        .color(pal::TEXT_PRIMARY),
+                        .color(pal::text_primary()),
                 ]
                 .spacing(5)
                 // 色点与昵称同基准线对齐：色点固定 8px，靠行内居中抵消文字行高差
@@ -2735,7 +2735,7 @@ pub(crate) fn collab_pill_row(members: &[(iced::Color, String)]) -> Element<'sta
             )
             .padding(Padding::ZERO.horizontal(8.0).vertical(4.0))
             .style(|_t| Style {
-                background: Some(pal::HOVER.into()),
+                background: Some(pal::hover().into()),
                 border: border::rounded(999.0),
                 ..Style::default()
             }),
@@ -2746,11 +2746,11 @@ pub(crate) fn collab_pill_row(members: &[(iced::Color, String)]) -> Element<'sta
             container(
                 text(format!("+{}", members.len() - MAX_SHOWN))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_SECONDARY),
+                    .color(pal::text_secondary()),
             )
             .padding(Padding::ZERO.horizontal(8.0).vertical(4.0))
             .style(|_t| Style {
-                background: Some(pal::HOVER.into()),
+                background: Some(pal::hover().into()),
                 border: border::rounded(999.0),
                 ..Style::default()
             }),
@@ -2772,12 +2772,12 @@ fn space_row(
         icon(
             if active && expanded.contains("") { "chevron-down" } else { "chevron-right" },
             14.0,
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         ),
-        icon("cloud", 14.0, if active { pal::ACCENT } else { pal::TEXT_MUTED }),
+        icon("cloud", 14.0, if active { pal::accent() } else { pal::text_muted() }),
         text(space.name.clone())
             .size(pal::fs_caption())
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .font(crate::ui::bold()),
     ]
     .spacing(8)
@@ -2799,11 +2799,11 @@ fn space_row(
             background: Some(if !active {
                 Color::TRANSPARENT
             } else if rejected {
-                pal::DANGER_SOFT
+                pal::danger_soft()
             } else if drag_target {
-                pal::ACCENT.scale_alpha(0.35)
+                pal::accent().scale_alpha(0.35)
             } else {
-                pal::ACCENT.scale_alpha(0.2)
+                pal::accent().scale_alpha(0.2)
             }
             .into()),
             border: border::rounded(pal::RADIUS_SM),
@@ -2825,7 +2825,7 @@ fn space_row(
             .width(Length::Fill)
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             })
             .on_press(on_press),
@@ -2873,18 +2873,18 @@ fn tree_row_element(
         None
     };
     let (icon_name, icon_color) = if r.is_dir {
-        (Cow::Borrowed("folder"), folder_color.unwrap_or(pal::TEXT_MUTED))
+        (Cow::Borrowed("folder"), folder_color.unwrap_or(pal::text_muted()))
     } else {
-        let active_icon = pal::ACCENT;
-        let color = if r.active { active_icon } else { pal::TEXT_SECONDARY };
+        let active_icon = pal::accent();
+        let color = if r.active { active_icon } else { pal::text_secondary() };
         (file_icon(app, &r.name), color)
     };
     let name_color = if r.is_dir {
-        pal::TEXT_SECONDARY
+        pal::text_secondary()
     } else if r.active {
-        pal::ACCENT
+        pal::accent()
     } else {
-        pal::TEXT_SECONDARY
+        pal::text_secondary()
     };
 
     let mut content = row![].spacing(FILE_ROW_GAP).width(Length::Fill);
@@ -2892,11 +2892,11 @@ fn tree_row_element(
         content = content.push(icon(
             if r.expanded { "chevron-down" } else { "chevron-right" },
             14.0,
-            pal::TEXT_MUTED,
+            pal::text_muted(),
         ));
     }
     content = content.push(icon_stroke(&icon_name, 14.0, icon_color, 2.0));
-    let ext_color = if r.active { pal::ACCENT } else { pal::TEXT_MUTED };
+    let ext_color = if r.active { pal::accent() } else { pal::text_muted() };
     content = content.push(tree_name_slot(r, name_color, ext_color));
 
     let rejected = app
@@ -2904,9 +2904,9 @@ fn tree_row_element(
         .as_ref()
         .is_some_and(|d| d.reject_at(r.rel.as_str()).is_some());
     let bg = if rejected {
-        pal::DANGER_SOFT
+        pal::danger_soft()
     } else if r.active || drag_target {
-        pal::ACCENT_SOFT
+        pal::accent_soft()
     } else {
         iced::Color::TRANSPARENT
     };
@@ -2925,10 +2925,10 @@ fn tree_row_element(
     // 叠层（自下而上）：行体 → 金轨（激活行左缘 2px 内嵌；拖拽落点同款高亮）→ 展开指示线
     let mut layers = stack![row_body];
     if active || drag_target {
-        layers = layers.push(inset_line(2.0, 0.0, pal::ACCENT));
+        layers = layers.push(inset_line(2.0, 0.0, pal::accent()));
     }
     for x in &r.guides {
-        layers = layers.push(inset_line(1.0, *x, pal::TEXT_MUTED.scale_alpha(0.6)));
+        layers = layers.push(inset_line(1.0, *x, pal::text_muted().scale_alpha(0.6)));
     }
     let body = layers.width(Length::Fill).height(Length::Fill);
 
@@ -2952,7 +2952,7 @@ fn tree_row_element(
             .padding(Padding::ZERO.horizontal(FILE_ROW_PAD_X))
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             })
             .on_press(msg),
@@ -3234,8 +3234,8 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
     )
     .padding(2.0)
     .style(|_t| Style {
-        background: Some(pal::BG_SUNKEN.into()),
-        border: border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
+        background: Some(pal::bg_sunken().into()),
+        border: border::rounded(pal::RADIUS_SM).color(pal::border()).width(1.0),
         ..Style::default()
     });
 
@@ -3252,7 +3252,7 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
             .iter()
             .map(|c| {
                 // 畸形色串回落灰点（与协作房间名册同兜底）
-                (parse_hex_color(&c.color).unwrap_or(pal::TEXT_MUTED), c.name.clone())
+                (parse_hex_color(&c.color).unwrap_or(pal::text_muted()), c.name.clone())
             })
             .collect();
         toolbar_row = toolbar_row.push(collab_pill_row(&members));
@@ -3270,14 +3270,14 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
     let toolbar = container(
         toolbar_row
             .push(mode_control)
-            .push(button(icon("ellipsis", 15.0, if menu_open { pal::ACCENT } else { pal::TEXT_MUTED }))
+            .push(button(icon("ellipsis", 15.0, if menu_open { pal::accent() } else { pal::text_muted() }))
                 .padding(Padding::ZERO.horizontal(4.0).vertical(4.0))
                 .style(|_t, status| button::Style {
                     background: None,
                     text_color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                        pal::TEXT_PRIMARY
+                        pal::text_primary()
                     } else {
-                        pal::TEXT_SECONDARY
+                        pal::text_secondary()
                     },
                     ..Default::default()
                 })
@@ -3288,7 +3288,7 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
     .width(Length::Fill)
     .padding(Padding::ZERO.horizontal(12.0).vertical(6.0))
     .style(|_t| Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Style::default()
     });
 
@@ -3303,9 +3303,9 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
                 .style(|_t, _s| text_editor::Style {
                     background: iced::Background::Color(iced::Color::TRANSPARENT),
                     border: border::Border::default(),
-                    placeholder: pal::TEXT_MUTED,
-                    value: pal::TEXT_PRIMARY,
-                    selection: pal::SELECTION,
+                    placeholder: pal::text_muted(),
+                    value: pal::text_primary(),
+                    selection: pal::selection(),
                 })
                 .into(),
             app.global.content_width,
@@ -3375,7 +3375,7 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
     let frame = if app.note_mode == NoteMode::Read {
         Color::TRANSPARENT
     } else {
-        pal::ACCENT
+        pal::accent()
     };
 
     // 页面内标题：钉在正文列顶部（只有正文滚动），与属性区 / 正文同宽居中；源码档不渲染
@@ -3487,7 +3487,7 @@ fn page_title(app: &App, window: iced::window::Id) -> Element<'_, Message> {
             col = col.push(
                 text(notice.clone())
                     .size(pal::fs_caption())
-                    .color(pal::WARNING),
+                    .color(pal::warning()),
             );
         }
         col.into()
@@ -3512,9 +3512,9 @@ fn title_label(window: iced::window::Id, label: String) -> Element<'static, Mess
             .style(|_t, status| button::Style {
                 background: None,
                 text_color: if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                    pal::TEXT_SECONDARY
+                    pal::text_secondary()
                 } else {
-                    pal::TEXT_PRIMARY
+                    pal::text_primary()
                 },
                 ..Default::default()
             })
@@ -3537,15 +3537,15 @@ fn title_input(value: &str) -> Element<'static, Message> {
         .style(|_t, _s| text_input::Style {
             background: Color::TRANSPARENT.into(),
             border: border::Border::default(),
-            icon: pal::TEXT_MUTED,
-            placeholder: pal::INPUT_PLACEHOLDER,
-            value: pal::TEXT_PRIMARY,
-            selection: pal::SELECTION,
+            icon: pal::text_muted(),
+            placeholder: pal::input_placeholder(),
+            value: pal::text_primary(),
+            selection: pal::selection(),
         });
     column![
         // 输入框内按压 = 不触发失焦提交（与文件树行内输入同一标志）
         controls::PressReporter::new(input.into(), Message::RenamePressInside),
-        controls::divider(false, pal::BORDER_STRONG, Length::Fill),
+        controls::divider(false, pal::border_strong(), Length::Fill),
     ]
     .into()
 }
@@ -3582,11 +3582,11 @@ fn mode_button(
     let active = mode == current;
     let disabled = readonly && mode != NoteMode::Read;
     let tint = if disabled {
-        pal::TEXT_MUTED
+        pal::text_muted()
     } else if active {
-        pal::ACCENT
+        pal::accent()
     } else {
-        pal::TEXT_SECONDARY
+        pal::text_secondary()
     };
     let tip = if disabled { "当前身份为只读，无法编辑" } else { hint };
     let btn = button(
@@ -3607,11 +3607,11 @@ fn mode_button(
     .padding(Padding::ZERO.horizontal(8.0))
     .height(Length::Fixed(24.0))
     .style(move |_t, status| button::Style {
-        background: active.then_some(pal::ACCENT_SOFT.into()),
+        background: active.then_some(pal::accent_soft().into()),
         text_color: match status {
-            _ if disabled => pal::TEXT_MUTED,
-            button::Status::Hovered | button::Status::Pressed if !active => pal::TEXT_PRIMARY,
-            _ => pal::TEXT_SECONDARY,
+            _ if disabled => pal::text_muted(),
+            button::Status::Hovered | button::Status::Pressed if !active => pal::text_primary(),
+            _ => pal::text_secondary(),
         },
         border: border::rounded(pal::RADIUS_SM),
         ..Default::default()
@@ -3625,10 +3625,10 @@ fn mode_button(
 fn readonly_banner() -> Element<'static, Message> {
     container(
         row![
-            icon("lock", 13.0, pal::WARNING),
+            icon("lock", 13.0, pal::warning()),
             text("当前身份为只读，无法编辑".to_string())
                 .size(pal::fs_caption())
-                .color(pal::TEXT_SECONDARY),
+                .color(pal::text_secondary()),
         ]
         .spacing(6)
         .align_y(Vertical::Center),
@@ -3636,7 +3636,7 @@ fn readonly_banner() -> Element<'static, Message> {
     .width(Length::Fill)
     .padding(Padding::ZERO.horizontal(12.0).vertical(6.0))
     .style(|_t| Style {
-        background: Some(pal::WARNING_SOFT.into()),
+        background: Some(pal::warning_soft().into()),
         ..Style::default()
     })
     .into()
@@ -3957,7 +3957,7 @@ fn wiki_picker_panel<'a>(app: &'a App, window: iced::window::Id) -> Option<Eleme
     let mut col = iced::widget::Column::<Message>::new().spacing(0);
     if candidates.is_empty() {
         col = col.push(
-            container(text("无匹配笔记").size(pal::fs_caption()).color(pal::TEXT_MUTED))
+            container(text("无匹配笔记").size(pal::fs_caption()).color(pal::text_muted()))
                 .padding(Padding::ZERO.horizontal(SUGGEST_PAD_X).vertical(6.0)),
         );
     } else {
@@ -3970,11 +3970,11 @@ fn wiki_picker_panel<'a>(app: &'a App, window: iced::window::Id) -> Option<Eleme
             let sub = (!dir.is_empty() && duplicates).then_some(dir);
             let is_active = pos == active;
             let mut body = column![row![
-                icon("file-text", 13.0, if is_active { pal::TEXT_PRIMARY } else { pal::TEXT_MUTED }),
+                icon("file-text", 13.0, if is_active { pal::text_primary() } else { pal::text_muted() }),
                 text(title.clone())
                     .size(pal::fs_caption())
                     .wrapping(Wrapping::None)
-                    .color(if is_active { pal::TEXT_PRIMARY } else { pal::TEXT_SECONDARY }),
+                    .color(if is_active { pal::text_primary() } else { pal::text_secondary() }),
             ]
             .spacing(6)
             .align_y(iced::alignment::Vertical::Center)]
@@ -3985,7 +3985,7 @@ fn wiki_picker_panel<'a>(app: &'a App, window: iced::window::Id) -> Option<Eleme
                         text(dir.to_string())
                             .size(pal::fs_micro())
                             .wrapping(Wrapping::None)
-                            .color(pal::TEXT_MUTED),
+                            .color(pal::text_muted()),
                     )
                     .padding(Padding::ZERO.left(19.0)),
                 );
@@ -3997,14 +3997,14 @@ fn wiki_picker_panel<'a>(app: &'a App, window: iced::window::Id) -> Option<Eleme
                     .padding(Padding::ZERO.horizontal(SUGGEST_PAD_X).vertical(5.0))
                     .style(move |_t, status| button::Style {
                         background: if is_active {
-                            Some(pal::ACCENT.into())
+                            Some(pal::accent().into())
                         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-                            Some(pal::HOVER.into())
+                            Some(pal::hover().into())
                         } else {
                             None
                         },
                         border: border::rounded(pal::RADIUS_SM),
-                        text_color: pal::TEXT_PRIMARY,
+                        text_color: pal::text_primary(),
                         ..button::Style::default()
                     })
                     .on_press(Message::WikiPick(*fi)),
@@ -4016,8 +4016,8 @@ fn wiki_picker_panel<'a>(app: &'a App, window: iced::window::Id) -> Option<Eleme
             .width(Length::Fixed(SUGGEST_W))
             .max_height(panel_h)
             .style(|_t| Style {
-                background: Some(pal::BG_SECONDARY.into()),
-                border: border::rounded(pal::RADIUS_MD).color(pal::BORDER).width(1.0),
+                background: Some(pal::bg_secondary().into()),
+                border: border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
                 ..Style::default()
             })
             .into(),
@@ -4079,8 +4079,8 @@ fn backlinks_section(app: &App) -> Element<'_, Message> {
         .spacing(2);
     col = col.push(
         row![
-            icon("unlink", 12.0, pal::TEXT_MUTED),
-            text(count_label).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+            icon("unlink", 12.0, pal::text_muted()),
+            text(count_label).size(pal::fs_caption()).color(pal::text_secondary()),
         ]
         .spacing(6),
     );
@@ -4089,15 +4089,15 @@ fn backlinks_section(app: &App) -> Element<'_, Message> {
         col = col.push(
             button(
                 row![
-                    icon("file-text", 12.0, pal::TEXT_MUTED),
-                    text(link.title.clone()).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+                    icon("file-text", 12.0, pal::text_muted()),
+                    text(link.title.clone()).size(pal::fs_caption()).color(pal::text_primary()),
                 ]
                 .spacing(6),
             )
             .padding(Padding::ZERO.horizontal(4.0).vertical(2.0))
             .style(|_t, status| button::Style {
                 background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..button::Style::default()
             })
             .on_press(Message::OpenFile(rel)),
@@ -4107,15 +4107,15 @@ fn backlinks_section(app: &App) -> Element<'_, Message> {
         // 索引不可用与「确实没有反链」分开显示：读不出来不得抹平成空态
         col = col.push(
             row![
-                icon("alert", 12.0, pal::WARNING),
+                icon("alert", 12.0, pal::warning()),
                 text(format!("索引不可用：{reason}"))
                     .size(pal::fs_micro())
-                    .color(pal::WARNING),
+                    .color(pal::warning()),
             ]
             .spacing(4),
         );
     } else if n == 0 {
-        col = col.push(text("暂无其他笔记引用当前笔记").size(pal::fs_micro()).color(pal::TEXT_MUTED));
+        col = col.push(text("暂无其他笔记引用当前笔记").size(pal::fs_micro()).color(pal::text_muted()));
     }
     container(col).width(Length::Fill).into()
 }
@@ -4245,9 +4245,9 @@ pub(crate) fn card_effort(app: &App, node_id: &str) -> Option<String> {
 pub(crate) fn role_badge(role: atelyx_core::space_client::SpaceRole) -> Element<'static, Message> {
     use atelyx_core::space_client::SpaceRole;
     let (label, color) = match role {
-        SpaceRole::Owner => ("所有者", pal::ACCENT),
-        SpaceRole::Editor => ("编辑者", pal::TEXT_SECONDARY),
-        SpaceRole::Viewer => ("只读", pal::TEXT_MUTED),
+        SpaceRole::Owner => ("所有者", pal::accent()),
+        SpaceRole::Editor => ("编辑者", pal::text_secondary()),
+        SpaceRole::Viewer => ("只读", pal::text_muted()),
     };
     mini_badge(label, color)
 }

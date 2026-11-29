@@ -42,7 +42,7 @@ fn chat_root<'a>(app: &'a App, window: iced::window::Id) -> iced::Element<'a, Me
                     .width(1.0)
                     .height(Length::Fill)
                     .style(|_| container::Style {
-                        background: Some(pal::BORDER.into()),
+                        background: Some(pal::border().into()),
                         ..Default::default()
                     }),
                 chat_column(app, window, false),
@@ -103,7 +103,7 @@ fn sidebar(app: &App) -> iced::Element<'_, Message> {
     if listed.is_empty() {
         let label = if query.is_empty() { "暂无历史会话" } else { "没有匹配的会话" };
         col = col.push(
-            container(text(label).size(pal::fs_caption()).color(pal::TEXT_MUTED))
+            container(text(label).size(pal::fs_caption()).color(pal::text_muted()))
                 .width(Length::Fill)
                 .padding(8.0),
         );
@@ -117,7 +117,7 @@ fn sidebar(app: &App) -> iced::Element<'_, Message> {
     .width(228.0)
     .height(Length::Fill)
     .style(|_| container::Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Default::default()
     })
     .into()
@@ -145,7 +145,7 @@ fn session_row<'a>(app: &'a App, s: &'a Value) -> iced::Element<'a, Message> {
                 ..Style::default()
             })
     };
-    let mut inner = row![rail(if active { pal::ACCENT } else { iced::Color::TRANSPARENT })]
+    let mut inner = row![rail(if active { pal::accent() } else { iced::Color::TRANSPARENT })]
         .spacing(6)
         .align_y(iced::alignment::Vertical::Center);
     inner = inner.push(
@@ -153,11 +153,11 @@ fn session_row<'a>(app: &'a App, s: &'a Value) -> iced::Element<'a, Message> {
             column![
                 text(title)
                     .size(pal::fs_caption())
-                    .color(if active { pal::ACCENT } else { pal::TEXT_PRIMARY })
+                    .color(if active { pal::accent() } else { pal::text_primary() })
                     .width(Length::Fill),
                 text(rel_time(s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0)))
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             ]
             .spacing(1),
         )
@@ -166,20 +166,20 @@ fn session_row<'a>(app: &'a App, s: &'a Value) -> iced::Element<'a, Message> {
     // 操作钮悬停显形（确认删除态常显），避免常驻按钮列挤占标题
     if confirm_open {
         inner = inner.push(
-            button(text("确认删除？").size(pal::fs_micro()).color(pal::DANGER))
+            button(text("确认删除？").size(pal::fs_micro()).color(pal::danger()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::DeleteSession(id.clone()))),
         );
         inner = inner.push(
-            button(text("取消").size(pal::fs_micro()).color(pal::TEXT_MUTED))
+            button(text("取消").size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::DeleteCancel)),
         );
     } else if hovered || menu_open {
         inner = inner.push(
-            button(icon(if menu_open { "bin" } else { "ellipsis" }, 12.0, pal::TEXT_MUTED))
+            button(icon(if menu_open { "bin" } else { "ellipsis" }, 12.0, pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(if menu_open {
@@ -190,7 +190,7 @@ fn session_row<'a>(app: &'a App, s: &'a Value) -> iced::Element<'a, Message> {
         );
         if menu_open {
             inner = inner.push(
-                button(icon("x", 12.0, pal::TEXT_MUTED))
+                button(icon("x", 12.0, pal::text_muted()))
                     .padding(4.0)
                     .style(controls::row_style(false, pal::RADIUS_XS))
                     .on_press(Message::Chat(ChatMsg::SessionMenu(None))),
@@ -254,14 +254,14 @@ fn top_bar(app: &App, window: iced::window::Id) -> iced::Element<'_, Message> {
             (None, Some((m, _))) => m.clone(),
             (None, None) => String::new(),
         };
-        left = left.push(icon("circle-x", 13.0, pal::DANGER));
+        left = left.push(icon("circle-x", 13.0, pal::danger()));
         left = left.push(error_line(window, text_value));
     } else {
-        left = left.push(icon("message-square", 13.0, pal::TEXT_SECONDARY));
+        left = left.push(icon("message-square", 13.0, pal::text_secondary()));
         left = left.push(
             text(active_title(app))
                 .size(pal::fs_caption())
-                .color(pal::TEXT_PRIMARY),
+                .color(pal::text_primary()),
         );
     }
     // 手动重新生成标题：紧贴会话标题右侧（有会话且非流式时可用；
@@ -280,7 +280,7 @@ fn top_bar(app: &App, window: iced::window::Id) -> iced::Element<'_, Message> {
                 left = left.push(crate::ui::icon::icon_spin(
                     "loader",
                     14.0,
-                    pal::ACCENT,
+                    pal::accent(),
                     1.5,
                     angle,
                 ));
@@ -351,7 +351,7 @@ fn top_bar(app: &App, window: iced::window::Id) -> iced::Element<'_, Message> {
     .width(Length::Fill)
     .padding(Padding::new(10.0).vertical(6.0))
     .style(|_| container::Style {
-        background: Some(pal::BG_SECONDARY.into()),
+        background: Some(pal::bg_secondary().into()),
         ..Default::default()
     })
     .into()
@@ -474,8 +474,8 @@ fn message_flow(app: &App, window: iced::window::Id) -> iced::Element<'_, Messag
             container(
                 button(
                     row![
-                        icon("chevron-down", 11.0, pal::TEXT_SECONDARY),
-                        text("回到底部".to_string()).size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+                        icon("chevron-down", 11.0, pal::text_secondary()),
+                        text("回到底部".to_string()).size(pal::fs_micro()).color(pal::text_secondary()),
                     ]
                     .spacing(4)
                 )
@@ -512,7 +512,7 @@ fn error_line(window: iced::window::Id, message: String) -> iced::Element<'stati
             container(
                 text(clipped)
                     .size(pal::fs_caption())
-                    .color(pal::DANGER)
+                    .color(pal::danger())
                     .wrapping(Wrapping::None),
             )
             .width(Length::Fill)
@@ -594,13 +594,13 @@ fn action_row<'a>(
     }
     if app.chat.rollback_confirm.as_deref() == Some(message_id.as_str()) {
         row = row.push(
-            button(text("删除其后消息？").size(pal::fs_micro()).color(pal::DANGER))
+            button(text("删除其后消息？").size(pal::fs_micro()).color(pal::danger()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::Rollback(message_id.clone()))),
         );
         row = row.push(
-            button(text("取消").size(pal::fs_micro()).color(pal::TEXT_MUTED))
+            button(text("取消").size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::RollbackCancel)),

@@ -90,7 +90,7 @@ fn retry_block<'a>(
         ctx,
         &key,
         StepBlock {
-            leading: vec![icon("loader", 12.0 * ctx.scale, pal::TEXT_MUTED)],
+            leading: vec![icon("loader", 12.0 * ctx.scale, pal::text_muted())],
             title: if notice.ready { "等待服务就绪" } else { "请求重试" }.to_string(),
             summary: notice.summary(),
             mono_summary: false,
@@ -202,13 +202,13 @@ fn compaction_marker(session: &Value, scale: f32) -> Option<iced::Element<'stati
     col = col.push(
         text(format!("上下文已压缩 · 以上 {count} 条已折叠为摘要"))
             .size(pal::fs_micro() * scale)
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     );
     if !summary.is_empty() {
         col = col.push(
             text(summary.to_string())
                 .size(pal::fs_micro() * scale)
-                .color(pal::TEXT_SECONDARY),
+                .color(pal::text_secondary()),
         );
     }
     Some(
@@ -219,7 +219,7 @@ fn compaction_marker(session: &Value, scale: f32) -> Option<iced::Element<'stati
                 border: border::Border {
                     width: 0.5,
                     radius: pal::RADIUS_MD.into(),
-                    color: pal::BORDER,
+                    color: pal::border(),
                 },
                 ..Default::default()
             })
@@ -253,11 +253,11 @@ fn user_bubble<'a>(m: &'a Value, scope: u64, ctx: &StreamCtx<'a>) -> iced::Eleme
             .max_width(560.0 * s)
             .padding(10.0 * s)
             .style(|_| container::Style {
-                background: Some(pal::BG_TERTIARY.into()),
+                background: Some(pal::bg_tertiary().into()),
                 border: border::Border {
                     width: 0.5,
                     radius: pal::RADIUS_MD.into(),
-                    color: pal::BORDER,
+                    color: pal::border(),
                 },
                 ..Default::default()
             }),
@@ -291,10 +291,10 @@ fn attachment_thumb<'a>(ctx: &StreamCtx<'a>, rel: &str) -> iced::Element<'a, Mes
         let body: iced::Element<'a, Message> = if failed {
             text("图片加载失败")
                 .size((pal::fs_micro() * s).max(9.0))
-                .color(pal::TEXT_MUTED)
+                .color(pal::text_muted())
                 .into()
         } else {
-            icon("image", 20.0 * s, pal::TEXT_MUTED).into()
+            icon("image", 20.0 * s, pal::text_muted()).into()
         };
         container(body)
         .width(160.0 * s)
@@ -302,11 +302,11 @@ fn attachment_thumb<'a>(ctx: &StreamCtx<'a>, rel: &str) -> iced::Element<'a, Mes
         .align_y(iced::alignment::Vertical::Center)
         .align_x(iced::alignment::Horizontal::Center)
         .style(|_| container::Style {
-            background: Some(pal::BG_TERTIARY.into()),
+            background: Some(pal::bg_tertiary().into()),
             border: border::Border {
                 width: 0.5,
                 radius: pal::RADIUS_SM.into(),
-                color: pal::BORDER,
+                color: pal::border(),
             },
             ..Default::default()
         })
@@ -370,7 +370,7 @@ fn assistant_block<'a>(
     if let Some(notice) = ctx.retry.filter(|_| streaming) {
         col = col.push(retry_block(ctx, notice, message_id));
     } else if streaming && steps.map(|ss| ss.is_empty()).unwrap_or(true) && content.is_empty() {
-        col = col.push(text("生成中…").size(pal::fs_caption() * s).color(pal::TEXT_MUTED));
+        col = col.push(text("生成中…").size(pal::fs_caption() * s).color(pal::text_muted()));
     }
     if let Some(actions) = &ctx.actions {
         col = col.push(actions(m, true));
@@ -395,7 +395,7 @@ fn reasoning_block<'a>(
         ctx,
         key,
         StepBlock {
-            leading: vec![icon("brain", 12.0 * ctx.scale, pal::TEXT_MUTED)],
+            leading: vec![icon("brain", 12.0 * ctx.scale, pal::text_muted())],
             title: "思考过程".to_string(),
             summary: summary.to_string(),
             mono_summary: false,
@@ -431,9 +431,9 @@ fn tool_block<'a>(ctx: &StreamCtx<'a>, s: &'a Value, key: &str) -> iced::Element
         format!("{args_summary} · {result_summary}")
     };
     let (status_icon, status_color) = match status {
-        "error" => ("circle-x", pal::DANGER),
-        "done" => ("check", pal::SUCCESS),
-        _ => ("loader", pal::TEXT_MUTED),
+        "error" => ("circle-x", pal::danger()),
+        "done" => ("check", pal::success()),
+        _ => ("loader", pal::text_muted()),
     };
     details_block(
         ctx,
@@ -443,7 +443,7 @@ fn tool_block<'a>(ctx: &StreamCtx<'a>, s: &'a Value, key: &str) -> iced::Element
                 icon(
                     atelyx_core::ai::tools::tool_icon(&name),
                     12.0 * ctx.scale,
-                    pal::TEXT_MUTED,
+                    pal::text_muted(),
                 ),
                 icon(status_icon, 11.0 * ctx.scale, status_color),
             ],
@@ -494,7 +494,7 @@ fn summary_slot(summary: String, size: f32, mono: bool) -> iced::Element<'static
         container(
             text(clipped)
                 .size(size)
-                .color(pal::TEXT_MUTED)
+                .color(pal::text_muted())
                 .font(font)
                 .wrapping(Wrapping::None),
         )
@@ -527,7 +527,7 @@ fn details_block<'a>(
     let mut head = row![icon(
         if open { "chevron-down" } else { "chevron-right" },
         12.0 * s,
-        pal::TEXT_MUTED
+        pal::text_muted()
     )]
     .spacing(6.0 * s)
     .align_y(iced::alignment::Vertical::Center);
@@ -537,7 +537,7 @@ fn details_block<'a>(
     head = head.push(
         text(title)
             .size(pal::fs_micro() * s)
-            .color(pal::TEXT_SECONDARY)
+            .color(pal::text_secondary())
             .wrapping(Wrapping::None),
     );
     if !summary.is_empty() {
@@ -567,7 +567,7 @@ fn details_block<'a>(
                     container(
                         text(body.to_string())
                             .size(pal::fs_micro() * s)
-                            .color(pal::TEXT_SECONDARY),
+                            .color(pal::text_secondary()),
                     )
                     .width(Length::Fill)
                     .padding(Padding::ZERO.vertical(6.0 * s)),
@@ -580,7 +580,7 @@ fn details_block<'a>(
                 container(
                     text(empty_hint.to_string())
                         .size(pal::fs_micro() * s)
-                        .color(pal::TEXT_MUTED),
+                        .color(pal::text_muted()),
                 )
                 .padding(Padding::ZERO.vertical(6.0 * s)),
             );
@@ -590,11 +590,11 @@ fn details_block<'a>(
     container(col)
         .width(Length::Fill)
         .style(|_| container::Style {
-            background: Some(pal::BG_SUNKEN.into()),
+            background: Some(pal::bg_sunken().into()),
             border: border::Border {
                 width: 0.5,
                 radius: pal::RADIUS_SM.into(),
-                color: pal::BORDER,
+                color: pal::border(),
             },
             ..Default::default()
         })
@@ -616,7 +616,7 @@ fn plain_body<'a>(ctx: &StreamCtx<'a>, source: &'a str, scope: u64) -> iced::Ele
     if !ctx.selectable {
         return text(source.to_string())
             .size(pal::fs_body() * ctx.scale)
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .into();
     }
     let scope =
@@ -627,7 +627,7 @@ fn plain_body<'a>(ctx: &StreamCtx<'a>, source: &'a str, scope: u64) -> iced::Ele
     )
     .size(pal::fs_body() * ctx.scale)
     .line_height(PLAIN_LINE_HEIGHT)
-    .color_maybe(Some(pal::TEXT_PRIMARY))
+    .color_maybe(Some(pal::text_primary()))
     .width(Length::Shrink)
     .chat_selection(scope, ctx.selection)
     .into()
@@ -668,7 +668,7 @@ fn doc_by_key<'a>(
         }
         None => text(source.to_string())
             .size(pal::fs_body() * ctx.scale)
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .into(),
     }
 }

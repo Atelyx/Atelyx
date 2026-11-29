@@ -22,7 +22,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
             Message::ContentWidthInput,
             Message::ContentWidthCommit,
         ),
-        text("0 = 不限").size(pal::fs_micro()).color(pal::TEXT_MUTED),
+        text("0 = 不限").size(pal::fs_micro()).color(pal::text_muted()),
     ]
     .spacing(6)
     .align_y(iced::alignment::Vertical::Center);

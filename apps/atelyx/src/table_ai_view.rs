@@ -52,10 +52,10 @@ fn config_card<'a>(
     let close = Message::Ui(crate::ui::UiMsg::PopupClose { window });
     let header = container(
         row![
-            icon("bot", 14.0, pal::TEXT_SECONDARY),
+            icon("bot", 14.0, pal::text_secondary()),
             text(format!("AI 字段 · {}", field.name))
                 .size(pal::fs_body())
-                .color(pal::TEXT_PRIMARY)
+                .color(pal::text_primary())
                 .font(crate::ui::bold()),
             space().width(Length::Fill),
             controls::icon_button("x", 14.0, 26.0, controls::Variant::Ghost, Some(close.clone()), None),
@@ -122,7 +122,7 @@ fn config_card<'a>(
             ),
             text(ref_hint)
                 .size(pal::fs_micro())
-                .color(if ref_names.is_empty() { pal::TEXT_SECONDARY } else { pal::TEXT_MUTED }),
+                .color(if ref_names.is_empty() { pal::text_secondary() } else { pal::text_muted() }),
         ]
         .spacing(10)
         .align_y(alignment::Vertical::Center),
@@ -139,7 +139,7 @@ fn config_card<'a>(
             row![
                 text(model_label(app, draft))
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY)
+                    .color(pal::text_secondary())
                     .width(Length::Fill),
                 controls::btn(
                     if draft.show_models { "收起" } else { "更换" },
@@ -178,7 +178,7 @@ fn config_card<'a>(
     let save = (!read_only).then_some(Message::Table(tv::TableMsg::AiSaveConfig));
     let ro_hint: Element<'static, Message> = text("只读身份，无法保存 AI 字段配置")
         .size(pal::fs_micro())
-        .color(pal::TEXT_MUTED)
+        .color(pal::text_muted())
         .into();
     let footer = container(
         row![
@@ -212,8 +212,8 @@ fn config_card<'a>(
         .width(Length::Fixed(MODAL_WIDTH.min((viewport.width - 32.0).max(280.0))))
         .height(Length::Fixed(card_h))
         .style(|_t| container::Style {
-            background: Some(pal::BG_OVERLAY.into()),
-            border: Border { color: pal::BORDER, width: 1.0, radius: pal::RADIUS_MD.into() },
+            background: Some(pal::bg_overlay().into()),
+            border: Border { color: pal::border(), width: 1.0, radius: pal::RADIUS_MD.into() },
             ..container::Style::default()
         })
         .into()
@@ -222,11 +222,11 @@ fn config_card<'a>(
 fn section_label(title: &str, hint: &str) -> Element<'static, Message> {
     let mut block = column![text(title.to_string())
         .size(pal::fs_caption())
-        .color(pal::TEXT_PRIMARY)
+        .color(pal::text_primary())
         .font(crate::ui::bold())]
     .spacing(2);
     if !hint.is_empty() {
-        block = block.push(text(hint.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED));
+        block = block.push(text(hint.to_string()).size(pal::fs_micro()).color(pal::text_muted()));
     }
     block.into()
 }
@@ -248,14 +248,14 @@ fn checkbox_row(label: &str, checked: bool, on_press: Message) -> Element<'stati
                 if checked { controls::CheckState::On } else { controls::CheckState::Off },
                 None
             ),
-            text(label.to_string()).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+            text(label.to_string()).size(pal::fs_caption()).color(pal::text_secondary()),
         ]
         .spacing(8)
         .align_y(alignment::Vertical::Center),
     )
     .padding(Padding::ZERO)
     .style(|_t, status| iced::widget::button::Style {
-        background: matches!(status, iced::widget::button::Status::Hovered).then_some(pal::HOVER.into()),
+        background: matches!(status, iced::widget::button::Status::Hovered).then_some(pal::hover().into()),
         ..Default::default()
     })
     .on_press(on_press)
@@ -269,8 +269,8 @@ fn input_frame<'a>(height: f32, content: Element<'a, Message>) -> Element<'a, Me
         .height(Length::Fixed(height))
         .padding(INPUT_PAD)
         .style(|_t| container::Style {
-            background: Some(pal::BG_SECONDARY.into()),
-            border: Border { color: pal::BORDER, width: 1.0, radius: pal::RADIUS_SM.into() },
+            background: Some(pal::bg_secondary().into()),
+            border: Border { color: pal::border(), width: 1.0, radius: pal::RADIUS_SM.into() },
             ..container::Style::default()
         })
         .into()
@@ -291,9 +291,9 @@ fn multiline_editor<'a>(
         .style(|_t: &Theme, _s| text_editor::Style {
             background: Color::TRANSPARENT.into(),
             border: Border::default(),
-            placeholder: pal::TEXT_MUTED,
-            value: pal::TEXT_PRIMARY,
-            selection: pal::SELECTION,
+            placeholder: pal::text_muted(),
+            value: pal::text_primary(),
+            selection: pal::selection(),
         });
     input_frame(height, editor.into())
 }
@@ -321,7 +321,7 @@ fn note_picker<'a>(app: &'a App, draft: &'a AiDraft) -> Element<'a, Message> {
         list = list.push(
             text("暂无提示词笔记（文件右键「注册为提示词」）")
                 .size(pal::fs_micro())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     for path in &app.prompt_notes {
@@ -335,14 +335,14 @@ fn note_picker<'a>(app: &'a App, draft: &'a AiDraft) -> Element<'a, Message> {
                         None
                     ),
                     text(label).size(pal::fs_caption()).color(if selected {
-                        pal::TEXT_PRIMARY
+                        pal::text_primary()
                     } else {
-                        pal::TEXT_SECONDARY
+                        pal::text_secondary()
                     }),
                     space().width(Length::Fill),
                     text(path.chars().take(40).collect::<String>())
                         .size(pal::fs_micro())
-                        .color(pal::TEXT_MUTED),
+                        .color(pal::text_muted()),
                 ]
                 .spacing(8)
                 .align_y(alignment::Vertical::Center),
@@ -351,7 +351,7 @@ fn note_picker<'a>(app: &'a App, draft: &'a AiDraft) -> Element<'a, Message> {
             .padding(Padding::ZERO.horizontal(8.0).vertical(5.0))
             .style(|_t, status| iced::widget::button::Style {
                 background: matches!(status, iced::widget::button::Status::Hovered)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             })
             .on_press(Message::Table(tv::TableMsg::AiDraftNote(path.clone()))),
@@ -430,7 +430,7 @@ fn model_picker<'a>(app: &'a App, draft: &AiDraft) -> Element<'a, Message> {
         any_model = true;
         list = list.push(
             container(
-                text(provider.name.clone()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                text(provider.name.clone()).size(pal::fs_micro()).color(pal::text_muted()),
             )
             .width(Length::Fill)
             .padding(Padding::ZERO.horizontal(8.0).vertical(3.0)),
@@ -457,7 +457,7 @@ fn model_picker<'a>(app: &'a App, draft: &AiDraft) -> Element<'a, Message> {
         list = list.push(
             text("暂无模型：先在「设置 → AI 设置 → 供应商」添加")
                 .size(pal::fs_micro())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     scroll::v(container(list).padding(4.0)).height(Length::Fixed(PICKER_H)).into()
@@ -473,7 +473,7 @@ fn pick_row(label: String, selected: bool, on_press: Message) -> Element<'static
             ),
             text(label)
                 .size(pal::fs_caption())
-                .color(if selected { pal::TEXT_PRIMARY } else { pal::TEXT_SECONDARY })
+                .color(if selected { pal::text_primary() } else { pal::text_secondary() })
                 .width(Length::Fill),
         ]
         .spacing(8)
@@ -483,7 +483,7 @@ fn pick_row(label: String, selected: bool, on_press: Message) -> Element<'static
     .padding(Padding::ZERO.horizontal(8.0).vertical(5.0))
     .style(|_t, status| iced::widget::button::Style {
         background: matches!(status, iced::widget::button::Status::Hovered)
-            .then_some(pal::HOVER.into()),
+            .then_some(pal::hover().into()),
         ..Default::default()
     })
     .on_press(on_press)
@@ -497,13 +497,13 @@ fn field_picker<'a>(session: &'a tv::TableSession, current: &TableField) -> Elem
             button(
                 text(format!("#{}", field.name))
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY),
+                    .color(pal::text_secondary()),
             )
             .width(Length::Fill)
             .padding(Padding::ZERO.horizontal(8.0).vertical(5.0))
             .style(|_t, status| iced::widget::button::Style {
                 background: matches!(status, iced::widget::button::Status::Hovered)
-                    .then_some(pal::HOVER.into()),
+                    .then_some(pal::hover().into()),
                 ..Default::default()
             })
             .on_press(Message::Table(tv::TableMsg::AiDraftInsert(field.id.clone()))),

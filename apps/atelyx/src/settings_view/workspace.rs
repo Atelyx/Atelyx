@@ -46,7 +46,7 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
         col = col.push(
             text("协作空间下由服务端管理")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     col = col.push(group_head("启动", "", true));

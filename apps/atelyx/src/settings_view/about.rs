@@ -36,7 +36,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
         "项目主页",
         row![text("github.com/Atelyx/Atelyx")
             .size(pal::fs_micro())
-            .color(pal::TEXT_SECONDARY)
+            .color(pal::text_secondary())
             .font(crate::ui::mono())]
             .into(),
         controls::btn(
@@ -72,16 +72,16 @@ fn brand_block(version: &str) -> Element<'static, Message> {
             row![
                 text("Atelyx")
                     .size(pal::fs_h1())
-                    .color(pal::TEXT_PRIMARY)
+                    .color(pal::text_primary())
                     .font(bold()),
-                controls::badge(version, pal::ACCENT_SOFT, pal::ACCENT),
+                controls::badge(version, pal::accent_soft(), pal::accent()),
             ]
             .spacing(10)
             .align_y(Vertical::Center),
             // 换行文本默认占满整行宽，须容器居中而非依赖列的 align_x
             container(text("AI时代下的可无限拓展桌面工作台")
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_SECONDARY))
+                    .color(pal::text_secondary()))
                 .center_x(Length::Fill),
         ]
         .spacing(10)
@@ -102,20 +102,20 @@ fn info_card(
 ) -> Element<'static, Message> {
     controls::card(
         row![
-            container(icon(icon_name, 14.0, pal::ACCENT))
+            container(icon(icon_name, 14.0, pal::accent()))
                 .width(Length::Fixed(30.0))
                 .height(Length::Fixed(30.0))
                 .center_x(Length::Fixed(30.0))
                 .center_y(Length::Fixed(30.0))
                 .style(|_t| iced::widget::container::Style {
-                    background: Some(pal::BG_SUNKEN.into()),
+                    background: Some(pal::bg_sunken().into()),
                     border: iced::border::rounded(pal::RADIUS_SM),
                     ..iced::widget::container::Style::default()
                 }),
             column![
                 text(title)
                     .size(pal::fs_body())
-                    .color(pal::TEXT_PRIMARY)
+                    .color(pal::text_primary())
                     .font(crate::ui::bold()),
                 subline,
             ]
@@ -140,7 +140,7 @@ fn update_subline(app: &App, version: &str) -> Element<'static, Message> {
         }
         update::UpdateState::Ready { version: v, .. } => format!("{v} 已就绪，重启安装生效"),
     };
-    text(label).size(pal::fs_micro()).color(pal::TEXT_SECONDARY).into()
+    text(label).size(pal::fs_micro()).color(pal::text_secondary()).into()
 }
 
 /// 检查更新行的动作按钮（Idle=检查 / Available=下载 / Ready=安装；Checking/Downloading 禁用）。

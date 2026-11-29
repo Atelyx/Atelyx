@@ -30,7 +30,7 @@ pub fn day_detail(app: &App, window: iced::window::Id) -> Element<'static, Messa
         return container(
             text("点选日期查看日程与历史")
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         )
         .width(Length::Fill)
         .center_x(Length::Fill)
@@ -54,7 +54,7 @@ fn section_title(label: &str) -> Element<'static, Message> {
     text(label.to_string())
         .size(pal::fs_caption())
         .font(crate::ui::bold())
-        .color(pal::TEXT_SECONDARY)
+        .color(pal::text_secondary())
         .into()
 }
 
@@ -81,19 +81,19 @@ fn day_history(app: &App, day: i64, window: iced::window::Id) -> Element<'static
         let (h, mi) = atelyx_core::date::local_time_hm(e.ts);
         let summary = e.summary.clone().unwrap_or_default();
         let mut line = row![
-            icon(repohistory_view::kind_icon(e.kind), 12.0, pal::TEXT_MUTED),
-            text(format!("{h:02}:{mi:02}")).size(pal::fs_micro()).color(pal::TEXT_MUTED),
-            text(action).size(pal::fs_micro()).color(pal::TEXT_SECONDARY),
+            icon(repohistory_view::kind_icon(e.kind), 12.0, pal::text_muted()),
+            text(format!("{h:02}:{mi:02}")).size(pal::fs_micro()).color(pal::text_muted()),
+            text(action).size(pal::fs_micro()).color(pal::text_secondary()),
         ]
         .spacing(8);
         // AI 编辑版本：动作后标 AI 徽标（作者名仍是操作者）
         if e.editor.is_some() {
-            line = line.push(controls::badge("AI", pal::ACCENT_SOFT, pal::ACCENT));
+            line = line.push(controls::badge("AI", pal::accent_soft(), pal::accent()));
         }
         line = line
-            .push(text(e.author_name.clone()).size(pal::fs_micro()).color(pal::TEXT_MUTED))
+            .push(text(e.author_name.clone()).size(pal::fs_micro()).color(pal::text_muted()))
             .push(space().width(Length::Fill))
-            .push(text(summary).size(pal::fs_micro()).color(pal::TEXT_MUTED));
+            .push(text(summary).size(pal::fs_micro()).color(pal::text_muted()));
         col = col.push(
             container(
                 button(line)
@@ -160,7 +160,7 @@ fn schedule_row(app: &App, item: &CalendarItem, window: iced::window::Id) -> Ele
             button(
                 text(item.title.clone())
                     .size(pal::fs_caption())
-                    .color(pal::TEXT_PRIMARY),
+                    .color(pal::text_primary()),
             )
             .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
             .style(controls::row_style(false, pal::RADIUS_XS))
@@ -211,16 +211,16 @@ fn schedule_row(app: &App, item: &CalendarItem, window: iced::window::Id) -> Ele
 
 /// 添加行：标题输入（Enter 提交）+ 7 色选择 + 添加按钮。
 fn add_row(app: &App) -> Element<'static, Message> {
-    let selected = app.calendar.draft_color % pal::EVENT_COLORS.len();
+    let selected = app.calendar.draft_color % pal::event_colors().len();
     let mut colors = iced::widget::Row::<Message>::new().spacing(4);
-    for (i, c) in pal::EVENT_COLORS.iter().enumerate() {
+    for (i, c) in pal::event_colors().iter().enumerate() {
         let on = selected == i;
         colors = colors.push(
             button(controls::dot(*c, DOT))
                 .padding(1.0)
                 .style(move |_t, _s| button::Style {
                     border: if on {
-                        border::rounded(pal::RADIUS_XS).width(1.0).color(pal::TEXT_PRIMARY)
+                        border::rounded(pal::RADIUS_XS).width(1.0).color(pal::text_primary())
                     } else {
                         border::rounded(pal::RADIUS_XS)
                     },
@@ -255,6 +255,6 @@ fn add_row(app: &App) -> Element<'static, Message> {
 fn muted(label: &str) -> Element<'static, Message> {
     text(label.to_string())
         .size(pal::fs_micro())
-        .color(pal::TEXT_MUTED)
+        .color(pal::text_muted())
         .into()
 }

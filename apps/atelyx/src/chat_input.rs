@@ -404,7 +404,7 @@ fn build_paragraph(content: &str, size: f32, width: f32, at: Composed) -> Paragr
             continue;
         }
         let span = Span::new(ch.to_string());
-        spans.push(if at.span().contains(&k) { span.color(pal::TEXT_SECONDARY) } else { span });
+        spans.push(if at.span().contains(&k) { span.color(pal::text_secondary()) } else { span });
         k += 1;
     }
     ParagraphT::with_spans(advanced_text::Text {
@@ -757,7 +757,7 @@ impl Widget<Message, Theme, iced::Renderer> for Input<'_> {
                             },
                             ..Quad::default()
                         },
-                        pal::REF_HIGHLIGHT,
+                        pal::ref_highlight(),
                     );
                 }
             }
@@ -775,7 +775,7 @@ impl Widget<Message, Theme, iced::Renderer> for Input<'_> {
                             bounds: Rectangle::new(origin + Vector::new(r.x, r.y), r.size()),
                             ..Quad::default()
                         },
-                        pal::SELECTION,
+                        pal::selection(),
                     );
                 }
             }
@@ -805,7 +805,7 @@ impl Widget<Message, Theme, iced::Renderer> for Input<'_> {
                         wrapping: advanced_text::Wrapping::None,
                     },
                     bounds.position(),
-                    pal::TEXT_MUTED,
+                    pal::text_muted(),
                     bounds,
                 );
             }
@@ -834,7 +834,7 @@ impl Widget<Message, Theme, iced::Renderer> for Input<'_> {
                     ),
                     ..Quad::default()
                 },
-                pal::TEXT_PRIMARY,
+                pal::text_primary(),
             );
         });
 
@@ -858,7 +858,7 @@ impl Widget<Message, Theme, iced::Renderer> for Input<'_> {
                     },
                     ..Quad::default()
                 },
-                pal::BORDER,
+                pal::border(),
             );
         }
     }

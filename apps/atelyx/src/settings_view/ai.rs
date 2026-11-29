@@ -461,15 +461,15 @@ fn sub_tab_bar(app: &App) -> Element<'static, Message> {
 fn read_only_banner() -> Element<'static, Message> {
     container(
         row![
-            icon("info", 13.0, pal::TEXT_MUTED),
-            text("只读身份，无法修改 AI 设置").size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+            icon("info", 13.0, pal::text_muted()),
+            text("只读身份，无法修改 AI 设置").size(pal::fs_caption()).color(pal::text_secondary()),
         ]
         .spacing(6),
     )
     .padding(Padding::ZERO.horizontal(10.0).vertical(6.0))
     .width(Length::Fill)
     .style(|_t| Style {
-        background: Some(pal::BG_TERTIARY.into()),
+        background: Some(pal::bg_tertiary().into()),
         border: border::rounded(pal::RADIUS_SM),
         ..Style::default()
     })
@@ -478,7 +478,7 @@ fn read_only_banner() -> Element<'static, Message> {
 
 /// 只读态的输入替身（form_input 无禁用形态：以纯文本展示当前值）。
 fn value_text(v: &str) -> Element<'static, Message> {
-    container(text(v.to_string()).size(pal::fs_caption()).color(pal::TEXT_SECONDARY))
+    container(text(v.to_string()).size(pal::fs_caption()).color(pal::text_secondary()))
         .width(Length::Fixed(FORM_W))
         .padding(Padding::ZERO.vertical(6.0))
         .into()
@@ -1278,14 +1278,14 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
         list = list.push(
             text(if is_space(app) { "该空间还没有配置模型供应商" } else { "还没有供应商，从下方添加" })
                 .size(pal::fs_caption())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     let mut quick = column![].spacing(2);
     quick = quick.push(
         text("快速添加".to_string())
             .size(pal::fs_micro())
-            .color(pal::TEXT_MUTED),
+            .color(pal::text_muted()),
     );
     for (i, p) in PROVIDER_PRESETS.iter().enumerate() {
         quick = quick.push(quick_add_row(p.name, (!ro).then(|| Message::Ai(AiMsg::ProviderAddPreset(i)))));
@@ -1343,7 +1343,7 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
 
     let body = row![
         left,
-        controls::divider(true, pal::BORDER_SUBTLE, Length::Fill),
+        controls::divider(true, pal::border_subtle(), Length::Fill),
         container(right).width(Length::Fill).height(Length::Fill),
     ]
     .height(Length::Fill);
@@ -1353,7 +1353,7 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
         container(
             text("供应商与模型清单存放在服务端、空间成员共用；API key 默认只存各成员本机密钥链".to_string())
                 .size(pal::fs_caption())
-                .color(if ro { pal::WARNING } else { pal::TEXT_MUTED }),
+                .color(if ro { pal::warning() } else { pal::text_muted() }),
         )
         .width(Length::Fill)
         .into()
@@ -1366,10 +1366,10 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
             .unwrap_or_else(|| app.repo_config.sync_keys.unwrap_or(false));
         row![
             column![
-                text("API key 随仓库保存".to_string()).size(pal::fs_caption()).color(pal::TEXT_PRIMARY),
+                text("API key 随仓库保存".to_string()).size(pal::fs_caption()).color(pal::text_primary()),
                 text("开启后 key 明文写入仓库配置（多设备同步有泄露风险）；关闭则只存本机密钥链".to_string())
                     .size(pal::fs_micro())
-                    .color(pal::TEXT_MUTED),
+                    .color(pal::text_muted()),
             ]
             .spacing(2)
             .width(Length::Fill),
@@ -1398,8 +1398,8 @@ fn is_space(app: &App) -> bool {
 fn quick_add_row(label: &str, on_press: Option<Message>) -> Element<'static, Message> {
     button(
         row![
-            icon("plus", 11.0, pal::TEXT_SECONDARY),
-            text(label.to_string()).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+            icon("plus", 11.0, pal::text_secondary()),
+            text(label.to_string()).size(pal::fs_caption()).color(pal::text_secondary()),
         ]
         .spacing(6)
         .align_y(iced::alignment::Vertical::Center),
@@ -1424,13 +1424,13 @@ fn provider_card(p: &vault::VaultProvider, selected: bool) -> Element<'static, M
             row![
                 text(p.name.clone())
                     .size(pal::fs_caption())
-                    .color(if selected { pal::ACCENT } else { pal::TEXT_PRIMARY })
+                    .color(if selected { pal::accent() } else { pal::text_primary() })
                     .width(Length::Fill),
-                controls::badge(format!("{} 模型", p.models.len()), pal::BG_TERTIARY, pal::TEXT_MUTED),
+                controls::badge(format!("{} 模型", p.models.len()), pal::bg_tertiary(), pal::text_muted()),
             ]
             .spacing(4)
             .align_y(iced::alignment::Vertical::Center),
-            text(host.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text(host.to_string()).size(pal::fs_micro()).color(pal::text_muted()),
         ]
         .spacing(3),
     )
@@ -1441,19 +1441,19 @@ fn provider_card(p: &vault::VaultProvider, selected: bool) -> Element<'static, M
         button::Style {
             background: Some(
                 if selected {
-                    pal::ACCENT_SOFT
+                    pal::accent_soft()
                 } else if hovered {
-                    pal::HOVER
+                    pal::hover()
                 } else {
-                    pal::BG_TERTIARY
+                    pal::bg_tertiary()
                 }
                 .into(),
             ),
-            text_color: pal::TEXT_PRIMARY,
+            text_color: pal::text_primary(),
             border: border::Border {
                 width: if selected { 1.0 } else { 0.5 },
                 radius: pal::RADIUS_MD.into(),
-                color: if selected { pal::ACCENT } else { pal::BORDER },
+                color: if selected { pal::accent() } else { pal::border() },
             },
             ..Default::default()
         }
@@ -1465,7 +1465,7 @@ fn provider_card(p: &vault::VaultProvider, selected: bool) -> Element<'static, M
 /// 表单字段（标签在上、控件在下）。
 fn field(label: impl Into<String>, control: Element<'static, Message>) -> Element<'static, Message> {
     column![
-        text(label.into()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+        text(label.into()).size(pal::fs_micro()).color(pal::text_muted()),
         container(control).width(Length::Fill).padding(Padding::ZERO.top(2.0)),
     ]
     .spacing(0)
@@ -1518,15 +1518,15 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
             row![controls::secret_input("sk-...", &key, FORM_W, |v| Message::Ai(AiMsg::ProviderKey(v)), Message::Ai(AiMsg::ProviderSave)), test_btn]
                 .spacing(8)
                 .align_y(iced::alignment::Vertical::Center),
-            text(hint.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text(hint.to_string()).size(pal::fs_micro()).color(pal::text_muted()),
         ]
         .spacing(4);
         match &app.ai.test_result {
             Some(Ok(ms)) => {
                 key_col = key_col.push(
                     row![
-                        icon("check", 12.0, pal::SUCCESS),
-                        text(format!("连接成功 · {ms}ms")).size(pal::fs_micro()).color(pal::SUCCESS),
+                        icon("check", 12.0, pal::success()),
+                        text(format!("连接成功 · {ms}ms")).size(pal::fs_micro()).color(pal::success()),
                     ]
                     .spacing(4),
                 );
@@ -1534,8 +1534,8 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
             Some(Err(e)) => {
                 key_col = key_col.push(
                     row![
-                        icon("x", 12.0, pal::DANGER),
-                        text(format!("连接失败 · {e}")).size(pal::fs_micro()).color(pal::DANGER),
+                        icon("x", 12.0, pal::danger()),
+                        text(format!("连接失败 · {e}")).size(pal::fs_micro()).color(pal::danger()),
                     ]
                     .spacing(4),
                 );
@@ -1555,15 +1555,15 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
     );
     let mut model_area = column![].spacing(4);
     model_area = model_area.push(
-        row![fetch_btn, text("勾选要使用的模型，可设置昵称".to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED)]
+        row![fetch_btn, text("勾选要使用的模型，可设置昵称".to_string()).size(pal::fs_micro()).color(pal::text_muted())]
             .spacing(10)
             .align_y(iced::alignment::Vertical::Center),
     );
     if let Some(e) = &app.ai.fetch_error {
         model_area = model_area.push(
             row![
-                icon("x", 12.0, pal::DANGER),
-                text(format!("获取失败：{e}")).size(pal::fs_micro()).color(pal::DANGER),
+                icon("x", 12.0, pal::danger()),
+                text(format!("获取失败：{e}")).size(pal::fs_micro()).color(pal::danger()),
             ]
             .spacing(4),
         );
@@ -1583,7 +1583,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
         model_area = model_area.push(
             text("点击「获取模型列表」拉取，或在下方手动添加模型 ID".to_string())
                 .size(pal::fs_micro())
-                .color(pal::TEXT_MUTED),
+                .color(pal::text_muted()),
         );
     }
     for (id, from_server) in &rows {
@@ -1595,12 +1595,12 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
                 (!ro).then(|| Message::Ai(AiMsg::ProviderModelToggle(id.clone()))),
             ));
         } else {
-            row_ctrl = row_ctrl.push(controls::badge("手动", pal::BG_TERTIARY, pal::TEXT_MUTED));
+            row_ctrl = row_ctrl.push(controls::badge("手动", pal::bg_tertiary(), pal::text_muted()));
         }
         row_ctrl = row_ctrl.push(
             text(id.clone())
                 .size(pal::fs_caption())
-                .color(pal::TEXT_PRIMARY)
+                .color(pal::text_primary())
                 .width(Length::Fill),
         );
         if let Some(pos) = sel {
@@ -1628,7 +1628,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
                 .width(Length::Fill)
                 .padding(Padding::new(8.0).vertical(4.0))
                 .style(|_t| Style {
-                    background: Some(pal::BG_SECONDARY.into()),
+                    background: Some(pal::bg_secondary().into()),
                     border: border::rounded(pal::RADIUS_SM),
                     ..Style::default()
                 }),
@@ -1817,7 +1817,7 @@ fn agents_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         ));
     }
     if app.agents.is_empty() {
-        list = list.push(text("暂无 Agent，点「新建」开始").size(pal::fs_caption()).color(pal::TEXT_MUTED));
+        list = list.push(text("暂无 Agent，点「新建」开始").size(pal::fs_caption()).color(pal::text_muted()));
     }
     let new_btn = controls::btn(
         "新建",
@@ -1859,7 +1859,7 @@ fn agents_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         )
         .width(Length::Fixed(LIST_W))
         .height(Length::Fill),
-        controls::divider(true, pal::BORDER_SUBTLE, Length::Fill),
+        controls::divider(true, pal::border_subtle(), Length::Fill),
         container(right).width(Length::Fill).height(Length::Fill),
     ]
     .height(Length::Fill)
@@ -1886,12 +1886,12 @@ fn agent_card(
             row![
                 text(a.name.clone())
                     .size(pal::fs_caption())
-                    .color(if selected { pal::ACCENT } else { pal::TEXT_PRIMARY }),
-                (builtin).then(|| controls::badge("预置", pal::BG_TERTIARY, pal::TEXT_SECONDARY)),
+                    .color(if selected { pal::accent() } else { pal::text_primary() }),
+                (builtin).then(|| controls::badge("预置", pal::bg_tertiary(), pal::text_secondary())),
             ]
             .spacing(6)
             .align_y(iced::alignment::Vertical::Center),
-            text(summary).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text(summary).size(pal::fs_micro()).color(pal::text_muted()),
         ]
         .spacing(2)
         .width(Length::Fill),
@@ -2001,7 +2001,7 @@ fn agent_form(app: &App, a: &vault::AgentConfig, window: iced::window::Id) -> El
     col = col.push(container(actions).width(Length::Fill));
     if builtin {
         col = col.push(container(
-            text("预置 Agent 不可删除").size(pal::fs_micro()).color(pal::TEXT_MUTED),
+            text("预置 Agent 不可删除").size(pal::fs_micro()).color(pal::text_muted()),
         ));
     }
     col.into()
@@ -2032,7 +2032,7 @@ fn tool_category_block<'a>(
         icon(
             if collapsed { "chevron-right" } else { "chevron-down" },
             12.0,
-            pal::TEXT_MUTED
+            pal::text_muted()
         ),
         controls::checkbox(
             state_of(tools, items),
@@ -2040,12 +2040,12 @@ fn tool_category_block<'a>(
         ),
         text(label.to_string())
             .size(pal::fs_caption())
-            .color(pal::TEXT_PRIMARY)
+            .color(pal::text_primary())
             .font(crate::ui::bold()),
         space().width(Length::Fill),
         text(format!("{hit}/{total}"))
             .size(pal::fs_micro())
-            .color(pal::TEXT_MUTED)
+            .color(pal::text_muted())
             .font(crate::ui::mono()),
     ]
     .spacing(6)
@@ -2080,14 +2080,14 @@ fn tool_row<'a>(
     let mut line = row![
         space().width(Length::Fixed(12.0)),
         controls::checkbox(state, None),
-        text(item.label.clone()).size(pal::fs_caption()).color(pal::TEXT_SECONDARY),
+        text(item.label.clone()).size(pal::fs_caption()).color(pal::text_secondary()),
     ]
     .spacing(6)
     .align_y(iced::alignment::Vertical::Center);
     // 读写标记：只读工具不写仓库，写入工具会改内容（金色底提示可写）；插件工具只读性未知不标
     match item.read_only {
-        Some(true) => line = line.push(controls::badge("只读", pal::BG_TERTIARY, pal::TEXT_MUTED)),
-        Some(false) => line = line.push(controls::badge("写入", pal::ACCENT_SOFT, pal::ACCENT)),
+        Some(true) => line = line.push(controls::badge("只读", pal::bg_tertiary(), pal::text_muted())),
+        Some(false) => line = line.push(controls::badge("写入", pal::accent_soft(), pal::accent())),
         None => {}
     }
     if let Some(note) = note {
@@ -2108,7 +2108,7 @@ fn tool_note(app: &App, id: &str) -> Option<Element<'static, Message>> {
     (id == "web_search" && !app.ai.search_ready).then(|| {
         text("（未配置搜索源，联网搜索将失败）")
             .size(pal::fs_micro())
-            .color(pal::TEXT_MUTED)
+            .color(pal::text_muted())
             .into()
     })
 }
@@ -2205,7 +2205,7 @@ fn search_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
                         |v| Message::Ai(AiMsg::SearchTavilyKey(v)),
                         Message::Ai(AiMsg::SearchSave),
                     ),
-                    text(hint.to_string()).size(pal::fs_micro()).color(pal::TEXT_MUTED),
+                    text(hint.to_string()).size(pal::fs_micro()).color(pal::text_muted()),
                 ]
                 .spacing(2),
             )

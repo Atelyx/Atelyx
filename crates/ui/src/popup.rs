@@ -3,7 +3,7 @@
 
 use iced::alignment::{Horizontal, Vertical};
 use iced::widget::{container, mouse_area, opaque, space, stack};
-use iced::{Color, Element, Length, Padding, Point, Rectangle, Size, border, widget::container::Style};
+use iced::{Element, Length, Padding, Point, Rectangle, Size, border, widget::container::Style};
 
 use super::palette as pal;
 use super::{UiHost, UiMsg};
@@ -122,7 +122,7 @@ pub const SHADOW_PAD_BOTTOM: f32 = 14.0;
 /// 弹层覆盖元素（全窗捕获层 + 定位弹层卡）：由调用方作为覆盖子叠在窗口内容之上
 /// （内容恒为 Stack 第 0 子，覆盖显隐不重建内容子树——滚动位置与输入焦点得以保留）。
 ///
-/// 阴影用「外扩容器露出的半透明黑底环」近似（iced 无 box-shadow）；
+/// 阴影用「外扩容器露出的半透明暗底环」近似（iced 无 box-shadow）；
 /// 定位偏移 = 弹层坐标回退外扩量，两处必须同步（见常量）。
 pub fn overlay<'a, M: Clone + 'a>(
     geom: PopupGeom,
@@ -136,8 +136,8 @@ pub fn overlay<'a, M: Clone + 'a>(
         container(content)
             .width(Length::Fixed(geom.w))
             .style(move |_t| Style {
-                background: Some(pal::BG_OVERLAY.into()),
-                border: border::rounded(pal::RADIUS_MD).color(pal::BORDER).width(1.0),
+                background: Some(pal::bg_overlay().into()),
+                border: border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
                 ..Style::default()
             }),
     );
@@ -149,7 +149,7 @@ pub fn overlay<'a, M: Clone + 'a>(
             bottom: SHADOW_PAD_BOTTOM,
         })
         .style(move |_t| Style {
-            background: Some(Color::BLACK.scale_alpha(0.35).into()),
+            background: Some(pal::shadow().into()),
             border: border::rounded(pal::RADIUS_MD + SHADOW_PAD_LEFT),
             ..Style::default()
         });
@@ -172,8 +172,8 @@ pub fn floating<'a, M: Clone + 'a>(geom: PopupGeom, content: Element<'a, M>) -> 
         container(content)
             .width(Length::Fixed(geom.w))
             .style(move |_t| Style {
-                background: Some(pal::BG_OVERLAY.into()),
-                border: border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
+                background: Some(pal::bg_overlay().into()),
+                border: border::rounded(pal::RADIUS_SM).color(pal::border()).width(1.0),
                 ..Style::default()
             }),
     );
@@ -185,7 +185,7 @@ pub fn floating<'a, M: Clone + 'a>(geom: PopupGeom, content: Element<'a, M>) -> 
             bottom: SHADOW_PAD_BOTTOM,
         })
         .style(move |_t| Style {
-            background: Some(Color::BLACK.scale_alpha(0.35).into()),
+            background: Some(pal::shadow().into()),
             border: border::rounded(pal::RADIUS_SM + SHADOW_PAD_LEFT),
             ..Style::default()
         });
@@ -258,7 +258,7 @@ pub fn modal_overlay_with<'a, M: Clone + 'a>(close: M, card: Element<'a, M>) -> 
             .width(Length::Fill)
             .height(Length::Fill)
             .style(|_t| Style {
-                background: Some(pal::SCRIM.into()),
+                background: Some(pal::scrim().into()),
                 ..Style::default()
             }),
     )
@@ -272,7 +272,7 @@ pub fn modal_overlay_with<'a, M: Clone + 'a>(close: M, card: Element<'a, M>) -> 
             bottom: SHADOW_PAD_BOTTOM,
         })
         .style(|_t| Style {
-            background: Some(Color::BLACK.scale_alpha(0.35).into()),
+            background: Some(pal::shadow().into()),
             border: border::rounded(pal::RADIUS_MD + SHADOW_PAD_LEFT),
             ..Style::default()
         });
