@@ -14,6 +14,7 @@ use crate::ui::icon::icon;
 use crate::ui::palette as pal;
 use crate::ui::text;
 use crate::Message;
+use crate::ui::i18n;
 
 /// 灯箱图片四周遮罩边距（px；点击遮罩关闭的命中区）。
 const MARGIN: f32 = 48.0;
@@ -236,7 +237,7 @@ pub fn overlay<'a>(spec: Spec<'a>) -> Element<'a, Message> {
     if let Some(error) = spec.error {
         // 原图按需读取失败：继续显示已就绪的缩略图，同时给出可读状态
         let badge = container(
-            text(format!("原图读取失败：{error}"))
+            text(i18n::fmt("原图读取失败：{error}", &[("error", &error.to_string())]))
                 .size(pal::fs_micro())
                 .color(pal::text_secondary()),
         )
@@ -475,7 +476,7 @@ pub async fn read_bytes(repo: Repo, rel: String) -> Result<Vec<u8>, String> {
         }
         Repo::Local(root) => tokio::task::spawn_blocking(move || {
             let path = atelyx_core::vault::safe_join(&root, &rel, false)?;
-            std::fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))
+            std::fs::read(&path).map_err(|e| i18n::fmt("读取图片失败：{e}", &[("e", &e.to_string())]))
         })
         .await
         .map_err(|e| e.to_string())?,
@@ -489,7 +490,7 @@ pub fn save_download(rel: &str, bytes: &[u8]) -> Result<PathBuf, String> {
         Some(rest) => {
             let ext = rest.split(';').next().unwrap_or("png");
             let ext = if ext == "jpeg" { "jpg" } else { ext };
-            format!("图片.{ext}")
+            i18n::fmt("图片.{ext}", &[("ext", &ext.to_string())])
         }
         None => std::path::Path::new(rel)
             .file_name()

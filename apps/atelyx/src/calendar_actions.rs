@@ -13,6 +13,7 @@ use crate::space_actions;
 use crate::ui::notify::Level as NoticeLevel;
 use crate::ui::palette as pal;
 use crate::{App, Message, RepoKind, layout_view};
+use crate::ui::i18n;
 
 /// 空间模式日程的团队 meta 键（服务端 meta 端点键名，值 = 与本地同构的日程 JSON）。
 pub const META_KEY: &str = "calendar";
@@ -517,7 +518,7 @@ fn on_loaded(
         }
         Err(e) => {
             app.calendar.ready = true;
-            app.notify(NoticeLevel::Error, format!("读取日程失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("读取日程失败：{e}", &[("e", &e.to_string())]));
         }
     }
     Task::none()
@@ -541,7 +542,7 @@ fn on_committed(app: &mut App, gen: u64, rev: u64, result: Result<Vec<CalendarIt
         Err(e) => {
             app.calendar.space_writing = false;
             app.calendar.pending_ops.clear();
-            app.notify(NoticeLevel::Error, format!("日程保存失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("日程保存失败：{e}", &[("e", &e.to_string())]));
             reload(app)
         }
     }
@@ -560,7 +561,7 @@ fn on_activity(
         Ok(counts) => app.calendar.activity = Some(Ok(counts)),
         Err(e) => {
             // 缓存 Err 停止周期重试（防 800ms tick 刷屏），失效后由 tick 重扫
-            app.notify(NoticeLevel::Error, format!("活动统计失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("活动统计失败：{e}", &[("e", &e.to_string())]));
             app.calendar.activity = Some(Err(e));
         }
     }

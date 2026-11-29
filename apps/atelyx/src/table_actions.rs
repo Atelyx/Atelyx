@@ -19,6 +19,7 @@ use atelyx_core::vault::TableFile;
 use iced::widget::text_editor;
 
 use crate::ui::notify::Level as NoticeLevel;
+use crate::ui::i18n;
 
 /// 选区变更广播：无订阅者时不做差分（载荷要克隆路径与协作者名单）。
 /// 调用点在壳的 update 收口，每条消息处理后比较一次（本地操作、协作远端变化、远端超时剔除、
@@ -219,7 +220,7 @@ fn on_load(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
         tv::TableMsg::ImagesPicked { row_id, field_id, files } => import_images(app, row_id, field_id, files),
         tv::TableMsg::ImagesWritten { row_id, field_id, rels, failed } => {
             if failed > 0 {
-                app.notify(NoticeLevel::Warning, format!("有 {failed} 张图片写入失败"));
+                app.notify(NoticeLevel::Warning, i18n::fmt("有 {failed} 张图片写入失败", &[("failed", &failed.to_string())]));
             }
             if rels.is_empty() {
                 return Task::none();
@@ -246,7 +247,7 @@ fn on_load(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             Task::none()
         }
         tv::TableMsg::ImageDropFailed(reason) => {
-            app.notify(NoticeLevel::Warning, format!("图片未添加：{reason}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("图片未添加：{reason}", &[("reason", &reason.to_string())]));
             Task::none()
         }
         tv::TableMsg::ImageLoaded { rel, fp, result } => {
@@ -326,13 +327,13 @@ fn on_load(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
         tv::TableMsg::ExportPathPicked(path) => export_xlsx(app, path),
         tv::TableMsg::Exported(result) => {
             match result {
-                Ok(0) => app.notify(NoticeLevel::Success, "已导出 xlsx"),
+                Ok(0) => app.notify(NoticeLevel::Success, i18n::t("已导出 xlsx")),
                 Ok(n) => app.notify(
                     NoticeLevel::Warning,
                     if matches!(app.repo_kind, crate::RepoKind::Space(_)) {
-                        format!("已导出 xlsx（{n} 张图片附件在服务端，未嵌入）")
+                        i18n::fmt("已导出 xlsx（{n} 张图片附件在服务端，未嵌入）", &[("n", &n.to_string())])
                     } else {
-                        format!("已导出 xlsx（{n} 张图片无法嵌入）")
+                        i18n::fmt("已导出 xlsx（{n} 张图片无法嵌入）", &[("n", &n.to_string())])
                     },
                 ),
                 Err(e) => app.notify(NoticeLevel::Error, e),
@@ -427,7 +428,7 @@ fn on_gesture(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
         tv::TableMsg::RetrySave(gen, file) => on_retry_save(app, gen, &file),
         tv::TableMsg::Copied(result) => {
             match result {
-                Ok(()) => app.notify(NoticeLevel::Success, "已复制图片到剪贴板"),
+                Ok(()) => app.notify(NoticeLevel::Success, i18n::t("已复制图片到剪贴板")),
                 Err(e) => app.notify(NoticeLevel::Error, e),
             }
             Task::none()
@@ -723,7 +724,7 @@ fn on_structure(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
                 false
             });
             if blocked {
-                app.notify(NoticeLevel::Warning, "字段名已存在，且改名会让 AI 字段的模板引用歧义");
+                app.notify(NoticeLevel::Warning, i18n::t("字段名已存在，且改名会让 AI 字段的模板引用歧义"));
             }
             app.dismiss_popup();
             Task::none()
@@ -1084,7 +1085,7 @@ fn on_loaded(app: &mut App, gen: u64, file: String, result: Result<TableFile, St
             app.reload_history()
         }
         Err(e) => {
-            app.notify(NoticeLevel::Error, format!("打开表格失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("打开表格失败：{e}", &[("e", &e.to_string())]));
             Task::none()
         }
     }
@@ -1141,7 +1142,7 @@ pub fn submit_table_save(app: &mut App, reason: tv::SaveReason) -> Task<Message>
         Some(tv::SaveAdmission::Queued) => return Task::none(),
         Some(tv::SaveAdmission::Deferred) => {
             if matches!(reason, tv::SaveReason::Manual) {
-                app.notify(NoticeLevel::Info, "正在写入，完成后自动保存新改动");
+                app.notify(NoticeLevel::Info, i18n::t("正在写入，完成后自动保存新改动"));
             }
             return Task::none();
         }
@@ -1279,7 +1280,7 @@ pub(crate) fn on_saved(
                 match serde_json::to_string(&frozen) {
                     Ok(content) => task = task.chain(record_table_history(app, content)),
                     // 序列化失败：宁缺版本也不把空串写入历史（结构体序列化失败为极端异常）
-                    Err(e) => app.notify(NoticeLevel::Error, format!("历史版本记录失败：{e}")),
+                    Err(e) => app.notify(NoticeLevel::Error, i18n::fmt("历史版本记录失败：{e}", &[("e", &e.to_string())])),
                 }
             }
             // 守卫先放回：收尾可能立刻补发一笔 Flush，那一笔要在本会话的守卫上登记在途
@@ -1364,13 +1365,13 @@ fn plugin_set_cell(
             return Err("未打开表格，无法写入".to_string());
         };
         let Some(field) = session.data.fields.iter().find(|f| f.id == field_id) else {
-            return Err(format!("字段不存在：{field_id}"));
+            return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", &field_id.to_string())]));
         };
         if field.field_type == "ai" {
             return Err(format!("字段「{}」是 AI 字段，不能直接写入", field.name));
         }
         if !session.data.rows.iter().any(|r| r.id == row_id) {
-            return Err(format!("行不存在：{row_id}"));
+            return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));
         }
     }
     let next = (!value.is_null()).then_some(value);
@@ -1397,10 +1398,10 @@ fn plugin_set_cell_image(
         return Err("未打开表格，无法写入".to_string());
     };
     let Some(field) = session.data.fields.iter().find(|f| f.id == field_id) else {
-        return Err(format!("字段不存在：{field_id}"));
+        return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", &field_id.to_string())]));
     };
     if field.field_type != "image" {
-        return Err(format!("字段不是图片类型：{field_id}"));
+        return Err(i18n::fmt("字段不是图片类型：{field_id}", &[("field_id", &field_id.to_string())]));
     }
     let mut value = serde_json::json!({ "images": images });
     if let Some(display) = display {
@@ -1428,7 +1429,7 @@ fn plugin_remove_row(app: &mut App, row_id: &str) -> Result<(), String> {
             return Err("未打开表格，无法删除行".to_string());
         };
         if !session.data.rows.iter().any(|r| r.id == row_id) {
-            return Err(format!("行不存在：{row_id}"));
+            return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));
         }
     }
     mutate_table(app, |s| {
@@ -1448,7 +1449,7 @@ fn plugin_select_row(app: &mut App, row_id: &str) -> Result<(), String> {
         return Err("未打开表格，无法选中行".to_string());
     };
     let Some(index) = session.data.rows.iter().position(|r| r.id == row_id) else {
-        return Err(format!("行不存在：{row_id}"));
+        return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));
     };
     session.view.selection = Some(ops::TableSelection::Row(row_id.to_string()));
     let target = scroll_target_for_row(session, index);
@@ -2625,7 +2626,7 @@ fn on_copy(app: &mut App, cut: bool) -> Task<Message> {
 /// 剪切回读结论落地：回读一致且选区未移动才清内容，否则保留并提示。
 fn on_cut_verified(app: &mut App, landed: bool, selection: ops::TableSelection) -> Task<Message> {
     if !landed {
-        app.notify(NoticeLevel::Warning, "剪贴板被占用，未剪切（内容已保留）");
+        app.notify(NoticeLevel::Warning, i18n::t("剪贴板被占用，未剪切（内容已保留）"));
         return Task::none();
     }
     // 回执前用户已换了选区：此刻清空会删掉另一处内容
@@ -2847,14 +2848,14 @@ fn import_images(app: &mut App, row_id: String, field_id: String, files: Vec<(St
     }
     if jobs.is_empty() {
         if skipped > 0 {
-            app.notify(NoticeLevel::Warning, format!("有 {skipped} 个文件未导入"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("有 {skipped} 个文件未导入", &[("skipped", &skipped.to_string())]));
         }
         return Task::none();
     }
     if matches!(app.repo_kind, crate::RepoKind::Space(_)) {
         let Some(session) = space_actions::session_of(app) else { return Task::none() };
         if !session.role.can_write() {
-            app.notify(NoticeLevel::Warning, "只读身份，无法上传图片");
+            app.notify(NoticeLevel::Warning, i18n::t("只读身份，无法上传图片"));
             return Task::none();
         }
         let client = session.client;
@@ -3005,7 +3006,7 @@ pub(crate) fn import_os_drop(
     Some(Task::perform(
         async move {
             tokio::task::spawn_blocking(move || {
-                std::fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))
+                std::fs::read(&path).map_err(|e| i18n::fmt("读取图片失败：{e}", &[("e", &e.to_string())]))
             })
             .await
             .map_err(|e| e.to_string())?
@@ -3060,7 +3061,7 @@ pub(crate) fn import_dragged_image(
         async move {
             tokio::task::spawn_blocking(move || {
                 let path = vault::safe_join(&root, &rel, false)?;
-                std::fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))
+                std::fs::read(&path).map_err(|e| i18n::fmt("读取图片失败：{e}", &[("e", &e.to_string())]))
             })
             .await
             .map_err(|e| e.to_string())?
@@ -3187,7 +3188,7 @@ fn load_lightbox_original(app: &mut App) -> Task<Message> {
                         .ok_or_else(|| "图片数据解码失败".to_string())
                 } else {
                     let path = vault::safe_join(&root, &rel, false)?;
-                    std::fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))
+                    std::fs::read(&path).map_err(|e| i18n::fmt("读取图片失败：{e}", &[("e", &e.to_string())]))
                 }
             })
             .await

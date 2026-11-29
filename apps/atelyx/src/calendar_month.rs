@@ -16,6 +16,7 @@ use crate::ui::palette as pal;
 use crate::ui::text;
 use crate::ui::text::ellipsize_estimated;
 use crate::{App, Message};
+use crate::ui::i18n;
 
 /// 月视图格子高度（日号 + 两条日程条目块的最小内容高，留 2px 余量）。
 const DAY_CELL_H: f32 = 64.0;
@@ -128,7 +129,7 @@ fn day_cell(
     }
     if extra > 0 {
         // 溢出条目不可见：悬停「+N」提示被隐藏的日程数
-        let label = format!("还有 {extra} 条日程");
+        let label = i18n::fmt("还有 {extra} 条日程", &[("extra", &extra.to_string())]);
         body = body.push(crate::hover_tip::with_tip(
             mouse_area(
                 text(format!("+{extra}"))

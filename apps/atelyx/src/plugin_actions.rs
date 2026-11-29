@@ -18,6 +18,7 @@ use atelyx_core::plugin_runtime::{
 
 use crate::registry::{Registry, Snapshot};
 use crate::{App, Message};
+use crate::ui::i18n;
 
 /// 壳侧插件视图 kind 前缀（原生视图词汇不被插件占用；插件 id 与贡献 id 都不含 `:`）。
 const KIND_PREFIX: &str = "plugin:";
@@ -550,7 +551,7 @@ pub fn on_window_close(app: &mut App, request_id: u64, plugin_id: String, window
         }
         None => {
             app.plugins
-                .resolve_ui_call(request_id, Err(format!("窗口未打开：{window_key}")));
+                .resolve_ui_call(request_id, Err(i18n::fmt("窗口未打开：{window_key}", &[("window_key", &window_key.to_string())])));
             Task::none()
         }
     }
@@ -634,7 +635,7 @@ pub fn on_window_update(
 pub fn on_window_show(app: &mut App, request_id: u64, plugin_id: String, window_key: String) -> Task<Message> {
     let Some(os_id) = live_plugin_window(app, &plugin_id, &window_key) else {
         app.plugins
-            .resolve_ui_call(request_id, Err(format!("窗口未打开：{window_key}")));
+            .resolve_ui_call(request_id, Err(i18n::fmt("窗口未打开：{window_key}", &[("window_key", &window_key.to_string())])));
         return Task::none();
     };
     app.plugins.resolve_ui_call(request_id, Ok(()));
@@ -645,7 +646,7 @@ pub fn on_window_show(app: &mut App, request_id: u64, plugin_id: String, window_
 pub fn on_window_minimize(app: &mut App, request_id: u64, plugin_id: String, window_key: String) -> Task<Message> {
     let Some(os_id) = live_plugin_window(app, &plugin_id, &window_key) else {
         app.plugins
-            .resolve_ui_call(request_id, Err(format!("窗口未打开：{window_key}")));
+            .resolve_ui_call(request_id, Err(i18n::fmt("窗口未打开：{window_key}", &[("window_key", &window_key.to_string())])));
         return Task::none();
     };
     app.plugins.resolve_ui_call(request_id, Ok(()));
@@ -661,7 +662,7 @@ pub fn on_window_toggle_maximize(
 ) -> Task<Message> {
     let Some(os_id) = live_plugin_window(app, &plugin_id, &window_key) else {
         app.plugins
-            .resolve_ui_call(request_id, Err(format!("窗口未打开：{window_key}")));
+            .resolve_ui_call(request_id, Err(i18n::fmt("窗口未打开：{window_key}", &[("window_key", &window_key.to_string())])));
         return Task::none();
     };
     app.plugins.resolve_ui_call(request_id, Ok(()));
@@ -813,14 +814,14 @@ pub fn open_doc(app: &mut App, rel: &str) -> Task<Message> {
     let Some((plugin_id, reg, candidates)) = doc_type_for_extension(app, &extension) else {
         app.notify(
             crate::ui::notify::Level::Error,
-            format!("没有插件注册 .{extension} 文档类型"),
+            i18n::fmt("没有插件注册 .{extension} 文档类型", &[("extension", &extension.to_string())]),
         );
         return Task::none();
     };
     if candidates > 1 {
         app.notify(
             crate::ui::notify::Level::Info,
-            format!(".{extension} 由多个插件注册，已用 {plugin_id} 打开"),
+            i18n::fmt(".{extension} 由多个插件注册，已用 {plugin_id} 打开", &[("extension", &extension.to_string()), ("plugin_id", &plugin_id.to_string())]),
         );
     }
     // 换文件即换实例：旧实例先通知关闭（同插件同贡献时插件可按路径自辨，无需重建面）

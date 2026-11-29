@@ -13,6 +13,8 @@ use crate::{App, Message};
 
 /// 字体族下拉触发钮宽（族名长短不一，给足一屏可读宽度）。
 const TRIGGER_W: f32 = 200.0;
+/// 语言下拉触发钮宽（容纳「繁體中文」「한국어」等自书语言名）。
+const LANGUAGE_TRIGGER_W: f32 = 200.0;
 
 pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     let font_draft = app
@@ -35,14 +37,10 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     col = col.push(setting_row(
         "界面语言",
         "界面文字的显示语言；跟随系统按系统语言自动选择",
-        controls::segmented_tabs(
-            &[
-                ("auto", i18n::LanguagePreference::Auto.label()),
-                ("zh", i18n::LanguagePreference::Zh.label()),
-                ("en", i18n::LanguagePreference::En.label()),
-            ],
-            i18n::preference().key(),
-            |id| Message::LanguageSet(i18n::LanguagePreference::parse(id)),
+        controls::dropdown_trigger(
+            i18n::preference().label(),
+            LANGUAGE_TRIGGER_W,
+            Some(open_popup(app, window, PopupState::LanguageMenu)),
         ),
     ));
     col = col.push(setting_row(

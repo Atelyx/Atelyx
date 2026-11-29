@@ -12,6 +12,7 @@ use crate::ui::text;
 use crate::{App, Message};
 
 use super::common::popup_hint;
+use crate::ui::i18n;
 
 pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuEntry<'a, Message>)> {
     match state {
@@ -35,8 +36,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "反转方向",
+                    MenuEntry::action_icon(i18n::t("反转方向"),
                         "refresh",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::ReverseEdge {
                             edge: edge_id.clone(),
@@ -45,8 +45,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 ),
                 (
                     2,
-                    MenuEntry::danger(
-                        "删除连线",
+                    MenuEntry::danger(i18n::t("删除连线"),
                         "bin",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteEdge {
                             edge: edge_id.clone(),
@@ -62,14 +61,13 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 .and_then(|s| s.data.nodes.iter().find(|n| &n.id == node_id));
             let mut entries = vec![(
                 0,
-                MenuEntry::action_icon("复制", "copy", canvas_menu(crate::canvas_view::CanvasMenuAction::CopySelection)),
+                MenuEntry::action_icon(i18n::t("复制"), "copy", canvas_menu(crate::canvas_view::CanvasMenuAction::CopySelection)),
             )];
             match node.map(|n| n.node_type.as_str()) {
                 Some("conversation") => {
                     entries.push((
                         0,
-                        MenuEntry::action_icon(
-                            "在 AI 面板打开",
+                        MenuEntry::action_icon(i18n::t("在 AI 面板打开"),
                             "message-square",
                             canvas_menu(crate::canvas_view::CanvasMenuAction::OpenInPanel(node_id.clone())),
                         ),
@@ -77,20 +75,18 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 }
                 Some("text") => {
                     if let Some(rel) = node.and_then(|n| n.data.get("file")).and_then(Value::as_str) {
-                        entries.push((0, MenuEntry::action_icon("打开笔记", "external-link", Message::OpenFile(rel.to_string()))));
+                        entries.push((0, MenuEntry::action_icon(i18n::t("打开笔记"), "external-link", Message::OpenFile(rel.to_string()))));
                     } else {
                         entries.push((
                             0,
-                            MenuEntry::action_icon(
-                                "编辑文本卡",
+                            MenuEntry::action_icon(i18n::t("编辑文本卡"),
                                 "pencil",
                                 canvas_menu(crate::canvas_view::CanvasMenuAction::EditTextCard { node: node_id.clone() }),
                             ),
                         ));
                         entries.push((
                             0,
-                            MenuEntry::action_icon(
-                                "保存为笔记…",
+                            MenuEntry::action_icon(i18n::t("保存为笔记…"),
                                 "file-plus",
                                 canvas_menu(crate::canvas_view::CanvasMenuAction::SaveAsNote { node: node_id.clone() }),
                             ),
@@ -99,7 +95,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 }
                 Some("table") => {
                     if let Some(rel) = node.and_then(|n| n.data.get("file")).and_then(Value::as_str) {
-                        entries.push((0, MenuEntry::action_icon("打开表格", "external-link", Message::OpenFile(rel.to_string()))));
+                        entries.push((0, MenuEntry::action_icon(i18n::t("打开表格"), "external-link", Message::OpenFile(rel.to_string()))));
                     }
                 }
                 _ => {}
@@ -111,7 +107,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                     .and_then(Value::as_str)
                     .and_then(|s| s.parse::<usize>().ok())
                     .unwrap_or(0);
-                entries.push((0, MenuEntry::Submenu { label: "颜色".into(), icon: Some("palette".into()), disabled: false, pane: 1 }));
+                entries.push((0, MenuEntry::Submenu { label: i18n::t("颜色").to_string(), icon: Some("palette".into()), disabled: false, pane: 1 }));
                 for (i, color) in pal::canvas_group_colors().iter().enumerate() {
                     let idx = i + 1;
                     entries.push(color_row(
@@ -124,7 +120,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
             }
             entries.push((
                 2,
-                MenuEntry::danger("删除", "bin", canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteSelection)),
+                MenuEntry::danger(i18n::t("删除"), "bin", canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteSelection)),
             ));
             entries
         }
@@ -146,7 +142,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 (
                     0,
                     MenuEntry::Submenu {
-                        label: "颜色".into(),
+                        label: i18n::t("颜色").to_string(),
                         icon: Some("palette".into()),
                         disabled: false,
                         pane: 1,
@@ -154,8 +150,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "重命名",
+                    MenuEntry::action_icon(i18n::t("重命名"),
                         "pencil",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::GroupRenameStart { node: node_id.clone() }),
                     ),
@@ -171,7 +166,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 (
                     2,
                     // 删组只删容器：成员卡保留（成员判定是空间关系）
-                    MenuEntry::danger("删除分组", "bin", canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteSelection)),
+                    MenuEntry::danger(i18n::t("删除分组"), "bin", canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteSelection)),
                 ),
             ];
             // 颜色子面板（pane 1）：色板行 + 当前色角标
@@ -189,27 +184,25 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
         PopupState::CanvasMultiMenu => vec![
             (
                 0,
-                MenuEntry::action_icon("复制", "copy", canvas_menu(crate::canvas_view::CanvasMenuAction::CopySelection)),
+                MenuEntry::action_icon(i18n::t("复制"), "copy", canvas_menu(crate::canvas_view::CanvasMenuAction::CopySelection)),
             ),
             (
                 0,
-                MenuEntry::action_icon(
-                    "创建分组",
+                MenuEntry::action_icon(i18n::t("创建分组"),
                     "layers",
                     canvas_menu(crate::canvas_view::CanvasMenuAction::CreateGroupFromSelection),
                 ),
             ),
             (
                 2,
-                MenuEntry::danger("删除", "bin", canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteSelection)),
+                MenuEntry::danger(i18n::t("删除"), "bin", canvas_menu(crate::canvas_view::CanvasMenuAction::DeleteSelection)),
             ),
         ],
         PopupState::CanvasBlankMenu { x, y } => {
             let mut entries = vec![
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "新建对话卡",
+                    MenuEntry::action_icon(i18n::t("新建对话卡"),
                         "message-square",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::CreateConversationAt {
                             x: *x,
@@ -219,8 +212,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "新建文本卡",
+                    MenuEntry::action_icon(i18n::t("新建文本卡"),
                         "align-left",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::CreateTextAt {
                             x: *x,
@@ -230,8 +222,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "新建分组",
+                    MenuEntry::action_icon(i18n::t("新建分组"),
                         "layers",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::CreateGroupAt { x: *x, y: *y }),
                     ),
@@ -241,8 +232,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
             if app.canvas.as_ref().is_some_and(|s| !s.view.selection.is_empty()) {
                 entries.push((
                     0,
-                    MenuEntry::action_icon(
-                        "复制",
+                    MenuEntry::action_icon(i18n::t("复制"),
                         "copy",
                         canvas_menu(crate::canvas_view::CanvasMenuAction::CopySelection),
                     ),
@@ -250,8 +240,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
             }
             entries.push((
                 0,
-                MenuEntry::action_icon(
-                    "粘贴",
+                MenuEntry::action_icon(i18n::t("粘贴"),
                     "clipboard-paste",
                     canvas_menu(crate::canvas_view::CanvasMenuAction::Paste),
                 ),
@@ -278,8 +267,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 (0, MenuEntry::Custom(canvas_rename_input(&draft), 30.0)),
                 (
                     0,
-                    MenuEntry::action(
-                        "重命名",
+                    MenuEntry::action(i18n::t("重命名"),
                         canvas_menu(crate::canvas_view::CanvasMenuAction::GroupRenameCommit {
                             node: node_id.clone(),
                             name: draft,
@@ -332,9 +320,9 @@ fn color_row(
         ..Default::default()
     });
     let label = if index == current {
-        format!("色 {index}（当前）")
+        i18n::fmt("色 {index}（当前）", &[("index", &index.to_string())])
     } else {
-        format!("色 {index}")
+        i18n::fmt("色 {index}", &[("index", &index.to_string())])
     };
     (
         1,

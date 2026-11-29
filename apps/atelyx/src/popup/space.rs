@@ -11,6 +11,7 @@ use crate::ui::menu::MenuEntry;
 use crate::ui::palette as pal;
 use crate::ui::{mono, text};
 use crate::{App, Message};
+use crate::ui::i18n;
 
 pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window::Id) -> Vec<(usize, MenuEntry<'a, Message>)> {
     match state {
@@ -20,7 +21,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             (
                 0,
                 MenuEntry::Custom(
-                    space_form_input("空间名", &app.space_form.name.clone(), |v| {
+                    space_form_input(i18n::t("空间名"), &app.space_form.name.clone(), |v| {
                         Message::Space(crate::SpaceMsg::LoginField(crate::SpaceField::Name, v))
                     }, false),
                     30.0,
@@ -28,7 +29,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             ),
             (
                 0,
-                MenuEntry::Custom(space_hint("创建后你将是该空间的拥有者（owner）"), 18.0),
+                MenuEntry::Custom(space_hint(i18n::t("创建后你将是该空间的拥有者（owner）")), 18.0),
             ),
             (
                 0,
@@ -43,7 +44,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             (
                 0,
                 MenuEntry::Custom(
-                    space_form_input("邀请码", &app.space_form.code.clone(), |v| {
+                    space_form_input(i18n::t("邀请码"), &app.space_form.code.clone(), |v| {
                         Message::Space(crate::SpaceMsg::LoginField(crate::SpaceField::Code, v))
                     }, false),
                     30.0,
@@ -71,7 +72,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let mut entries: Vec<(usize, MenuEntry<'static, Message>)> = vec![(
                 0,
                 MenuEntry::Action {
-                    label: "成员管理".into(),
+                    label: i18n::t("成员管理").to_string(),
                     icon: Some("users".into()),
                     danger: false,
                     disabled: !active,
@@ -93,7 +94,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             entries.push((
                 0,
                 MenuEntry::Action {
-                    label: "邀请码".into(),
+                    label: i18n::t("邀请码").to_string(),
                     icon: Some("user-plus".into()),
                     danger: false,
                     disabled: !owner,
@@ -120,7 +121,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             entries.push((
                 0,
                 MenuEntry::Action {
-                    label: "从列表移除".into(),
+                    label: i18n::t("从列表移除").to_string(),
                     icon: Some("x".into()),
                     danger: true,
                     disabled: active,
@@ -189,8 +190,8 @@ fn space_menu_entries(app: &App, window: iced::window::Id) -> Vec<(usize, MenuEn
         ),
     ));
     if app.global.last_identity.is_some() {
-        entries.push((0, MenuEntry::action_icon("创建空间", "plus", space_sub_popup(window, app, PopupState::SpaceCreate))));
-        entries.push((0, MenuEntry::action_icon("邀请码加入", "user-plus", space_sub_popup(window, app, PopupState::SpaceJoin))));
+        entries.push((0, MenuEntry::action_icon(i18n::t("创建空间"), "plus", space_sub_popup(window, app, PopupState::SpaceCreate))));
+        entries.push((0, MenuEntry::action_icon(i18n::t("邀请码加入"), "user-plus", space_sub_popup(window, app, PopupState::SpaceJoin))));
     }
     entries
 }
@@ -206,28 +207,28 @@ fn space_login_entries(
         (
             0,
             MenuEntry::Custom(
-                space_form_input("服务器地址（如 192.168.1.5:11224）", &form.server.clone(), field(crate::SpaceField::Server), false),
+                space_form_input(i18n::t("服务器地址（如 192.168.1.5:11224）"), &form.server.clone(), field(crate::SpaceField::Server), false),
                 30.0,
             ),
         ),
         (
             0,
             MenuEntry::Custom(
-                space_form_input("用户名", &form.username.clone(), field(crate::SpaceField::Username), false),
+                space_form_input(i18n::t("用户名"), &form.username.clone(), field(crate::SpaceField::Username), false),
                 30.0,
             ),
         ),
         (
             0,
             MenuEntry::Custom(
-                space_form_input("密码", &form.password.clone(), field(crate::SpaceField::Password), true),
+                space_form_input(i18n::t("密码"), &form.password.clone(), field(crate::SpaceField::Password), true),
                 30.0,
             ),
         ),
         (
             0,
             MenuEntry::Custom(
-                space_form_input("设备名（可选）", &form.device.clone(), field(crate::SpaceField::Device), false),
+                space_form_input(i18n::t("设备名（可选）"), &form.device.clone(), field(crate::SpaceField::Device), false),
                 30.0,
             ),
         ),
@@ -249,7 +250,7 @@ fn space_login_entries(
         ("没有账号？去注册", true)
     };
     entries.push((0, MenuEntry::action(mode.0, Message::SpaceLoginToggle(mode.1))));
-    entries.push((0, MenuEntry::Custom(space_hint("令牌保存在系统密钥链，不落明文"), 18.0)));
+    entries.push((0, MenuEntry::Custom(space_hint(i18n::t("令牌保存在系统密钥链，不落明文")), 18.0)));
     entries
 }
 
@@ -357,8 +358,7 @@ fn space_members_entries(
                             text(question).size(pal::fs_caption()).color(pal::text_secondary()),
                             space().width(Length::Fill),
                             controls::btn(ok_label, &controls::btn_sm(), variant, Some(ok_msg)),
-                            controls::btn(
-                                "取消",
+                            controls::btn(i18n::t("取消"),
                                 &controls::btn_sm(),
                                 Variant::Ghost,
                                 Some(Message::Space(crate::SpaceMsg::MemberAskCancel)),
@@ -386,8 +386,7 @@ fn space_members_entries(
         if owner && m.role != SpaceRole::Owner {
             let uid = m.user_id.clone();
             row = row
-                .push(controls::btn(
-                    "转让",
+                .push(controls::btn(i18n::t("转让"),
                     &controls::btn_sm(),
                     Variant::Secondary,
                     Some(Message::Space(crate::SpaceMsg::MemberAsk(
@@ -395,8 +394,7 @@ fn space_members_entries(
                         crate::space_actions::MemberConfirm::Transfer,
                     ))),
                 ))
-                .push(controls::btn(
-                    "移除",
+                .push(controls::btn(i18n::t("移除"),
                     &controls::btn_sm(),
                     Variant::Danger,
                     Some(Message::Space(crate::SpaceMsg::MemberAsk(
@@ -425,17 +423,17 @@ fn space_members_entries(
 fn invite_meta_line(info: &atelyx_core::space_client::InviteInfo) -> String {
     use atelyx_core::space_client::SpaceRole;
     let role = match info.role {
-        SpaceRole::Owner => "所有者",
-        SpaceRole::Editor => "编辑者",
-        SpaceRole::Viewer => "只读",
+        SpaceRole::Owner => i18n::t("所有者"),
+        SpaceRole::Editor => i18n::t("编辑者"),
+        SpaceRole::Viewer => i18n::t("只读"),
     };
     let expires = match info.expires_at {
-        None => "永久有效".to_string(),
+        None => i18n::t("永久有效").to_string(),
         Some(secs) => format!("过期于 {}", atelyx_core::date::format_minutes(secs * 1000)),
     };
     let uses = match info.max_uses {
-        None => "不限次数".to_string(),
-        Some(n) => format!("限用 {n} 次"),
+        None => i18n::t("不限次数").to_string(),
+        Some(n) => i18n::fmt("限用 {n} 次", &[("n", &n.to_string())]),
     };
     format!("{role} · {expires} · {uses}")
 }
@@ -445,16 +443,14 @@ fn invite_revoke_row(code: String, confirmed: bool) -> Element<'static, Message>
     if confirmed {
         return container(
             row![
-                text("撤销后该邀请码立即失效").size(pal::fs_micro()).color(pal::text_secondary()),
+                text(i18n::t("撤销后该邀请码立即失效")).size(pal::fs_micro()).color(pal::text_secondary()),
                 space().width(Length::Fill),
-                controls::btn(
-                    "确认撤销",
+                controls::btn(i18n::t("确认撤销"),
                     &controls::btn_sm(),
                     Variant::Danger,
                     Some(Message::Space(crate::SpaceMsg::RevokeInvite(code))),
                 ),
-                controls::btn(
-                    "取消",
+                controls::btn(i18n::t("取消"),
                     &controls::btn_sm(),
                     Variant::Ghost,
                     Some(Message::Space(crate::SpaceMsg::InviteRevokeCancel)),
@@ -468,7 +464,7 @@ fn invite_revoke_row(code: String, confirmed: bool) -> Element<'static, Message>
     }
     container(
         button(
-            text("撤销该邀请码").size(pal::fs_micro()).color(pal::danger()),
+            text(i18n::t("撤销该邀请码")).size(pal::fs_micro()).color(pal::danger()),
         )
         .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
         .style(|_t, status| button::Style {
@@ -493,8 +489,8 @@ fn space_invite_entries(
             0,
             MenuEntry::Submenu {
                 label: format!("角色：{}", match app.space_invite_form.role {
-                    SpaceRole::Owner | SpaceRole::Editor => "编辑者",
-                    SpaceRole::Viewer => "只读",
+                    SpaceRole::Owner | SpaceRole::Editor => i18n::t("编辑者"),
+                    SpaceRole::Viewer => i18n::t("只读"),
                 }),
                 icon: None,
                 disabled: false,
@@ -504,8 +500,7 @@ fn space_invite_entries(
         (
             0,
             MenuEntry::Custom(
-                space_form_input(
-                    "过期小时（空 = 永久有效）",
+                space_form_input(i18n::t("过期小时（空 = 永久有效）"),
                     &app.space_invite_form.hours.clone(),
                     |v| Message::Space(crate::SpaceMsg::LoginField(crate::SpaceField::InviteHours, v)),
                     false,
@@ -516,8 +511,7 @@ fn space_invite_entries(
         (
             0,
             MenuEntry::Custom(
-                space_form_input(
-                    "次数上限（空 = 不限）",
+                space_form_input(i18n::t("次数上限（空 = 不限）"),
                     &app.space_invite_form.uses.clone(),
                     |v| Message::Space(crate::SpaceMsg::LoginField(crate::SpaceField::InviteUses, v)),
                     false,
@@ -583,7 +577,7 @@ fn space_invite_entries(
             .filter(|i| app.space_invite_result.as_ref().is_none_or(|r| r.code != i.code))
             .collect();
         if !rows.is_empty() {
-            entries.push((0, MenuEntry::Group("已有邀请码".into())));
+            entries.push((0, MenuEntry::Group(i18n::t("已有邀请码").into())));
             for info in rows {
                 let confirmed = app.space_invite_confirm.as_deref() == Some(info.code.as_str());
                 entries.push((
@@ -592,16 +586,14 @@ fn space_invite_entries(
                         if confirmed {
                             container(
                                 row![
-                                    text("撤销该邀请码？").size(pal::fs_caption()).color(pal::text_secondary()),
+                                    text(i18n::t("撤销该邀请码？")).size(pal::fs_caption()).color(pal::text_secondary()),
                                     space().width(Length::Fill),
-                                    controls::btn(
-                                        "确认撤销",
+                                    controls::btn(i18n::t("确认撤销"),
                                         &controls::btn_sm(),
                                         Variant::Danger,
                                         Some(Message::Space(crate::SpaceMsg::RevokeInvite(info.code.clone()))),
                                     ),
-                                    controls::btn(
-                                        "取消",
+                                    controls::btn(i18n::t("取消"),
                                         &controls::btn_sm(),
                                         Variant::Ghost,
                                         Some(Message::Space(crate::SpaceMsg::InviteRevokeCancel)),
@@ -621,7 +613,7 @@ fn space_invite_entries(
                                     text(invite_meta_line(info)).size(pal::fs_micro()).color(pal::text_muted()),
                                     space().width(Length::Fill),
                                     button(
-                                        text("撤销").size(pal::fs_micro()).color(pal::danger()),
+                                        text(i18n::t("撤销")).size(pal::fs_micro()).color(pal::danger()),
                                     )
                                     .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                                     .style(|_t, status| button::Style {
@@ -650,7 +642,7 @@ fn space_invite_entries(
     if let Some(err) = &app.space_invites_error {
         entries.push((0, MenuEntry::Custom(popup_error_bar(err), 22.0)));
     } else if app.space_invites_loading && app.space_invites.is_none() {
-        entries.push((0, MenuEntry::Custom(space_hint("加载中…"), 18.0)));
+        entries.push((0, MenuEntry::Custom(space_hint(i18n::t("加载中…")), 18.0)));
     }
 
     // pane 1 = 角色下拉（服务端仅接受 editor / viewer 两档）

@@ -28,19 +28,19 @@ mod sys {
     pub fn set(on: bool) -> Result<(), String> {
         let key = RegKey::predef(HKEY_CURRENT_USER)
             .open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
-            .map_err(|e| format!("打开注册表启动项失败：{e}"))?;
+            .map_err(|e| crate::ui::i18n::fmt("打开注册表启动项失败：{e}", &[("e", &e.to_string())]))?;
         if on {
-            let exe = std::env::current_exe().map_err(|e| format!("定位程序路径失败：{e}"))?;
+            let exe = std::env::current_exe().map_err(|e| crate::ui::i18n::fmt("定位程序路径失败：{e}", &[("e", &e.to_string())]))?;
             // Run 键值按命令行解析，含空格路径必须加引号
             let quoted = format!("\"{}\"", exe.to_string_lossy());
             key.set_value(VALUE_NAME, &quoted)
-                .map_err(|e| format!("写入注册表启动项失败：{e}"))
+                .map_err(|e| crate::ui::i18n::fmt("写入注册表启动项失败：{e}", &[("e", &e.to_string())]))
         } else {
             match key.delete_value(VALUE_NAME) {
                 // 值不存在 = 注销完成（幂等）
                 Ok(()) => Ok(()),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                Err(e) => Err(format!("删除注册表启动项失败：{e}")),
+                Err(e) => Err(crate::ui::i18n::fmt("删除注册表启动项失败：{e}", &[("e", &e.to_string())])),
             }
         }
     }
@@ -68,17 +68,17 @@ mod sys {
                 // 文件不存在 = 注销完成（幂等）
                 Ok(()) => Ok(()),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                Err(e) => Err(format!("删除自启文件失败：{e}")),
+                Err(e) => Err(crate::ui::i18n::fmt("删除自启文件失败：{e}", &[("e", &e.to_string())])),
             };
         }
-        let exe = std::env::current_exe().map_err(|e| format!("定位程序路径失败：{e}"))?;
+        let exe = std::env::current_exe().map_err(|e| crate::ui::i18n::fmt("定位程序路径失败：{e}", &[("e", &e.to_string())]))?;
         let exe = exe.to_string_lossy().into_owned();
         // Desktop Entry 规范：Exec 含空格的路径须加引号
         let exec = if exe.contains(' ') { format!("\"{exe}\"") } else { exe };
         let content = format!("[Desktop Entry]\nType=Application\nExec={exec}\nName=Atelyx\n");
         let dir = path.parent().ok_or_else(|| "自启文件路径异常".to_string())?;
-        std::fs::create_dir_all(dir).map_err(|e| format!("创建自启目录失败：{e}"))?;
-        std::fs::write(&path, content).map_err(|e| format!("写入自启文件失败：{e}"))
+        std::fs::create_dir_all(dir).map_err(|e| crate::ui::i18n::fmt("创建自启目录失败：{e}", &[("e", &e.to_string())]))?;
+        std::fs::write(&path, content).map_err(|e| crate::ui::i18n::fmt("写入自启文件失败：{e}", &[("e", &e.to_string())]))
     }
 }
 

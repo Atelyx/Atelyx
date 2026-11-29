@@ -31,6 +31,7 @@ use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::{bold, mono, text};
 use crate::{vault, App, Message};
+use crate::ui::i18n;
 
 /// 数据落盘时刻格式化用的毫秒口径（审计记录为 unix 秒）。
 const MS_PER_SEC: u64 = 1000;
@@ -587,14 +588,14 @@ fn on_refresh(app: &mut App, msg: PluginsMsg) -> Task<Message> {
         }
         PluginsMsg::Toggle(id, on) => {
             if let Err(e) = app.plugins.set_enabled(&id, on) {
-                app.notify(NoticeLevel::Error, format!("插件操作失败：{e}"));
+                app.notify(NoticeLevel::Error, i18n::fmt("插件操作失败：{e}", &[("e", &e.to_string())]));
             }
             refresh(app);
             Task::none()
         }
         PluginsMsg::Retry(id) => {
             if let Err(e) = app.plugins.retry(&id) {
-                app.notify(NoticeLevel::Error, format!("插件重试失败：{e}"));
+                app.notify(NoticeLevel::Error, i18n::fmt("插件重试失败：{e}", &[("e", &e.to_string())]));
             }
             refresh(app);
             Task::none()
@@ -631,7 +632,7 @@ fn on_install(app: &mut App, msg: PluginsMsg) -> Task<Message> {
             match result {
                 Ok(Some(outcome)) => notify_installed(app, &outcome, "已安装"),
                 Ok(None) => {}
-                Err(e) => app.notify(NoticeLevel::Error, format!("安装失败：{e}")),
+                Err(e) => app.notify(NoticeLevel::Error, i18n::fmt("安装失败：{e}", &[("e", &e.to_string())])),
             }
             Task::none()
         }
@@ -654,7 +655,7 @@ fn on_install(app: &mut App, msg: PluginsMsg) -> Task<Message> {
             refresh(app);
             match result {
                 Ok(outcome) => notify_installed(app, &outcome, "已从来源更新"),
-                Err(e) => app.notify(NoticeLevel::Error, format!("从来源更新失败：{e}")),
+                Err(e) => app.notify(NoticeLevel::Error, i18n::fmt("从来源更新失败：{e}", &[("e", &e.to_string())])),
             }
             Task::none()
         }
@@ -667,9 +668,9 @@ fn on_install(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                     app.plugins_state.log_text = None;
                     app.plugins_state.log_error = None;
                     app.plugins_state.log_clear_ask = false;
-                    app.notify(NoticeLevel::Success, format!("已卸载 {id}"));
+                    app.notify(NoticeLevel::Success, i18n::fmt("已卸载 {id}", &[("id", &id.to_string())]));
                 }
-                Err(e) => app.notify(NoticeLevel::Error, format!("卸载失败：{e}")),
+                Err(e) => app.notify(NoticeLevel::Error, i18n::fmt("卸载失败：{e}", &[("e", &e.to_string())])),
             }
             refresh(app);
             Task::none()
@@ -737,9 +738,9 @@ fn on_market(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                     app.notify(
                         NoticeLevel::Warning,
                         if have_cache {
-                            format!("市场索引刷新失败，当前展示缓存内容：{e}")
+                            i18n::fmt("市场索引刷新失败，当前展示缓存内容：{e}", &[("e", &e.to_string())])
                         } else {
-                            format!("市场索引拉取失败：{e}")
+                            i18n::fmt("市场索引拉取失败：{e}", &[("e", &e.to_string())])
                         },
                     );
                 }
@@ -753,7 +754,7 @@ fn on_market(app: &mut App, msg: PluginsMsg) -> Task<Message> {
             match result {
                 Ok(MarketResult::UpToDate(text)) => app.notify(NoticeLevel::Info, text),
                 Ok(MarketResult::Installed(done)) => notify_market(app, &done),
-                Err(e) => app.notify(NoticeLevel::Error, format!("插件市场操作失败：{e}")),
+                Err(e) => app.notify(NoticeLevel::Error, i18n::fmt("插件市场操作失败：{e}", &[("e", &e.to_string())])),
             }
             Task::none()
         }
@@ -828,7 +829,7 @@ fn on_log(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                     }
                 }
                 Err(e) => {
-                    app.notify(NoticeLevel::Error, format!("清空日志失败：{e}"));
+                    app.notify(NoticeLevel::Error, i18n::fmt("清空日志失败：{e}", &[("e", &e.to_string())]));
                     Task::none()
                 }
             }
@@ -1050,7 +1051,7 @@ fn on_vault_write(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                 return resolve_vault(
                     app,
                     request_id,
-                    Err(format!("文件正在编辑器中打开，拒绝写入：{open}")),
+                    Err(i18n::fmt("文件正在编辑器中打开，拒绝写入：{open}", &[("open", &open.to_string())])),
                 );
             }
             match app.repo_kind.clone() {
@@ -1098,7 +1099,7 @@ fn on_vault_write(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                 return resolve_vault(
                     app,
                     request_id,
-                    Err(format!("文件正在编辑器中打开，拒绝写入：{open}")),
+                    Err(i18n::fmt("文件正在编辑器中打开，拒绝写入：{open}", &[("open", &open.to_string())])),
                 );
             }
             match app.repo_kind.clone() {
@@ -1145,7 +1146,7 @@ fn on_vault_write(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                 return resolve_vault(
                     app,
                     request_id,
-                    Err(format!("文件正在编辑器中打开，拒绝写入：{open}")),
+                    Err(i18n::fmt("文件正在编辑器中打开，拒绝写入：{open}", &[("open", &open.to_string())])),
                 );
             }
             match app.repo_kind.clone() {
@@ -1176,14 +1177,14 @@ fn on_vault_write(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                             let bytes = run_blocking(move || {
                                 let source = std::path::PathBuf::from(&source);
                                 let meta = std::fs::metadata(&source)
-                                    .map_err(|e| format!("读取导入源失败：{e}"))?;
+                                    .map_err(|e| i18n::fmt("读取导入源失败：{e}", &[("e", &e.to_string())]))?;
                                 if meta.len() > SPACE_MAX_FILE_BYTES as u64 {
                                     return Err(format!(
                                         "文件超过协作空间单文件上限（{} MiB）",
                                         SPACE_MAX_FILE_BYTES / 1024 / 1024
                                     ));
                                 }
-                                std::fs::read(&source).map_err(|e| format!("读取导入源失败：{e}"))
+                                std::fs::read(&source).map_err(|e| i18n::fmt("读取导入源失败：{e}", &[("e", &e.to_string())]))
                             })
                             .await?;
                             client
@@ -1318,13 +1319,13 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
         }
         PluginsMsg::AiModels { request_id } => {
             let result = serde_json::to_value(ai_models(app))
-                .map_err(|e| format!("模型清单序列化失败：{e}"));
+                .map_err(|e| i18n::fmt("模型清单序列化失败：{e}", &[("e", &e.to_string())]));
             app.plugins.resolve_shell_call(request_id, result);
             Task::none()
         }
         PluginsMsg::AiAgents { request_id } => {
             let result = serde_json::to_value(ai_agents(app))
-                .map_err(|e| format!("Agent 清单序列化失败：{e}"));
+                .map_err(|e| i18n::fmt("Agent 清单序列化失败：{e}", &[("e", &e.to_string())]));
             app.plugins.resolve_shell_call(request_id, result);
             Task::none()
         }
@@ -1344,18 +1345,18 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                 .collect();
             match serde_json::to_value(MeasureBatchResult { sizes }) {
                 Ok(value) => resolve_vault(app, request_id, Ok(value)),
-                Err(e) => resolve_vault(app, request_id, Err(format!("量算结果不可序列化：{e}"))),
+                Err(e) => resolve_vault(app, request_id, Err(i18n::fmt("量算结果不可序列化：{e}", &[("e", &e.to_string())]))),
             }
         }
         PluginsMsg::QueryTheme { request_id } => {
             match serde_json::to_value(crate::plugin_theme::theme_result()) {
                 Ok(value) => resolve_vault(app, request_id, Ok(value)),
-                Err(e) => resolve_vault(app, request_id, Err(format!("主题结果不可序列化：{e}"))),
+                Err(e) => resolve_vault(app, request_id, Err(i18n::fmt("主题结果不可序列化：{e}", &[("e", &e.to_string())]))),
             }
         }
         PluginsMsg::EditorSelection { request_id } => {
             let result = serde_json::to_value(app.editor_selection())
-                .map_err(|e| format!("选区结果不可序列化：{e}"));
+                .map_err(|e| i18n::fmt("选区结果不可序列化：{e}", &[("e", &e.to_string())]));
             resolve_vault(app, request_id, result)
         }
         PluginsMsg::EditorReplaceSelection { request_id, text } => {
@@ -1389,7 +1390,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
             if let Some(cached) = &app.repo_history {
                 let result = match cached {
                     Ok(history) => crate::repohistory_view::activity_json(&history.timestamps),
-                    Err(e) => Err(format!("历史聚合失败：{e}")),
+                    Err(e) => Err(i18n::fmt("历史聚合失败：{e}", &[("e", &e.to_string())])),
                 };
                 return resolve_vault(app, request_id, result);
             }
@@ -1415,7 +1416,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                     Ok(history) => crate::repohistory_view::history_day_json(
                         crate::repohistory_view::day_entries(&history.groups, day),
                     ),
-                    Err(e) => Err(format!("历史聚合失败：{e}")),
+                    Err(e) => Err(i18n::fmt("历史聚合失败：{e}", &[("e", &e.to_string())])),
                 };
                 return resolve_vault(app, request_id, result);
             }
@@ -1473,7 +1474,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                         Err(e) => return Err(e.to_string()),
                     };
                     serde_json::to_value(CollabMetaResult { values: values.into_iter().collect() })
-                        .map_err(|e| format!("团队元数据不可序列化：{e}"))
+                        .map_err(|e| i18n::fmt("团队元数据不可序列化：{e}", &[("e", &e.to_string())]))
                 },
                 move |result| Message::Plugins(PluginsMsg::CollabMetaDone { request_id, result }),
             )
@@ -1521,7 +1522,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
         }
         PluginsMsg::CollabPeers { request_id } => {
             let result = serde_json::to_value(collab_peers(app))
-                .map_err(|e| format!("协作成员序列化失败：{e}"));
+                .map_err(|e| i18n::fmt("协作成员序列化失败：{e}", &[("e", &e.to_string())]));
             app.plugins.resolve_shell_call(request_id, result);
             Task::none()
         }
@@ -1555,7 +1556,7 @@ fn on_service(app: &mut App, msg: PluginsMsg) -> Task<Message> {
                 None => atelyx_core::plugin_runtime::TableSnapshot::default(),
             };
             let result = serde_json::to_value(snapshot)
-                .map_err(|e| format!("表格快照序列化失败：{e}"));
+                .map_err(|e| i18n::fmt("表格快照序列化失败：{e}", &[("e", &e.to_string())]));
             app.plugins.resolve_shell_call(request_id, result);
             Task::none()
         }
@@ -1777,7 +1778,7 @@ fn vault_change_conflict(app: &App, rel: &str) -> Option<String> {
         let path = path.replace('\\', "/");
         path == target || path.starts_with(&prefix)
     }) {
-        return Some(format!("路径正在编辑器中打开，拒绝操作：{path}"));
+        return Some(i18n::fmt("路径正在编辑器中打开，拒绝操作：{path}", &[("path", &path.to_string())]));
     }
     let canvas = app.canvas.as_ref()?;
     for node in &canvas.data.nodes {
@@ -1797,9 +1798,9 @@ fn vault_change_conflict(app: &App, rel: &str) -> Option<String> {
 /// 本地删除：按磁盘事实判定文件 / 文件夹；表图片附件随表私有，删除后尽力清理。
 fn remove_local(root: &std::path::Path, rel: &str) -> Result<serde_json::Value, String> {
     let target = vault::safe_join(root, rel, false)
-        .map_err(|e| format!("路径不可用（{rel}）：{e}"))?;
+        .map_err(|e| i18n::fmt("路径不可用（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
     let meta = std::fs::metadata(&target)
-        .map_err(|e| format!("路径不存在或不可访问（{rel}）：{e}"))?;
+        .map_err(|e| i18n::fmt("路径不存在或不可访问（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
     let is_dir = meta.is_dir();
     let attachments = vault::table_attachment_dirs(root, rel, is_dir);
     if is_dir {
@@ -1821,9 +1822,9 @@ async fn rename_local(
     to: &str,
 ) -> Result<(serde_json::Value, Vec<String>), String> {
     let source = vault::safe_join(root, from, false)
-        .map_err(|e| format!("源路径不可用（{from}）：{e}"))?;
+        .map_err(|e| i18n::fmt("源路径不可用（{from}）：{e}", &[("from", &from.to_string()), ("e", &e.to_string())]))?;
     let meta = std::fs::metadata(&source)
-        .map_err(|e| format!("源路径不存在或不可访问（{from}）：{e}"))?;
+        .map_err(|e| i18n::fmt("源路径不存在或不可访问（{from}）：{e}", &[("from", &from.to_string()), ("e", &e.to_string())]))?;
     let is_dir = meta.is_dir();
     if is_dir && atelyx_core::path::under(&to, &from) {
         return Err("不能把文件夹移动到自身内部".to_string());
@@ -1832,7 +1833,7 @@ async fn rename_local(
     if !to.eq_ignore_ascii_case(from) {
         let occupied = vault::safe_join(root, to, false).is_ok_and(|path| path.exists());
         if occupied {
-            return Err(format!("目标已存在：{to}"));
+            return Err(i18n::fmt("目标已存在：{to}", &[("to", &to.to_string())]));
         }
     }
     let sync = if is_dir {
@@ -1855,7 +1856,7 @@ async fn remove_space(
         .map_err(|e| e.to_string())?;
     let is_dir = find_tree_entry(&tree, rel)
         .map(|node| node.is_dir)
-        .ok_or_else(|| format!("路径不存在：{rel}"))?;
+        .ok_or_else(|| i18n::fmt("路径不存在：{rel}", &[("rel", &rel.to_string())]))?;
     if is_dir {
         client
             .delete_folder(space_id, rel, true)
@@ -1880,12 +1881,12 @@ async fn rename_space(
         .map_err(|e| e.to_string())?;
     let is_dir = find_tree_entry(&tree, from)
         .map(|node| node.is_dir)
-        .ok_or_else(|| format!("源路径不存在：{from}"))?;
+        .ok_or_else(|| i18n::fmt("源路径不存在：{from}", &[("from", &from.to_string())]))?;
     if is_dir && atelyx_core::path::under(&to, &from) {
         return Err("不能把文件夹移动到自身内部".to_string());
     }
     if find_tree_entry(&tree, to).is_some() {
-        return Err(format!("目标已存在：{to}"));
+        return Err(i18n::fmt("目标已存在：{to}", &[("to", &to.to_string())]));
     }
     client.rename_file(space_id, from, to).await.map_err(|e| e.to_string())?;
     let tree = client.tree(space_id).await.map_err(|e| e.to_string())?;
@@ -1967,12 +1968,12 @@ fn write_clipboard_image(bytes: &[u8]) -> Result<(), String> {
     );
     let (width, height) = reader
         .into_dimensions()
-        .map_err(|e| format!("解码图片失败：{e}"))?;
+        .map_err(|e| i18n::fmt("解码图片失败：{e}", &[("e", &e.to_string())]))?;
     if u64::from(width) * u64::from(height) * 4 > MAX_CLIPBOARD_IMAGE_RGBA_BYTES {
         return Err("图片像素过多，无法写入剪贴板".to_string());
     }
     let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
-        .map_err(|e| format!("解码图片失败：{e}"))?;
+        .map_err(|e| i18n::fmt("解码图片失败：{e}", &[("e", &e.to_string())]))?;
     crate::image_clipboard::write_image(width, height, image.to_rgba8().into_raw())
 }
 
@@ -1999,11 +2000,11 @@ fn read_vault_binary(root: &std::path::Path, rel: &str) -> Result<Vec<u8>, Strin
 
     let target = vault::safe_join(root, rel, false)?;
     let file = std::fs::File::open(&target)
-        .map_err(|e| format!("读取文件失败（{rel}）：{e}"))?;
+        .map_err(|e| i18n::fmt("读取文件失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
     let mut bytes = Vec::new();
     file.take((MAX_VAULT_BINARY_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
-        .map_err(|e| format!("读取文件失败（{rel}）：{e}"))?;
+        .map_err(|e| i18n::fmt("读取文件失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
     if bytes.len() > MAX_VAULT_BINARY_BYTES {
         return Err(vault_binary_too_large());
     }
@@ -2023,7 +2024,7 @@ const IMAGE_HEADER_BYTES: u64 = 4 * 1024 * 1024;
 /// 本地读图片固有尺寸：超限的大图也能取（只读文件头前缀，不整读文件）。
 fn read_image_info(root: &std::path::Path, rel: &str) -> Result<serde_json::Value, String> {
     let head =
-        vault::read_file_head(root, rel, IMAGE_HEADER_BYTES).map_err(|e| format!("读取图片失败（{rel}）：{e}"))?;
+        vault::read_file_head(root, rel, IMAGE_HEADER_BYTES).map_err(|e| i18n::fmt("读取图片失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
     image_info_json(&head, rel)
 }
 
@@ -2031,10 +2032,10 @@ fn read_image_info(root: &std::path::Path, rel: &str) -> Result<serde_json::Valu
 fn image_info_json(bytes: &[u8], rel: &str) -> Result<serde_json::Value, String> {
     let (width, height) = crate::canvas_actions::image_dimensions(bytes);
     if width == 0 || height == 0 {
-        return Err(format!("不是可识别的图片（png / jpeg / gif / bmp / webp）：{rel}"));
+        return Err(i18n::fmt("不是可识别的图片（png / jpeg / gif / bmp / webp）：{rel}", &[("rel", &rel.to_string())]));
     }
     serde_json::to_value(ImageInfoResult { width, height })
-        .map_err(|e| format!("图片尺寸序列化失败：{e}"))
+        .map_err(|e| i18n::fmt("图片尺寸序列化失败：{e}", &[("e", &e.to_string())]))
 }
 
 /// 当前空间的在场清单：未连接时只给 `connected: false`（名册是连接期快照，断开即失效）。
@@ -2066,7 +2067,7 @@ fn collab_send(
     let target = match params.target_peer_id {
         Some(id) => Some(
             id.parse::<u64>()
-                .map_err(|_| format!("对端 id 无效：{id}"))?,
+                .map_err(|_| i18n::fmt("对端 id 无效：{id}", &[("id", &id.to_string())]))?,
         ),
         None => None,
     };
@@ -2083,7 +2084,7 @@ fn collab_send(
         );
     }
     serde_json::to_value(CollabSendResult { queued })
-        .map_err(|e| format!("协作发送结果序列化失败：{e}"))
+        .map_err(|e| i18n::fmt("协作发送结果序列化失败：{e}", &[("e", &e.to_string())]))
 }
 
 /// 读系统剪贴板里的图片并编成 PNG（阻塞调用，在任务线程池执行）。像素读取走常驻剪贴板线程
@@ -2099,7 +2100,7 @@ fn read_clipboard_image() -> Result<Option<ClipboardImage>, String> {
     let mut png: Vec<u8> = Vec::new();
     image::codecs::png::PngEncoder::new(&mut png)
         .write_image(&rgba, width, height, image::ExtendedColorType::Rgba8)
-        .map_err(|e| format!("编码剪贴板图片失败：{e}"))?;
+        .map_err(|e| i18n::fmt("编码剪贴板图片失败：{e}", &[("e", &e.to_string())]))?;
     Ok(Some(ClipboardImage {
         base64: atelyx_core::plugin_runtime::encode_base64(&png),
         width,
@@ -2174,7 +2175,7 @@ fn start_market_fetch(app: &mut App, id: String, repo: String, check_update: boo
                     if atelyx_core::updater::compare_versions(installed, &release.version)
                         != std::cmp::Ordering::Less
                     {
-                        return Ok(MarketResult::UpToDate(format!("已是最新版本（v{installed}）")));
+                        return Ok(MarketResult::UpToDate(i18n::fmt("已是最新版本（v{installed}）", &[("installed", &installed.to_string())])));
                     }
                 }
             }
@@ -2250,7 +2251,7 @@ pub fn on_event(app: &mut App, event: PluginEvent) {
         PluginEvent::PermissionDenied { id, method, .. } => {
             app.notify(
                 NoticeLevel::Warning,
-                format!("插件 {id} 调用了未声明的能力：{method}"),
+                i18n::fmt("插件 {id} 调用了未声明的能力：{method}", &[("id", &id.to_string()), ("method", &method.to_string())]),
             );
         }
         PluginEvent::StatusChanged { id, status } => {
@@ -2260,11 +2261,11 @@ pub fn on_event(app: &mut App, event: PluginEvent) {
             }
             match status {
                 PluginStatus::Failed(reason) => {
-                    app.notify(NoticeLevel::Error, format!("插件 {id} 启动失败：{reason}"));
+                    app.notify(NoticeLevel::Error, i18n::fmt("插件 {id} 启动失败：{reason}", &[("id", &id.to_string()), ("reason", &reason.to_string())]));
                 }
                 PluginStatus::CircuitBroken => app.notify(
                     NoticeLevel::Error,
-                    format!("插件 {id} 连续崩溃，已熔断；可在设置中重试"),
+                    i18n::fmt("插件 {id} 连续崩溃，已熔断；可在设置中重试", &[("id", &id.to_string())]),
                 ),
                 _ => {}
             }
@@ -2340,10 +2341,10 @@ fn notify_market(app: &mut App, done: &MarketOutcome) {
     let (level, text) = match &done.result.start_error {
         Some(err) => (
             NoticeLevel::Warning,
-            format!("{head}，但启动失败：{err}（可在列表里重试）"),
+            i18n::fmt("{head}，但启动失败：{err}（可在列表里重试）", &[("head", &head.to_string()), ("err", &err.to_string())]),
         ),
         None if done.update => (NoticeLevel::Success, head),
-        None => (NoticeLevel::Success, format!("{head}，可在列表里启用")),
+        None => (NoticeLevel::Success, i18n::fmt("{head}，可在列表里启用", &[("head", &head.to_string())])),
     };
     app.notify(level, text);
 }
@@ -2388,7 +2389,7 @@ async fn run_blocking<T: Send + 'static>(
 ) -> Result<T, String> {
     tokio::task::spawn_blocking(job)
         .await
-        .map_err(|e| format!("插件后台任务失败：{e}"))?
+        .map_err(|e| i18n::fmt("插件后台任务失败：{e}", &[("e", &e.to_string())]))?
 }
 
 fn notice_level(level: NotificationLevel) -> NoticeLevel {
@@ -2440,12 +2441,12 @@ fn installed_group(app: &App) -> Element<'static, Message> {
     col = col.push(group_head("安装", "本地目录 / zip 包", false));
     col = col.push(controls::card(
         row![
-            text("从本地目录或压缩包安装插件")
+            text(i18n::t("从本地目录或压缩包安装插件"))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
             space().width(Length::Fill),
-            install_button("从本地目录", PluginsMsg::InstallDir, installing),
-            install_button("从 zip 安装", PluginsMsg::InstallZip, installing),
+            install_button(i18n::t("从本地目录"), PluginsMsg::InstallDir, installing),
+            install_button(i18n::t("从 zip 安装"), PluginsMsg::InstallZip, installing),
         ]
         .spacing(8)
         .align_y(iced::alignment::Vertical::Center),
@@ -2453,10 +2454,7 @@ fn installed_group(app: &App) -> Element<'static, Message> {
     ));
     col = col.push(group_head("已安装", &format!("共 {} 个", installed.len()), false));
     if installed.is_empty() {
-        col = col.push(controls::empty_state(
-            "puzzle",
-            "暂无插件",
-            "从本地目录或 zip 安装插件",
+        col = col.push(controls::empty_state("puzzle", i18n::t("暂无插件"), i18n::t("从本地目录或 zip 安装插件"),
             None,
         ));
     }
@@ -2470,8 +2468,7 @@ fn installed_group(app: &App) -> Element<'static, Message> {
 fn market_group(app: &App) -> Element<'static, Message> {
     let loading = app.plugins_state.market_loading;
     let mut col = Column::new().spacing(8);
-    let search = controls::search_input(
-        "搜索插件（名称 / id / 描述 / 仓库）",
+    let search = controls::search_input(i18n::t("搜索插件（名称 / id / 描述 / 仓库）"),
         &app.plugins_state.market_query,
         |query| Message::Plugins(PluginsMsg::MarketQuery(query)),
     );
@@ -2493,18 +2490,15 @@ fn market_group(app: &App) -> Element<'static, Message> {
     if app.plugins_state.market.is_none() {
         return col
             .push(if loading {
-                controls::empty_state("loader", "加载市场…", "正在拉取官方索引", None)
+                controls::empty_state("loader", i18n::t("加载市场…"), i18n::t("正在拉取官方索引"), None)
             } else {
-                controls::empty_state("puzzle", "市场未加载", "刷新索引后浏览可安装的插件", None)
+                controls::empty_state("puzzle", i18n::t("市场未加载"), i18n::t("刷新索引后浏览可安装的插件"), None)
             })
             .into();
     }
     let entries = filtered_market_entries(app);
     if entries.is_empty() {
-        col = col.push(controls::empty_state(
-            "puzzle",
-            "没有匹配的插件",
-            "换个关键词或类型试试",
+        col = col.push(controls::empty_state("puzzle", i18n::t("没有匹配的插件"), i18n::t("换个关键词或类型试试"),
             None,
         ));
     }
@@ -2528,7 +2522,7 @@ fn market_types(app: &App) -> Vec<String> {
 /// 类型筛选胶囊条（全部 + 各类型；类型多时单行横向滚动）。
 fn type_filters(app: &App, types: &[String]) -> Element<'static, Message> {
     let mut bar = row![].spacing(6);
-    bar = bar.push(type_chip("全部", app.plugins_state.market_type.is_none(), None));
+    bar = bar.push(type_chip(i18n::t("全部"), app.plugins_state.market_type.is_none(), None));
     for kind in types {
         let selected = app.plugins_state.market_type.as_deref() == Some(kind.as_str());
         bar = bar.push(type_chip(kind, selected, Some(kind.clone())));
@@ -2611,10 +2605,9 @@ fn market_card(
     }
     header = header.push(space().width(Length::Fill));
     let action = if busy {
-        controls::btn("处理中…", &controls::btn_sm(), controls::Variant::Ghost, None)
+        controls::btn(i18n::t("处理中…"), &controls::btn_sm(), controls::Variant::Ghost, None)
     } else if installed.is_some() {
-        controls::btn(
-            "检查更新",
+        controls::btn(i18n::t("检查更新"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             Some(Message::Plugins(PluginsMsg::MarketUpdate {
@@ -2623,8 +2616,7 @@ fn market_card(
             })),
         )
     } else {
-        controls::btn(
-            "安装",
+        controls::btn(i18n::t("安装"),
             &controls::btn_sm(),
             controls::Variant::Primary,
             Some(Message::Plugins(PluginsMsg::MarketInstallAsk(MarketInstallAsk {
@@ -2658,7 +2650,7 @@ fn market_card(
     }
     if let Some(stars) = entry.stars {
         meta = meta.push(
-            text(format!("星标 {stars}"))
+            text(i18n::fmt("星标 {stars}", &[("stars", &stars.to_string())]))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
         );
@@ -2701,8 +2693,7 @@ fn plugin_card(app: &App, summary: &PluginSummary) -> Element<'static, Message> 
     header = header.push(space().width(Length::Fill));
     // 有安装来源的插件（本地目录安装）可从来源原样重装：构建产物更新后一键替换并重启
     if summary.source.is_some() {
-        header = header.push(controls::btn(
-            "从来源更新",
+        header = header.push(controls::btn(i18n::t("从来源更新"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             (!app.plugins_state.installing).then_some(Message::Plugins(
@@ -2711,8 +2702,7 @@ fn plugin_card(app: &App, summary: &PluginSummary) -> Element<'static, Message> 
         ));
     }
     if retryable {
-        header = header.push(controls::btn(
-            "重试",
+        header = header.push(controls::btn(i18n::t("重试"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             Some(Message::Plugins(PluginsMsg::Retry(id.clone()))),
@@ -2722,29 +2712,25 @@ fn plugin_card(app: &App, summary: &PluginSummary) -> Element<'static, Message> 
         summary.enabled,
         summary.load_error.is_none().then_some(Message::Plugins(PluginsMsg::Toggle(id.clone(), !summary.enabled))),
     ));
-    header = header.push(controls::btn(
-        "详情",
+    header = header.push(controls::btn(i18n::t("详情"),
         &controls::btn_sm(),
         controls::Variant::Ghost,
         Some(Message::Plugins(PluginsMsg::Detail(id.clone()))),
     ));
     if app.plugins_state.confirm_uninstall.as_deref() == Some(&id) {
         header = header
-            .push(controls::btn(
-                "确认卸载",
+            .push(controls::btn(i18n::t("确认卸载"),
                 &controls::btn_sm(),
                 controls::Variant::Danger,
                 Some(Message::Plugins(PluginsMsg::UninstallConfirm(id.clone()))),
             ))
-            .push(controls::btn(
-                "取消",
+            .push(controls::btn(i18n::t("取消"),
                 &controls::btn_sm(),
                 controls::Variant::Ghost,
                 Some(Message::Plugins(PluginsMsg::UninstallCancel)),
             ));
     } else {
-        header = header.push(controls::btn(
-            "卸载",
+        header = header.push(controls::btn(i18n::t("卸载"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             Some(Message::Plugins(PluginsMsg::UninstallAsk(id.clone()))),
@@ -2754,14 +2740,14 @@ fn plugin_card(app: &App, summary: &PluginSummary) -> Element<'static, Message> 
     let mut rows = vec![header.into()];
     if let Some(error) = &summary.load_error {
         rows.push(
-            text(format!("不可装载：{error}"))
+            text(i18n::fmt("不可装载：{error}", &[("error", &error.to_string())]))
                 .size(pal::fs_caption())
                 .color(pal::danger())
                 .into(),
         );
     } else if let PluginStatus::Failed(reason) = &summary.status {
         rows.push(
-            text(format!("启动失败：{reason}"))
+            text(i18n::fmt("启动失败：{reason}", &[("reason", &reason.to_string())]))
                 .size(pal::fs_caption())
                 .color(pal::danger())
                 .into(),
@@ -2825,10 +2811,10 @@ fn detail_modal(app: &App, window: iced::window::Id, summary: &PluginSummary) ->
 /// 概览页：键值概况 + 声明能力徽标 + 能力调用记录。
 fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
     let mut rows: Vec<Element<'static, Message>> = vec![
-        meta_row("版本", summary.version.clone()),
-        meta_row("协议", format!("apiVersion {}", summary.api_version)),
-        meta_row("界面绘制", format!("{} 次", summary.draws)),
-        meta_row("未声明调用", format!("{} 条", summary.undeclared)),
+        meta_row(i18n::t("版本"), summary.version.clone()),
+        meta_row(i18n::t("协议"), format!("apiVersion {}", summary.api_version)),
+        meta_row(i18n::t("界面绘制"), format!("{} 次", summary.draws)),
+        meta_row(i18n::t("未声明调用"), format!("{} 条", summary.undeclared)),
     ];
     let mut flags: Vec<&str> = Vec::new();
     if summary.singleton {
@@ -2838,16 +2824,16 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
         flags.push("切仓库保持挂载");
     }
     if !flags.is_empty() {
-        rows.push(meta_row("运行声明", flags.join(" · ")));
+        rows.push(meta_row(i18n::t("运行声明"), flags.join(" · ")));
     }
     if let Some(source) = &summary.source {
-        rows.push(meta_row("安装来源", source.clone()));
+        rows.push(meta_row(i18n::t("安装来源"), source.clone()));
     }
 
-    rows.push(section_head("声明能力", Some(summary.permissions.len())));
+    rows.push(section_head(i18n::t("声明能力"), Some(summary.permissions.len())));
     if summary.permissions.is_empty() {
         rows.push(
-            text("未声明任何能力")
+            text(i18n::t("未声明任何能力"))
                 .size(pal::fs_caption())
                 .color(pal::text_muted())
                 .into(),
@@ -2869,12 +2855,11 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
         }
     }
 
-    rows.push(section_head(
-        "能力调用记录",
+    rows.push(section_head(i18n::t("能力调用记录"),
         Some(app.plugins_state.detail_audit.len()),
     ));
     rows.push(
-        text("未声明 = manifest 未声明但实际用到")
+        text(i18n::t("未声明 = manifest 未声明但实际用到"))
             .size(pal::fs_caption())
             .color(pal::text_muted())
             .into(),
@@ -2882,7 +2867,7 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
     let mut audit = Column::new().spacing(4);
     if app.plugins_state.detail_audit.is_empty() {
         audit = audit.push(
-            text("暂无能力调用记录")
+            text(i18n::t("暂无能力调用记录"))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
         );
@@ -2901,7 +2886,7 @@ fn detail_overview(app: &App, summary: &PluginSummary) -> Element<'static, Messa
             .spacing(8)
             .align_y(iced::alignment::Vertical::Center);
             if !record.declared {
-                line = line.push(controls::badge("未声明", pal::bg_tertiary(), pal::warning()));
+                line = line.push(controls::badge(i18n::t("未声明"), pal::bg_tertiary(), pal::warning()));
             }
             if !record.detail.is_empty() {
                 line = line.push(
@@ -2930,37 +2915,33 @@ fn detail_log(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
     let mut actions = row![]
         .spacing(6)
         .align_y(iced::alignment::Vertical::Center)
-        .push(controls::btn(
-            "刷新",
+        .push(controls::btn(i18n::t("刷新"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             Some(Message::Plugins(PluginsMsg::LogRefresh)),
         ));
     actions = if app.plugins_state.log_clear_ask {
         actions
-            .push(controls::btn(
-                "取消",
+            .push(controls::btn(i18n::t("取消"),
                 &controls::btn_sm(),
                 controls::Variant::Ghost,
                 Some(Message::Plugins(PluginsMsg::LogClearCancel)),
             ))
-            .push(controls::btn(
-                "确认清空",
+            .push(controls::btn(i18n::t("确认清空"),
                 &controls::btn_sm(),
                 controls::Variant::Danger,
                 Some(Message::Plugins(PluginsMsg::LogClear(summary.id.clone()))),
             ))
     } else {
         // 没有日志可清时不亮按钮：空点一下只会让人以为没反应
-        actions.push(controls::btn(
-            "清空",
+        actions.push(controls::btn(i18n::t("清空"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             has_log.then_some(Message::Plugins(PluginsMsg::LogClearAsk)),
         ))
     };
     let head = row![
-        text("运行日志")
+        text(i18n::t("运行日志"))
             .size(pal::fs_caption())
             .color(pal::text_secondary()),
         space().width(Length::Fill),
@@ -2971,9 +2952,7 @@ fn detail_log(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
     let path = app.plugins.log_path(&summary.id).unwrap_or_default();
     let body: Element<'static, Message> =
         match (&app.plugins_state.log_error, &app.plugins_state.log_text) {
-            (Some(err), _) => controls::empty_state(
-                "alert",
-                "读取失败",
+            (Some(err), _) => controls::empty_state("alert", i18n::t("读取失败"),
                 err.clone(),
                 Some(("重试".to_string(), Message::Plugins(PluginsMsg::LogRefresh))),
             ),
@@ -2986,13 +2965,10 @@ fn detail_log(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
             .width(Length::Fill)
             .height(Length::Fill)
             .into(),
-            (None, Some(_)) => controls::empty_state(
-                "file-text",
-                "暂无日志",
-                "插件 stderr、协议违规与生命周期失败会写在这里",
+            (None, Some(_)) => controls::empty_state("file-text", i18n::t("暂无日志"), i18n::t("插件 stderr、协议违规与生命周期失败会写在这里"),
                 None,
             ),
-            (None, None) => controls::empty_state("loader", "读取中…", "正在读取日志尾部", None),
+            (None, None) => controls::empty_state("loader", i18n::t("读取中…"), i18n::t("正在读取日志尾部"), None),
         };
     Column::new()
         .spacing(8)
@@ -3005,7 +2981,7 @@ fn detail_log(app: &App, summary: &PluginSummary) -> Element<'static, Message> {
 /// 日志路径行：单行省略显示，点击复制完整路径（悬停有底色）。
 fn log_path_row(path: &str) -> Element<'static, Message> {
     if path.is_empty() {
-        return text("日志文件未就绪")
+        return text(i18n::t("日志文件未就绪"))
             .size(pal::fs_caption())
             .color(pal::text_muted())
             .into();
@@ -3103,7 +3079,7 @@ fn modal_title(
         26.0,
         controls::Variant::Ghost,
         Some(close),
-        Some((window, "关闭".into())),
+        Some((window, i18n::t("关闭").into())),
     ))
     .into()
 }
@@ -3180,14 +3156,12 @@ fn install_confirm_modal(ask: &MarketInstallAsk) -> Element<'static, Message> {
         .push(
             row![
                 space().width(Length::Fill),
-                controls::btn(
-                    "取消",
+                controls::btn(i18n::t("取消"),
                     &controls::btn_sm(),
                     controls::Variant::Ghost,
                     Some(Message::Plugins(PluginsMsg::MarketInstallCancel)),
                 ),
-                controls::btn(
-                    "继续安装",
+                controls::btn(i18n::t("继续安装"),
                     &controls::btn_sm(),
                     controls::Variant::Primary,
                     Some(Message::Plugins(PluginsMsg::MarketInstallConfirm)),

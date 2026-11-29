@@ -250,14 +250,14 @@ pub fn on_loaded(app: &mut App, gen: u64, result: Result<RepoHistory, String>) -
         }
         Err(e) => {
             for (request_id, _) in pending {
-                app.plugins.resolve_shell_call(request_id, Err(format!("历史聚合失败：{e}")));
+                app.plugins.resolve_shell_call(request_id, Err(i18n::fmt("历史聚合失败：{e}", &[("e", &e.to_string())])));
             }
             for request_id in pending_activity {
                 app.plugins
-                    .resolve_shell_call(request_id, Err(format!("历史聚合失败：{e}")));
+                    .resolve_shell_call(request_id, Err(i18n::fmt("历史聚合失败：{e}", &[("e", &e.to_string())])));
             }
             app.repo_history = Some(Err(e.clone()));
-            app.notify(NoticeLevel::Error, format!("历史聚合失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("历史聚合失败：{e}", &[("e", &e.to_string())]));
         }
     }
     Task::none()
@@ -266,7 +266,7 @@ pub fn on_loaded(app: &mut App, gen: u64, result: Result<RepoHistory, String>) -
 /// 按日查询的宿主回执（`history.day`）；序列化失败带回可读原因。
 pub(crate) fn history_day_json(entries: Vec<HistoryDayEntry>) -> Result<serde_json::Value, String> {
     serde_json::to_value(HistoryDayResult { entries })
-        .map_err(|e| format!("历史结果不可序列化：{e}"))
+        .map_err(|e| i18n::fmt("历史结果不可序列化：{e}", &[("e", &e.to_string())]))
 }
 
 /// 按天聚合的活动计数（`history.activity` 的协作空间口径）：版本时间戳按本地日界归日。
@@ -278,7 +278,7 @@ pub(crate) fn activity_json(timestamps: &[i64]) -> Result<serde_json::Value, Str
     let days: Vec<DayActivity> =
         counts.into_iter().map(|(day, count)| DayActivity { day, count }).collect();
     serde_json::to_value(HistoryActivityResult { days })
-        .map_err(|e| format!("活动统计不可序列化：{e}"))
+        .map_err(|e| i18n::fmt("活动统计不可序列化：{e}", &[("e", &e.to_string())]))
 }
 
 /// 仓库历史视图：文件组卡片列表 + 组头（图标 + 文件名 + 全路径 + 版本数徽标）。

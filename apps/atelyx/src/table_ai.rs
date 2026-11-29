@@ -13,6 +13,7 @@ use crate::chat_input::{self, Draft};
 use crate::layout_view::{PopupOpen, PopupState};
 use crate::table_view as tv;
 use crate::{App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 同时在途的生成请求数（成本与吞吐折中）。
 const CONCURRENCY: usize = 3;
@@ -340,7 +341,7 @@ pub fn start_rows(app: &mut App, field_id: &str, rows: Vec<String>) -> Task<Mess
                     Err(error) => {
                         app.notify(
                             crate::ui::notify::Level::Error,
-                            format!("系统提示词笔记读取失败（{path}）：{error}"),
+                            i18n::fmt("系统提示词笔记读取失败（{path}）：{error}", &[("path", &path.to_string()), ("error", &error.to_string())]),
                         );
                         Task::none()
                     }
@@ -407,7 +408,7 @@ pub fn on_system_ready(app: &mut App, gen: u64, path: String, result: Result<Str
     match result {
         Ok(text) => launch(app, &pending.field_id, pending.rows, Some(text)),
         Err(error) => {
-            app.notify(crate::ui::notify::Level::Error, format!("系统提示词笔记读取失败：{error}"));
+            app.notify(crate::ui::notify::Level::Error, i18n::fmt("系统提示词笔记读取失败：{error}", &[("error", &error.to_string())]));
             Task::none()
         }
     }
@@ -814,12 +815,12 @@ pub fn finish(app: &mut App) -> Task<Message> {
             if let Some(session) = app.table.as_mut() {
                 session.view.ai.auto_due.clear();
             }
-            app.notify(crate::ui::notify::Level::Warning, format!("已停止生成（完成 {done}/{total} 格）"));
+            app.notify(crate::ui::notify::Level::Warning, i18n::fmt("已停止生成（完成 {done}/{total} 格）", &[("done", &done.to_string()), ("total", &total.to_string())]));
             return Task::none();
         }
         return drain_auto(app);
     } else if failed == 0 && skipped == 0 {
-        app.notify(crate::ui::notify::Level::Success, format!("AI 生成完成：{done} 格"));
+        app.notify(crate::ui::notify::Level::Success, i18n::fmt("AI 生成完成：{done} 格", &[("done", &done.to_string())]));
     } else {
         let level = if done == 0 && failed > 0 {
             crate::ui::notify::Level::Error
@@ -829,10 +830,10 @@ pub fn finish(app: &mut App) -> Task<Message> {
         let reason = first_error
             .map(|error| {
                 let short: String = error.chars().take(80).collect();
-                format!("（首个原因：{short}）")
+                i18n::fmt("（首个原因：{short}）", &[("short", &short.to_string())])
             })
             .unwrap_or_default();
-        app.notify(level, format!("AI 生成结束：成功 {done} · 失败 {failed} · 跳过 {skipped}{reason}"));
+        app.notify(level, i18n::fmt("AI 生成结束：成功 {done} · 失败 {failed} · 跳过 {skipped}{reason}", &[("done", &done.to_string()), ("failed", &failed.to_string()), ("skipped", &skipped.to_string()), ("reason", &reason.to_string())]));
     }
     drain_auto(app)
 }

@@ -84,7 +84,7 @@ fn sidebar(app: &App) -> iced::Element<'_, Message> {
             query.is_empty()
                 || s.get("title")
                     .and_then(Value::as_str)
-                    .unwrap_or("未命名会话")
+                    .unwrap_or(i18n::t("未命名会话"))
                     .to_lowercase()
                     .contains(&query)
         })
@@ -129,7 +129,7 @@ fn session_row<'a>(app: &'a App, s: &'a Value) -> iced::Element<'a, Message> {
     let title = s
         .get("title")
         .and_then(Value::as_str)
-        .unwrap_or("未命名会话")
+        .unwrap_or(i18n::t("未命名会话"))
         .to_string();
     let active = app.chat.active.as_deref() == Some(id.as_str());
     let menu_open = app.chat.session_menu.as_deref() == Some(id.as_str());
@@ -167,13 +167,13 @@ fn session_row<'a>(app: &'a App, s: &'a Value) -> iced::Element<'a, Message> {
     // 操作钮悬停显形（确认删除态常显），避免常驻按钮列挤占标题
     if confirm_open {
         inner = inner.push(
-            button(text("确认删除？").size(pal::fs_micro()).color(pal::danger()))
+            button(text(i18n::t("确认删除？")).size(pal::fs_micro()).color(pal::danger()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::DeleteSession(id.clone()))),
         );
         inner = inner.push(
-            button(text("取消").size(pal::fs_micro()).color(pal::text_muted()))
+            button(text(i18n::t("取消")).size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::DeleteCancel)),
@@ -250,7 +250,7 @@ fn top_bar(app: &App, window: iced::window::Id) -> iced::Element<'_, Message> {
     if has_error {
         // 写盘失败独立成段：瞬时错误不得把它遮住，且「清除提示」只清瞬时错误
         let text_value = match (&app.chat.error, &app.chat.persist_error) {
-            (Some(e), Some((m, _))) => format!("{e} · 未保存：{m}"),
+            (Some(e), Some((m, _))) => i18n::fmt("{e} · 未保存：{m}", &[("e", &e.to_string()), ("m", &m.to_string())]),
             (Some(e), None) => e.clone(),
             (None, Some((m, _))) => m.clone(),
             (None, None) => String::new(),
@@ -375,10 +375,10 @@ fn active_title(app: &App) -> String {
                 .iter()
                 .find(|s| s["id"] == json!(id))
                 .and_then(|s| s.get("title").and_then(Value::as_str))
-                .unwrap_or("新会话")
+                .unwrap_or(i18n::t("新会话"))
                 .to_string()
         }
-        None => "新会话".to_string(),
+        None => i18n::t("新会话").to_string(),
     }
 }
 
@@ -476,7 +476,7 @@ fn message_flow(app: &App, window: iced::window::Id) -> iced::Element<'_, Messag
                 button(
                     row![
                         icon("chevron-down", 11.0, pal::text_secondary()),
-                        text("回到底部".to_string()).size(pal::fs_micro()).color(pal::text_secondary()),
+                        text(i18n::t("回到底部").to_string()).size(pal::fs_micro()).color(pal::text_secondary()),
                     ]
                     .spacing(4)
                 )
@@ -595,13 +595,13 @@ fn action_row<'a>(
     }
     if app.chat.rollback_confirm.as_deref() == Some(message_id.as_str()) {
         row = row.push(
-            button(text("删除其后消息？").size(pal::fs_micro()).color(pal::danger()))
+            button(text(i18n::t("删除其后消息？")).size(pal::fs_micro()).color(pal::danger()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::Rollback(message_id.clone()))),
         );
         row = row.push(
-            button(text("取消").size(pal::fs_micro()).color(pal::text_muted()))
+            button(text(i18n::t("取消")).size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Chat(ChatMsg::RollbackCancel)),

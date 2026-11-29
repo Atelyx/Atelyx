@@ -19,6 +19,7 @@ use crate::canvas_view::{
 pub(crate) use crate::canvas_view::{LoadOut, RefRaw};
 use crate::layout_view::{PopupOpen, PopupState};
 use crate::{chat_actions, recent_view, vault, App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 粘贴整组避让的纵向搜索步长（世界坐标，同产出落卡）。
 const PASTE_SPOT_STEP: f64 = 24.0;
@@ -182,7 +183,7 @@ fn on_loaded(app: &mut App, gen: u64, file: String, result: Result<LoadOut, Stri
             app.reload_history()
         }
         Err(e) => {
-            app.notify(crate::NoticeLevel::Error, format!("打开画布失败：{e}"));
+            app.notify(crate::NoticeLevel::Error, i18n::fmt("打开画布失败：{e}", &[("e", &e.to_string())]));
             Task::none()
         }
     }
@@ -546,8 +547,8 @@ pub fn submit_canvas_save(app: &mut App, reason: SaveReason) -> Task<Message> {
                     // 否则会用内存快照静默覆盖磁盘上的外部内容
                     Err(e) => match std::fs::metadata(&path) {
                         Err(io) if io.kind() == std::io::ErrorKind::NotFound => frozen.clone(),
-                        Err(io) => return Err(format!("读取画布失败：{e}（{io}）")),
-                        Ok(_) => return Err(format!("读取画布失败：{e}")),
+                        Err(io) => return Err(i18n::fmt("读取画布失败：{e}（{io}）", &[("e", &e.to_string()), ("io", &io.to_string())])),
+                        Ok(_) => return Err(i18n::fmt("读取画布失败：{e}", &[("e", &e.to_string())])),
                     },
                 };
                 if let Some(patch) = vault::compute_canvas_patch(&baseline, &frozen) {
@@ -660,7 +661,7 @@ pub(crate) fn on_saved(
                 match serde_json::to_string(&frozen) {
                     Ok(content) => task = task.chain(record_canvas_history(app, &content)),
                     // 序列化失败：宁缺版本也不把空串写入历史（结构体序列化失败为极端异常）
-                    Err(e) => app.notify(crate::NoticeLevel::Error, format!("历史版本记录失败：{e}")),
+                    Err(e) => app.notify(crate::NoticeLevel::Error, i18n::fmt("历史版本记录失败：{e}", &[("e", &e.to_string())])),
                 }
             }
             // 守卫先放回：收尾可能立刻补发一笔 Flush，那一笔要在本会话的守卫上登记在途
@@ -1559,7 +1560,7 @@ fn copy_selection(app: &mut App) -> Task<Message> {
             Ok(v) => cards.push(v),
             // 坐标含 NaN 等非法值：整次复制放弃并提示，不写半截剪贴板
             Err(e) => {
-                app.notify(crate::NoticeLevel::Error, format!("复制失败：{e}"));
+                app.notify(crate::NoticeLevel::Error, i18n::fmt("复制失败：{e}", &[("e", &e.to_string())]));
                 return Task::none();
             }
         }
@@ -2217,7 +2218,7 @@ fn save_as_note(app: &mut App, node_id: &str) -> Task<Message> {
     let root = match app.vault.root() {
         Ok(root) => root,
         Err(e) => {
-            app.notify(crate::NoticeLevel::Error, format!("无法定位仓库目录：{e}"));
+            app.notify(crate::NoticeLevel::Error, i18n::fmt("无法定位仓库目录：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
     };
@@ -2278,7 +2279,7 @@ fn on_note_saved(
 ) -> Task<Message> {
     if let Err(e) = result {
         // 写盘失败一律可见（切走画布也留提示），卡状态不变
-        app.notify(crate::NoticeLevel::Error, format!("保存笔记失败：{e}"));
+        app.notify(crate::NoticeLevel::Error, i18n::fmt("保存笔记失败：{e}", &[("e", &e.to_string())]));
         return Task::none();
     }
     // 取消（rel 空）不留任何提示
@@ -2287,7 +2288,7 @@ fn on_note_saved(
     }
     let on_same_canvas = app.canvas.as_ref().is_some_and(|s| s.file == file);
     if !on_same_canvas {
-        app.notify(crate::NoticeLevel::Info, format!("笔记已保存到 {rel}（当前画布已切换）"));
+        app.notify(crate::NoticeLevel::Info, i18n::fmt("笔记已保存到 {rel}（当前画布已切换）", &[("rel", &rel.to_string())]));
         return Task::done(Message::FileTreeRefresh);
     }
     let Some(s) = app.canvas.as_mut() else { return Task::none() };
@@ -2306,7 +2307,7 @@ fn on_note_saved(
     s.view.refs.insert(rel.to_string(), RefContent::Text(body));
     rebuild_text_docs(s);
     s.touch();
-    app.notify(crate::NoticeLevel::Success, format!("已保存为笔记：{rel}"));
+    app.notify(crate::NoticeLevel::Success, i18n::fmt("已保存为笔记：{rel}", &[("rel", &rel.to_string())]));
     Task::done(Message::FileTreeRefresh)
 }
 

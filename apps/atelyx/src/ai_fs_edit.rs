@@ -11,6 +11,7 @@ use atelyx_core::ai::edit_host::FsOp;
 use crate::space_actions;
 use crate::ui::notify::Level as NoticeLevel;
 use crate::{AiFsDone, App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 在途回执表：请求体（含 oneshot 发送端）只在表里，消息只带 id。
 fn replies() -> &'static Mutex<HashMap<u64, oneshot::Sender<Result<String, String>>>> {
@@ -166,7 +167,7 @@ fn move_entry(app: &mut App, from: String, to: String, id: u64) -> iced::Task<Me
                             .await,
                             None,
                         )),
-                        Err(e) => Ok((Vec::new(), Some(format!("引用同步失败（文件树读取）：{e}")))),
+                        Err(e) => Ok((Vec::new(), Some(i18n::fmt("引用同步失败（文件树读取）：{e}", &[("e", &e.to_string())])))),
                     }
                 },
                 move |result| match result {
@@ -228,14 +229,14 @@ fn delete_entry(app: &mut App, path: String, force: bool, id: u64) -> iced::Task
                     let removed = if abs.is_dir() {
                         let ack = atelyx_core::vault::delete_folder(&root, &path_task, force)?;
                         if !ack.deleted {
-                            return Err(format!("目录非空（force 可强制删除）：{path_task}"));
+                            return Err(i18n::fmt("目录非空（force 可强制删除）：{path_task}", &[("path_task", &path_task.to_string())]));
                         }
                         (path_task, true)
                     } else if abs.is_file() {
                         atelyx_core::vault::delete_vault_file(&root, &path_task)
                             .map(|_| (path_task, false))?
                     } else {
-                        return Err(format!("路径不存在：{path_task}"));
+                        return Err(i18n::fmt("路径不存在：{path_task}", &[("path_task", &path_task.to_string())]));
                     };
                     atelyx_core::vault::purge_table_attachments(attachment_dirs);
                     Ok::<(String, bool), String>(removed)
@@ -268,14 +269,14 @@ fn delete_entry(app: &mut App, path: String, force: bool, id: u64) -> iced::Task
                 async move {
                     let tree = client.tree(&space_id).await.map_err(|e| e.to_string())?;
                     let is_dir = space_actions::tree_node_is_dir(&tree, &path_task)
-                        .ok_or_else(|| format!("路径不存在：{path_task}"))?;
+                        .ok_or_else(|| i18n::fmt("路径不存在：{path_task}", &[("path_task", &path_task.to_string())]))?;
                     if is_dir {
                         let ack = client
                             .delete_folder(&space_id, &path_task, force)
                             .await
                             .map_err(|e| e.to_string())?;
                         if !ack.deleted {
-                            return Err(format!("目录非空（force 可强制删除）：{path_task}"));
+                            return Err(i18n::fmt("目录非空（force 可强制删除）：{path_task}", &[("path_task", &path_task.to_string())]));
                         }
                         Ok((path_task, true))
                     } else {
@@ -316,9 +317,9 @@ pub(crate) fn on_done(app: &mut App, done: AiFsDone) -> iced::Task<Message> {
     let (follow, ok_text) = match (&result, &deleted) {
         (Ok(()), Some((rel, is_dir))) => {
             let text = if *is_dir {
-                format!("已删除目录 {rel}")
+                i18n::fmt("已删除目录 {rel}", &[("rel", &rel.to_string())])
             } else {
-                format!("已删除 {rel}")
+                i18n::fmt("已删除 {rel}", &[("rel", &rel.to_string())])
             };
             (crate::FollowUp::Deleted { rel: rel.clone(), is_dir: *is_dir }, text)
         }
@@ -329,11 +330,11 @@ pub(crate) fn on_done(app: &mut App, done: AiFsDone) -> iced::Task<Message> {
                 rewritten: rewritten.clone(),
                 announce: false,
             },
-            format!("已移动 {from} → {to}"),
+            i18n::fmt("已移动 {from} → {to}", &[("from", &from.to_string()), ("to", &to.to_string())]),
         ),
         (Err(e), _) => {
             settle(id, Err(e.clone()));
-            app.notify(NoticeLevel::Error, format!("AI 文件操作失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("AI 文件操作失败：{e}", &[("e", &e.to_string())]));
             return iced::Task::none();
         }
     };

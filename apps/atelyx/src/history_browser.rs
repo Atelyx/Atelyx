@@ -18,6 +18,7 @@ use crate::ui::scroll;
 use crate::ui::text;
 use crate::ui::bold;
 use crate::{App, Message};
+use crate::ui::i18n;
 
 /// 弹层卡定宽。
 pub const CARD_WIDTH: f32 = 560.0;
@@ -172,15 +173,15 @@ fn browser_card<'a>(
     viewport: Size,
 ) -> Element<'a, Message> {
     let kind_label = match kind {
-        HistoryKind::Note => "笔记",
-        HistoryKind::Table => "表格",
-        HistoryKind::Canvas => "画布",
+        HistoryKind::Note => i18n::t("笔记"),
+        HistoryKind::Table => i18n::t("表格"),
+        HistoryKind::Canvas => i18n::t("画布"),
     };
     let name = file.rsplit('/').next().unwrap_or(file);
     let header = container(
         row![
             icon("history", 14.0, pal::text_secondary()),
-            text(format!("历史记录 · {kind_label} · {name}"))
+            text(i18n::fmt("历史记录 · {kind_label} · {name}", &[("kind_label", &kind_label.to_string()), ("name", &name.to_string())]))
                 .size(pal::fs_body())
                 .color(pal::text_primary())
                 .font(bold()),
@@ -191,7 +192,7 @@ fn browser_card<'a>(
                 26.0,
                 controls::Variant::Ghost,
                 Some(Message::Ui(crate::ui::UiMsg::PopupClose { window })),
-                Some((window, "关闭".into())),
+                Some((window, i18n::t("关闭").into())),
             ),
         ]
         .spacing(8)
@@ -261,8 +262,8 @@ fn stand_placeholder(label: &str) -> Element<'static, Message> {
 /// 版本卡片：chevron + 动作 + 作者 + 摘要 + 时间，右侧回滚入口（viewer 禁用并提示）。
 fn version_row(v: &HistoryVersion, viewer: bool, expanded: bool, window: iced::window::Id) -> Element<'_, Message> {
     let action = match v.action {
-        HistoryAction::Edit => "编辑",
-        HistoryAction::Restore => "回滚",
+        HistoryAction::Edit => i18n::t("编辑"),
+        HistoryAction::Restore => i18n::t("回滚"),
     };
     let seq = v.seq;
     let mut head = row![
@@ -302,7 +303,7 @@ fn version_row(v: &HistoryVersion, viewer: bool, expanded: bool, window: iced::w
     let fg = if viewer { pal::accent().scale_alpha(0.4) } else { pal::accent() };
     let rollback_inner = row![
         icon("undo", 12.0, fg),
-        text("回滚").size(pal::fs_caption()).color(fg),
+        text(i18n::t("回滚")).size(pal::fs_caption()).color(fg),
     ]
     .spacing(4)
     .align_y(Vertical::Center);
@@ -342,14 +343,12 @@ fn confirm_bar(seq: u64, ts: i64) -> Element<'static, Message> {
                 .size(pal::fs_caption())
                 .color(pal::text_secondary())
                 .width(Length::Fill),
-            controls::btn(
-                "确认回滚",
+            controls::btn(i18n::t("确认回滚"),
                 &controls::btn_sm(),
                 controls::Variant::Danger,
                 Some(Message::History(HistoryBrowserMsg::Restore(seq))),
             ),
-            controls::btn(
-                "取消",
+            controls::btn(i18n::t("取消"),
                 &controls::btn_sm(),
                 controls::Variant::Ghost,
                 Some(Message::History(HistoryBrowserMsg::CancelAsk)),
@@ -549,7 +548,7 @@ pub(crate) fn scope_line(kind: HistoryKind, content: &str) -> String {
                 let messages = atelyx_core::history_diff::canvas_summary(content).2;
                 format!("{} 节点 · {} 连线 · {messages} 消息", c.nodes.len(), c.edges.len())
             }
-            Err(_) => "画布快照".to_string(),
+            Err(_) => i18n::t("画布快照").to_string(),
         },
     }
 }
@@ -566,13 +565,13 @@ fn restore(app: &mut App, seq: u64) -> Task<Message> {
     };
     // 世代守卫：容器/仓库切换后版本列表过期，不得据其写盘
     if app.history_gen != app.epoch() {
-        app.notify(NoticeLevel::Warning, "历史列表已过期，请重新打开");
+        app.notify(NoticeLevel::Warning, i18n::t("历史列表已过期，请重新打开"));
         return Task::none();
     }
     match kind {
         HistoryKind::Note => {
             if app.ui.last_note_file.as_deref() != Some(file.as_str()) {
-                app.notify(NoticeLevel::Warning, "打开的笔记已切换，请重新打开历史");
+                app.notify(NoticeLevel::Warning, i18n::t("打开的笔记已切换，请重新打开历史"));
                 return Task::none();
             }
             app.dismiss_popup();
@@ -582,12 +581,12 @@ fn restore(app: &mut App, seq: u64) -> Task<Message> {
         }
         HistoryKind::Table => {
             if app.ui.last_table_file.as_deref() != Some(file.as_str()) {
-                app.notify(NoticeLevel::Warning, "打开的表格已切换，请重新打开历史");
+                app.notify(NoticeLevel::Warning, i18n::t("打开的表格已切换，请重新打开历史"));
                 return Task::none();
             }
             // 会话缺失（表未加载成功）时无回滚目标：不得谎报成功
             if !app.table.as_ref().is_some_and(|s| s.file == file) {
-                app.notify(NoticeLevel::Warning, "表格未加载，无法回滚");
+                app.notify(NoticeLevel::Warning, i18n::t("表格未加载，无法回滚"));
                 return Task::none();
             }
             app.dismiss_popup();

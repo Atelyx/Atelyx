@@ -1,8 +1,10 @@
-//! 仓库维护任务：`docs` 重生成对外 API 参考，`fixtures` 重生成对拍快照。
-//! `cargo test --workspace` 会跑本 crate 的检查——文档落后于协议源码即失败。
+//! 仓库维护任务：`docs` 重生成对外 API 参考，`fixtures` 重生成对拍快照，
+//! `i18n` 打印界面词条缺失。
+//! `cargo test --workspace` 会跑本 crate 的检查——文档落后于协议源码、或词条漏译即失败。
 
 mod api_doc;
 mod fixtures;
+mod i18n;
 
 use std::path::{Path, PathBuf};
 
@@ -39,8 +41,37 @@ fn main() {
                 println!("已重生成 {path}");
             }
         }
+        Some("i18n") => {
+            let root = repo_root();
+            let mut failed = 0;
+            for (code, keys) in i18n::report(&root) {
+                if keys.is_empty() {
+                    println!("{code}: 词条齐全");
+                } else {
+                    println!("{code}: 缺 {} 条", keys.len());
+                    for key in keys {
+                        println!("  {key}");
+                    }
+                    failed += 1;
+                }
+            }
+            for (code, path) in i18n::CATALOGS {
+                let mismatches = i18n::placeholder_mismatches(&root, path);
+                if mismatches.is_empty() {
+                    continue;
+                }
+                println!("{code}: 占位符不一致 {} 条", mismatches.len());
+                for key in mismatches {
+                    println!("  {key}");
+                }
+                failed += 1;
+            }
+            if failed > 0 {
+                std::process::exit(1);
+            }
+        }
         _ => {
-            eprintln!("用法：cargo run -p xtask -- docs | fixtures");
+            eprintln!("用法：cargo run -p xtask -- docs | fixtures | i18n");
             std::process::exit(2);
         }
     }
@@ -60,5 +91,22 @@ mod tests {
             actual, expected,
             "文档与协议源码不一致：运行 `cargo run -p xtask -- docs` 并提交结果"
         );
+    }
+
+    /// 词条锁：源码里每个 `i18n::t` 键都必须在四套译文目录内，且占位符一致。
+    #[test]
+    fn i18n_catalogs_cover_source_keys() {
+        let root = repo_root();
+        for (code, path) in i18n::CATALOGS {
+            let missing = i18n::missing(&root, path);
+            assert!(
+                missing.is_empty(),
+                "{code} 缺 {} 条词条（补 {path}）：\n{}",
+                missing.len(),
+                missing.join("\n")
+            );
+            let mismatches = i18n::placeholder_mismatches(&root, path);
+            assert!(mismatches.is_empty(), "{code} 占位符与原文不一致：\n{}", mismatches.join("\n"));
+        }
     }
 }

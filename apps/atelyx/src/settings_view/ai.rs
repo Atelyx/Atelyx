@@ -17,6 +17,7 @@ use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
 use crate::{App, Message};
+use crate::ui::i18n;
 
 /// 表单输入宽度。
 const FORM_W: f32 = 240.0;
@@ -313,7 +314,7 @@ pub enum AiMsg {
 
 pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     if super::repo_display_name(app).is_none() {
-        return container(controls::empty_state("bot", "未打开仓库", "打开仓库后配置", None))
+        return container(controls::empty_state("bot", i18n::t("未打开仓库"), i18n::t("打开仓库后配置"), None))
             .width(Length::Fill)
             .height(Length::Fill)
             .into();
@@ -462,7 +463,7 @@ fn read_only_banner() -> Element<'static, Message> {
     container(
         row![
             icon("info", 13.0, pal::text_muted()),
-            text("只读身份，无法修改 AI 设置").size(pal::fs_caption()).color(pal::text_secondary()),
+            text(i18n::t("只读身份，无法修改 AI 设置")).size(pal::fs_caption()).color(pal::text_secondary()),
         ]
         .spacing(6),
     )
@@ -552,7 +553,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
                                     let mut current: Vec<String> = serde_json::from_str(&raw)
                                         .map_err(|e| {
                                             atelyx_core::space_client::SpaceError::Network(
-                                                format!("提示词笔记列表解析失败：{e}"),
+                                                i18n::fmt("提示词笔记列表解析失败：{e}", &[("e", &e.to_string())]),
                                             )
                                         })?;
                                     let before = current.len();
@@ -578,7 +579,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
                         }
                     }
                 }
-                app.notify(NoticeLevel::Info, format!("已清理 {cleared} 条失效提示词笔记"));
+                app.notify(NoticeLevel::Info, i18n::fmt("已清理 {cleared} 条失效提示词笔记", &[("cleared", &cleared.to_string())]));
             }
             // Agent 引用收敛（与注册列表对称；写失败不回滚注册列表，下轮再收敛残留）
             let mut cleared_refs = 0usize;
@@ -609,7 +610,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
                 tasks.push(save_agents(app, agents));
                 app.notify(
                     NoticeLevel::Info,
-                    format!("移除 {cleared_refs} 个 Agent 的提示词引用"),
+                    i18n::fmt("移除 {cleared_refs} 个 Agent 的提示词引用", &[("cleared_refs", &cleared_refs.to_string())]),
                 );
             }
             if tasks.is_empty() {
@@ -1145,7 +1146,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
     if !sync {
         if !draft.api_key.is_empty() {
             if let Err(e) = credentials::store_provider_key(&scope, &draft.id, &draft.api_key) {
-                app.notify(NoticeLevel::Error, format!("API key 写入密钥链失败，已取消保存：{e}"));
+                app.notify(NoticeLevel::Error, i18n::fmt("API key 写入密钥链失败，已取消保存：{e}", &[("e", &e.to_string())]));
                 restore_sync(app);
                 return Task::none();
             }
@@ -1156,7 +1157,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
                     continue;
                 }
                 if let Err(err) = credentials::store_provider_key(&scope, &e.id, &old) {
-                    app.notify(NoticeLevel::Error, format!("API key 迁移密钥链失败，已取消保存：{err}"));
+                    app.notify(NoticeLevel::Error, i18n::fmt("API key 迁移密钥链失败，已取消保存：{err}", &[("err", &err.to_string())]));
                     restore_sync(app);
                     return Task::none();
                 }
@@ -1170,7 +1171,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
             .filter(|k| !k.is_empty())
         {
             if let Err(err) = credentials::store_provider_key(&scope, TAVILY_TAIL, &old) {
-                app.notify(NoticeLevel::Error, format!("API key 迁移密钥链失败，已取消保存：{err}"));
+                app.notify(NoticeLevel::Error, i18n::fmt("API key 迁移密钥链失败，已取消保存：{err}", &[("err", &err.to_string())]));
                 restore_sync(app);
                 return Task::none();
             }
@@ -1230,13 +1231,13 @@ fn save_search(app: &mut App, draft: SearchDraft) -> Task<Message> {
         // 关同步：既有明文迁密钥链（重复值覆盖同条目，无副作用），草稿新 key 入密钥链
         if let Some(old) = &old_key {
             if let Err(e) = credentials::store_provider_key(&scope, TAVILY_TAIL, old) {
-                app.notify(NoticeLevel::Error, format!("API key 迁移密钥链失败，已取消保存：{e}"));
+                app.notify(NoticeLevel::Error, i18n::fmt("API key 迁移密钥链失败，已取消保存：{e}", &[("e", &e.to_string())]));
                 return Task::none();
             }
         }
         if !draft.tavily_key.is_empty() {
             if let Err(e) = credentials::store_provider_key(&scope, TAVILY_TAIL, &draft.tavily_key) {
-                app.notify(NoticeLevel::Error, format!("API key 写入密钥链失败，已取消保存：{e}"));
+                app.notify(NoticeLevel::Error, i18n::fmt("API key 写入密钥链失败，已取消保存：{e}", &[("e", &e.to_string())]));
                 return Task::none();
             }
         }
@@ -1283,14 +1284,14 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
     }
     let mut quick = column![].spacing(2);
     quick = quick.push(
-        text("快速添加".to_string())
+        text(i18n::t("快速添加").to_string())
             .size(pal::fs_micro())
             .color(pal::text_muted()),
     );
     for (i, p) in PROVIDER_PRESETS.iter().enumerate() {
         quick = quick.push(quick_add_row(p.name, (!ro).then(|| Message::Ai(AiMsg::ProviderAddPreset(i)))));
     }
-    quick = quick.push(quick_add_row("自定义", (!ro).then(|| Message::Ai(AiMsg::ProviderAddCustom))));
+    quick = quick.push(quick_add_row(i18n::t("自定义"), (!ro).then(|| Message::Ai(AiMsg::ProviderAddCustom))));
 
     let left = container(
         scroll::v(
@@ -1321,10 +1322,7 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
         .and_then(|id| providers.iter().find(|p| &p.id == id))
     {
         // 空态要在整列里居中，不套滚动
-        None => container(controls::empty_state(
-            "bot",
-            "还没有配置供应商",
-            "从左侧选择预设或自定义供应商，填入地址与 API Key 后即可使用",
+        None => container(controls::empty_state("bot", i18n::t("还没有配置供应商"), i18n::t("从左侧选择预设或自定义供应商，填入地址与 API Key 后即可使用"),
             (!ro).then(|| (
                 "添加自定义供应商".to_string(),
                 Message::Ai(AiMsg::ProviderAddCustom),
@@ -1351,7 +1349,7 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
     // 底栏：本地仓库 = key 落盘策略开关；空间 = 团队共享说明（key 由服务端承载，无开关）
     let bottom: Element<'static, Message> = if is_space(app) {
         container(
-            text("供应商与模型清单存放在服务端、空间成员共用；API key 默认只存各成员本机密钥链".to_string())
+            text(i18n::t("供应商与模型清单存放在服务端、空间成员共用；API key 默认只存各成员本机密钥链").to_string())
                 .size(pal::fs_caption())
                 .color(if ro { pal::warning() } else { pal::text_muted() }),
         )
@@ -1366,8 +1364,8 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
             .unwrap_or_else(|| app.repo_config.sync_keys.unwrap_or(false));
         row![
             column![
-                text("API key 随仓库保存".to_string()).size(pal::fs_caption()).color(pal::text_primary()),
-                text("开启后 key 明文写入仓库配置（多设备同步有泄露风险）；关闭则只存本机密钥链".to_string())
+                text(i18n::t("API key 随仓库保存").to_string()).size(pal::fs_caption()).color(pal::text_primary()),
+                text(i18n::t("开启后 key 明文写入仓库配置（多设备同步有泄露风险）；关闭则只存本机密钥链").to_string())
                     .size(pal::fs_micro())
                     .color(pal::text_muted()),
             ]
@@ -1526,7 +1524,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
                 key_col = key_col.push(
                     row![
                         icon("check", 12.0, pal::success()),
-                        text(format!("连接成功 · {ms}ms")).size(pal::fs_micro()).color(pal::success()),
+                        text(i18n::fmt("连接成功 · {ms}ms", &[("ms", &ms.to_string())])).size(pal::fs_micro()).color(pal::success()),
                     ]
                     .spacing(4),
                 );
@@ -1535,7 +1533,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
                 key_col = key_col.push(
                     row![
                         icon("x", 12.0, pal::danger()),
-                        text(format!("连接失败 · {e}")).size(pal::fs_micro()).color(pal::danger()),
+                        text(i18n::fmt("连接失败 · {e}", &[("e", &e.to_string())])).size(pal::fs_micro()).color(pal::danger()),
                     ]
                     .spacing(4),
                 );
@@ -1555,7 +1553,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
     );
     let mut model_area = column![].spacing(4);
     model_area = model_area.push(
-        row![fetch_btn, text("勾选要使用的模型，可设置昵称".to_string()).size(pal::fs_micro()).color(pal::text_muted())]
+        row![fetch_btn, text(i18n::t("勾选要使用的模型，可设置昵称").to_string()).size(pal::fs_micro()).color(pal::text_muted())]
             .spacing(10)
             .align_y(iced::alignment::Vertical::Center),
     );
@@ -1563,7 +1561,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
         model_area = model_area.push(
             row![
                 icon("x", 12.0, pal::danger()),
-                text(format!("获取失败：{e}")).size(pal::fs_micro()).color(pal::danger()),
+                text(i18n::fmt("获取失败：{e}", &[("e", &e.to_string())])).size(pal::fs_micro()).color(pal::danger()),
             ]
             .spacing(4),
         );
@@ -1581,7 +1579,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
     }
     if rows.is_empty() && app.ai.fetch_error.is_none() {
         model_area = model_area.push(
-            text("点击「获取模型列表」拉取，或在下方手动添加模型 ID".to_string())
+            text(i18n::t("点击「获取模型列表」拉取，或在下方手动添加模型 ID").to_string())
                 .size(pal::fs_micro())
                 .color(pal::text_muted()),
         );
@@ -1595,7 +1593,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
                 (!ro).then(|| Message::Ai(AiMsg::ProviderModelToggle(id.clone()))),
             ));
         } else {
-            row_ctrl = row_ctrl.push(controls::badge("手动", pal::bg_tertiary(), pal::text_muted()));
+            row_ctrl = row_ctrl.push(controls::badge(i18n::t("手动"), pal::bg_tertiary(), pal::text_muted()));
         }
         row_ctrl = row_ctrl.push(
             text(id.clone())
@@ -1606,8 +1604,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
         if let Some(pos) = sel {
             if !ro {
                 let nickname = models[pos].nickname.clone().unwrap_or_default();
-                row_ctrl = row_ctrl.push(controls::form_input(
-                    "昵称（可选）",
+                row_ctrl = row_ctrl.push(controls::form_input(i18n::t("昵称（可选）"),
                     &nickname,
                     140.0,
                     move |v| Message::Ai(AiMsg::ProviderNickname(pos, v)),
@@ -1637,15 +1634,13 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
     if !ro {
         model_area = model_area.push(
             row![
-                controls::form_input(
-                    "手动添加模型 ID（模型不在列表中时）",
+                controls::form_input(i18n::t("手动添加模型 ID（模型不在列表中时）"),
                     &draft.map(|d| d.manual_draft.clone()).unwrap_or_default(),
                     FORM_W,
                     |v| Message::Ai(AiMsg::ProviderManualDraft(v)),
                     Message::Ai(AiMsg::ProviderManualAdd),
                 ),
-                controls::btn(
-                    "添加",
+                controls::btn(i18n::t("添加"),
                     &controls::btn_sm(),
                     controls::Variant::Secondary,
                     Some(Message::Ai(AiMsg::ProviderManualAdd)),
@@ -1664,8 +1659,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
     col = col.push(field(format!("模型（已选 {} 个）", models.len()), model_area.into()));
     if !ro {
         col = col.push(
-            container(controls::btn(
-                "删除该供应商",
+            container(controls::btn(i18n::t("删除该供应商"),
                 &controls::btn_sm(),
                 controls::Variant::Ghost,
                 Some(open_popup(app, window, PopupState::AiProviderDeleteMenu)),
@@ -1684,10 +1678,7 @@ fn models_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
     let model_count = app.repo_config.providers.iter().flatten().map(|p| p.models.len()).sum::<usize>();
     let mut col = column![].spacing(8);
     if model_count == 0 {
-        col = col.push(container(controls::empty_state(
-            "sparkles",
-            "还没有可用的模型",
-            "模型清单来自供应商；先去「供应商」添加并填入模型清单",
+        col = col.push(container(controls::empty_state("sparkles", i18n::t("还没有可用的模型"), i18n::t("模型清单来自供应商；先去「供应商」添加并填入模型清单"),
             (!ro).then(|| (
                 "去添加供应商".to_string(),
                 Message::Ai(AiMsg::SubTab("providers")),
@@ -1774,7 +1765,7 @@ fn default_model_label(app: &App) -> String {
         });
     match display {
         Some(name) => format!("{} / {name}", provider_name(app, pid)),
-        None => "未设置（原配置已失效）".to_string(),
+        None => i18n::t("未设置（原配置已失效）").to_string(),
     }
 }
 
@@ -1790,16 +1781,16 @@ fn provider_name(app: &App, id: &str) -> String {
 
 fn naming_label(mode: NamingMode) -> &'static str {
     match mode {
-        NamingMode::Off => "不启用",
-        NamingMode::FollowDefault => "跟随当前模型",
-        NamingMode::Custom => "指定模型",
+        NamingMode::Off => i18n::t("不启用"),
+        NamingMode::FollowDefault => i18n::t("跟随当前模型"),
+        NamingMode::Custom => i18n::t("指定模型"),
     }
 }
 
 fn naming_model_label(app: &App) -> String {
     match &app.repo_config.auto_naming_model {
         Some(o) => format!("{} / {}", provider_name(app, &o.provider_id), o.model),
-        None => "跟随当前模型".into(),
+        None => i18n::t("跟随当前模型").into(),
     }
 }
 
@@ -1817,10 +1808,9 @@ fn agents_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         ));
     }
     if app.agents.is_empty() {
-        list = list.push(text("暂无 Agent，点「新建」开始").size(pal::fs_caption()).color(pal::text_muted()));
+        list = list.push(text(i18n::t("暂无 Agent，点「新建」开始")).size(pal::fs_caption()).color(pal::text_muted()));
     }
-    let new_btn = controls::btn(
-        "新建",
+    let new_btn = controls::btn(i18n::t("新建"),
         &controls::btn_sm(),
         controls::Variant::Secondary,
         (!ro).then(|| Message::Ai(AiMsg::AgentNew)),
@@ -1833,10 +1823,7 @@ fn agents_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         .and_then(|id| app.agents.iter().find(|a| &a.id == id))
     {
         // 空态要在整列里居中，不套滚动
-        None => container(controls::empty_state(
-            "bot",
-            "还没有配置 Agent",
-            "系统提示词 + 工具集；新建后可在输入区选择",
+        None => container(controls::empty_state("bot", i18n::t("还没有配置 Agent"), i18n::t("系统提示词 + 工具集；新建后可在输入区选择"),
             (!ro).then(|| ("新建 Agent".to_string(), Message::Ai(AiMsg::AgentNew))),
         ))
         .width(Length::Fill)
@@ -1876,9 +1863,9 @@ fn agent_card(
     let summary = match &a.system_prompt_file {
         Some(f) => {
             let title = f.rsplit('/').next().unwrap_or(f).trim_end_matches(".md");
-            format!("已注册提示词：{title}")
+            i18n::fmt("已注册提示词：{title}", &[("title", &title.to_string())])
         }
-        None => "无提示词".to_string(),
+        None => i18n::t("无提示词").to_string(),
     };
     let mut line = row![].spacing(6).align_y(iced::alignment::Vertical::Center);
     line = line.push(
@@ -1887,7 +1874,7 @@ fn agent_card(
                 text(a.name.clone())
                     .size(pal::fs_caption())
                     .color(if selected { pal::accent() } else { pal::text_primary() }),
-                (builtin).then(|| controls::badge("预置", pal::bg_tertiary(), pal::text_secondary())),
+                (builtin).then(|| controls::badge(i18n::t("预置"), pal::bg_tertiary(), pal::text_secondary())),
             ]
             .spacing(6)
             .align_y(iced::alignment::Vertical::Center),
@@ -1945,7 +1932,7 @@ fn agent_form(app: &App, a: &vault::AgentConfig, window: iced::window::Id) -> El
     let name_control = if ro {
         value_text(&name)
     } else {
-        controls::form_input("名称", &name, FORM_W, |v| Message::Ai(AiMsg::AgentName(v)), Message::Ai(AiMsg::AgentSave))
+        controls::form_input(i18n::t("名称"), &name, FORM_W, |v| Message::Ai(AiMsg::AgentName(v)), Message::Ai(AiMsg::AgentSave))
     };
     let prompt_label = prompt
         .as_ref()
@@ -1987,8 +1974,7 @@ fn agent_form(app: &App, a: &vault::AgentConfig, window: iced::window::Id) -> El
 
     let mut actions = row![].spacing(8);
     if !builtin && !ro {
-        actions = actions.push(controls::btn(
-            "删除",
+        actions = actions.push(controls::btn(i18n::t("删除"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             Some(open_popup(
@@ -2001,7 +1987,7 @@ fn agent_form(app: &App, a: &vault::AgentConfig, window: iced::window::Id) -> El
     col = col.push(container(actions).width(Length::Fill));
     if builtin {
         col = col.push(container(
-            text("预置 Agent 不可删除").size(pal::fs_micro()).color(pal::text_muted()),
+            text(i18n::t("预置 Agent 不可删除")).size(pal::fs_micro()).color(pal::text_muted()),
         ));
     }
     col.into()
@@ -2086,8 +2072,8 @@ fn tool_row<'a>(
     .align_y(iced::alignment::Vertical::Center);
     // 读写标记：只读工具不写仓库，写入工具会改内容（金色底提示可写）；插件工具只读性未知不标
     match item.read_only {
-        Some(true) => line = line.push(controls::badge("只读", pal::bg_tertiary(), pal::text_muted())),
-        Some(false) => line = line.push(controls::badge("写入", pal::accent_soft(), pal::accent())),
+        Some(true) => line = line.push(controls::badge(i18n::t("只读"), pal::bg_tertiary(), pal::text_muted())),
+        Some(false) => line = line.push(controls::badge(i18n::t("写入"), pal::accent_soft(), pal::accent())),
         None => {}
     }
     if let Some(note) = note {
@@ -2106,7 +2092,7 @@ fn tool_row<'a>(
 /// 工具行尾附注：联网搜索未配置搜索源时说明发送即降级。
 fn tool_note(app: &App, id: &str) -> Option<Element<'static, Message>> {
     (id == "web_search" && !app.ai.search_ready).then(|| {
-        text("（未配置搜索源，联网搜索将失败）")
+        text(i18n::t("（未配置搜索源，联网搜索将失败）"))
             .size(pal::fs_micro())
             .color(pal::text_muted())
             .into()

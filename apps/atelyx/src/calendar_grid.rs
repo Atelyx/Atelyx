@@ -7,6 +7,7 @@ use atelyx_core::date::{day_key, days_from_civil, days_in_month, month_add, week
 use atelyx_core::history::{HistoryAction, HistoryKind};
 
 use crate::repohistory_view::RepoHistoryGroup;
+use crate::ui::i18n;
 
 /// 月网格：7 列整周铺开（周一起始），当月天按序，其余 None；
 /// 长度为 7 的倍数，首个格子 = 1 日所在周的周一。
@@ -33,9 +34,9 @@ pub fn month_window_around(base_y: i64, base_m: u32, months: u32) -> Vec<(i64, u
 /// 月份标签（一月带年份，防跨年窗口混淆）。
 pub fn month_label(y: i64, m: u32) -> String {
     if m == 1 {
-        format!("{y}年1月")
+        i18n::fmt("{y}年1月", &[("y", &y.to_string())])
     } else {
-        format!("{m}月")
+        i18n::fmt("{m}月", &[("m", &m.to_string())])
     }
 }
 

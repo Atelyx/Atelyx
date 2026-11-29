@@ -7,6 +7,7 @@ use crate::ui::popup;
 use crate::{App, Message};
 
 use super::common::{popup_hint, popup_text_input};
+use crate::ui::i18n;
 
 pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window::Id) -> Vec<(usize, MenuEntry<'a, Message>)> {
     match state {
@@ -15,7 +16,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let current = app.entry_scene_id.as_deref();
             let mut entries: Vec<(usize, MenuEntry<'static, Message>)> = vec![(
                 0,
-                MenuEntry::check("跟随当前", current.is_none(), pick(None)),
+                MenuEntry::check(i18n::t("跟随当前"), current.is_none(), pick(None)),
             )];
             for s in &app.ui.scenes {
                 let is_current = current == Some(s.id.as_str());
@@ -28,6 +29,18 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             entries
         }
         PopupState::FontPicker { for_table } => font_picker_entries(app, *for_table, window),
+        PopupState::LanguageMenu => {
+            let current = crate::ui::i18n::preference();
+            crate::ui::i18n::LanguagePreference::ALL
+                .iter()
+                .map(|pref| {
+                    (
+                        0,
+                        MenuEntry::check(pref.label().to_string(), *pref == current, Message::LanguageSet(*pref)),
+                    )
+                })
+                .collect()
+        }
         PopupState::ColorPicker { target, hsv, hex } => {
             let (panel, height) = crate::color_picker_actions::panel(app, target, *hsv, hex);
             vec![(0, MenuEntry::Custom(panel, height))]
@@ -40,6 +53,7 @@ pub(super) fn width(state: &PopupState) -> f32 {
     match state {
         PopupState::EntrySceneMenu => 176.0,
         PopupState::FontPicker { .. } => 240.0,
+        PopupState::LanguageMenu => 176.0,
         PopupState::ColorPicker { .. } => crate::ui::color_picker::PANEL_W,
         _ => unreachable!("宽度按域分派，本域以外的变体不会到这里"),
     }
@@ -84,13 +98,13 @@ fn font_picker_entries(
             danger: false,
             disabled: false,
             on_press: Some(reset),
-            note: for_table.then_some("清除"),
+            note: for_table.then_some(i18n::t("清除")),
             hint: None,
         }
     };
     entries.push((0, reset_entry));
     if hits.is_empty() {
-        entries.push((0, MenuEntry::Custom(popup_hint("没有匹配的字体"), 18.0)));
+        entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("没有匹配的字体")), 18.0)));
         return entries;
     }
     // 可视区高度 = 窗口高 − 弹层固定部分（上下内边距 + 搜索行 + 分隔线 + 复位行）− 阴影环 − 上下留白

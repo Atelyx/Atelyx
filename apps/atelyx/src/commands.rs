@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use iced::keyboard::{self, key::Named};
+use crate::ui::i18n;
 
 /// 命令作用域（决定分发时的上下文门控）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -122,14 +123,14 @@ impl CommandId {
     /// 展示名（快捷键设置行；归属由分组标题承载，不含领域前缀）。
     pub fn label(self) -> &'static str {
         match self {
-            CommandId::NoteUndo | CommandId::TableUndo | CommandId::CanvasUndo => "撤销",
-            CommandId::NoteRedo | CommandId::TableRedo | CommandId::CanvasRedo => "重做",
-            CommandId::TableCopy | CommandId::CanvasCopy => "复制",
-            CommandId::TableCut => "剪切",
-            CommandId::TablePaste | CommandId::CanvasPaste => "粘贴",
-            CommandId::TableClear => "清空选区",
-            CommandId::CanvasSelectAll => "全选",
-            CommandId::CanvasClear => "删除选中",
+            CommandId::NoteUndo | CommandId::TableUndo | CommandId::CanvasUndo => i18n::t("撤销"),
+            CommandId::NoteRedo | CommandId::TableRedo | CommandId::CanvasRedo => i18n::t("重做"),
+            CommandId::TableCopy | CommandId::CanvasCopy => i18n::t("复制"),
+            CommandId::TableCut => i18n::t("剪切"),
+            CommandId::TablePaste | CommandId::CanvasPaste => i18n::t("粘贴"),
+            CommandId::TableClear => i18n::t("清空选区"),
+            CommandId::CanvasSelectAll => i18n::t("全选"),
+            CommandId::CanvasClear => i18n::t("删除选中"),
         }
     }
 }
@@ -138,9 +139,9 @@ impl Scope {
     /// 快捷键设置页的分组标题。
     pub fn label(self) -> &'static str {
         match self {
-            Scope::Note => "笔记",
-            Scope::Table => "表格",
-            Scope::Canvas => "画布",
+            Scope::Note => i18n::t("笔记"),
+            Scope::Table => i18n::t("表格"),
+            Scope::Canvas => i18n::t("画布"),
         }
     }
 }

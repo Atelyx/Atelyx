@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use atelyx_core::ai::edit_host::{AiIdentity, EditActor};
 use atelyx_core::ephemeral::EphemeralChannel;
 use serde_json::{json, Value};
+use crate::ui::i18n;
 
 /// 宿主内置通道名（与插件通道命名空间互不覆盖）。
 pub const CHANNEL: &str = "host.ai";
@@ -150,7 +151,7 @@ impl AiPresence {
                         .get("operator")
                         .and_then(|o| o.get("name"))
                         .and_then(Value::as_str)
-                        .unwrap_or("用户")
+                        .unwrap_or(i18n::t("用户"))
                         .to_string(),
                     view: state.get("view").and_then(Value::as_str).unwrap_or("").to_string(),
                     file: state.get("file").and_then(Value::as_str).map(str::to_string),

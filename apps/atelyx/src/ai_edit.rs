@@ -15,6 +15,7 @@ use atelyx_core::space_client::HistoryRecordReq;
 use crate::space_actions;
 use crate::ui::notify::Level as NoticeLevel;
 use crate::{App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 请求回执超时：壳在跑但长时间未处理时给模型可读失败（不无限等待）。
 const REPLY_TIMEOUT: Duration = Duration::from_secs(120);
@@ -196,7 +197,7 @@ impl AiEditHost for ShellEditHost {
                 Some((client, space_id)) => match client.get_file_text(space_id, &path).await {
                     Ok(text) => Some(text),
                     Err(atelyx_core::space_client::SpaceError::NotFound) => Some(String::new()),
-                    Err(e) => return Err(format!("读取服务端文件失败：{e}")),
+                    Err(e) => return Err(i18n::fmt("读取服务端文件失败：{e}", &[("e", &e.to_string())])),
                 },
                 None => None,
             };
@@ -378,7 +379,7 @@ fn read_note_text(root: &std::path::Path, rel: &str, create_parents: bool) -> Re
     if !file.exists() {
         return Ok(String::new());
     }
-    std::fs::read_to_string(&file).map_err(|e| format!("文件不可读：{rel}（{e}）"))
+    std::fs::read_to_string(&file).map_err(|e| i18n::fmt("文件不可读：{rel}（{e}）", &[("rel", &rel.to_string()), ("e", &e.to_string())]))
 }
 /// 空间笔记：AI 结果整文上行，冲突按现有保存链口径（本地保留未写、工具报错）。
 fn apply_space_note(
@@ -579,9 +580,9 @@ pub(crate) fn editor_of(actor: &EditActor) -> Option<HistoryEditor> {
 /// 工具回执文本：按操作类型给模型可读结果。
 fn success_text(op: &NoteOp, path: &str, replaced: usize) -> String {
     match op {
-        NoteOp::Write(_) => format!("已写入 {path}"),
-        NoteOp::Append(_) => format!("已追加到 {path}"),
-        NoteOp::Replace { .. } => format!("已编辑 {path}（替换 {replaced} 处）"),
+        NoteOp::Write(_) => i18n::fmt("已写入 {path}", &[("path", &path.to_string())]),
+        NoteOp::Append(_) => i18n::fmt("已追加到 {path}", &[("path", &path.to_string())]),
+        NoteOp::Replace { .. } => i18n::fmt("已编辑 {path}（替换 {replaced} 处）", &[("path", &path.to_string()), ("replaced", &replaced.to_string())]),
     }
 }
 
@@ -628,7 +629,7 @@ pub fn on_done(
             app.reload_history()
         }
         Some(e) => {
-            app.notify(NoticeLevel::Error, format!("AI 修改未落盘：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("AI 修改未落盘：{e}", &[("e", &e.to_string())]));
             iced::Task::none()
         }
     }

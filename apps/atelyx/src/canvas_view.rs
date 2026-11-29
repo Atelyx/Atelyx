@@ -2048,19 +2048,19 @@ pub(crate) fn text_card_title(n: &atelyx_core::vault::CanvasFileNode) -> String 
         .and_then(|b| b.lines().find(|l| !l.trim().is_empty()))
         .map(|l| l.trim().trim_start_matches('#').trim())
         .filter(|l| !l.is_empty());
-    first.unwrap_or("文本").to_string()
+    first.unwrap_or(i18n::t("文本")).to_string()
 }
 
 /// 卡类型 → 用户可见名称（属性面板等界面文案）。
 fn node_type_label(node_type: &str) -> &'static str {
     match node_type {
-        "conversation" => "对话卡",
-        "text" => "文本卡",
-        "media" => "媒体卡",
-        "table" => "表格卡",
-        "link" => "链接卡",
-        "group" => "分组",
-        _ => "未知卡",
+        "conversation" => i18n::t("对话卡"),
+        "text" => i18n::t("文本卡"),
+        "media" => i18n::t("媒体卡"),
+        "table" => i18n::t("表格卡"),
+        "link" => i18n::t("链接卡"),
+        "group" => i18n::t("分组"),
+        _ => i18n::t("未知卡"),
     }
 }
 
@@ -2089,7 +2089,7 @@ fn card_head(n: &atelyx_core::vault::CanvasFileNode) -> (&'static str, String) {
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| n.data.get("file").and_then(Value::as_str).map(file_title).unwrap_or_default()),
         ),
-        "link" => ("link", n.data.get("url").and_then(Value::as_str).unwrap_or("链接").to_string()),
+        "link" => ("link", n.data.get("url").and_then(Value::as_str).unwrap_or(i18n::t("链接")).to_string()),
         other => ("box", other.to_string()),
     }
 }
@@ -2151,32 +2151,32 @@ fn draw_card_body(
                     );
                 }
                 Some(RefContent::Image { .. }) if kind == "image" => {
-                    draw_hint(frame, "图片加载中…", area, size, pal::text_muted())
+                    draw_hint(frame, i18n::t("图片加载中…"), area, size, pal::text_muted())
                 }
                 Some(RefContent::BrokenImage) => {
-                    draw_hint(frame, "图片无法解码", area, size, pal::danger())
+                    draw_hint(frame, i18n::t("图片无法解码"), area, size, pal::danger())
                 }
                 Some(RefContent::Text(body)) => draw_preview_lines(frame, body, area, size),
-                Some(RefContent::Binary) => draw_hint(frame, "二进制附件", area, size, pal::text_muted()),
-                Some(RefContent::Missing) => draw_hint(frame, "附件缺失", area, size, pal::danger()),
-                _ => draw_hint(frame, "加载中…", area, size, pal::text_muted()),
+                Some(RefContent::Binary) => draw_hint(frame, i18n::t("二进制附件"), area, size, pal::text_muted()),
+                Some(RefContent::Missing) => draw_hint(frame, i18n::t("附件缺失"), area, size, pal::danger()),
+                _ => draw_hint(frame, i18n::t("加载中…"), area, size, pal::text_muted()),
             }
         }
         "table" => {
             let f = n.data.get("file").and_then(Value::as_str).unwrap_or("");
             match session.view.refs.get(f) {
                 Some(RefContent::Table { summary, .. }) => {
-                    draw_hint(frame, &format!("双击打开表格 · {summary}"), area, size, pal::text_secondary())
+                    draw_hint(frame, &i18n::fmt("双击打开表格 · {summary}", &[("summary", &summary.to_string())]), area, size, pal::text_secondary())
                 }
-                Some(RefContent::Missing) => draw_hint(frame, "引用表格缺失", area, size, pal::danger()),
-                _ => draw_hint(frame, "加载中…", area, size, pal::text_muted()),
+                Some(RefContent::Missing) => draw_hint(frame, i18n::t("引用表格缺失"), area, size, pal::danger()),
+                _ => draw_hint(frame, i18n::t("加载中…"), area, size, pal::text_muted()),
             }
         }
         "link" => {
             let url = n.data.get("url").and_then(Value::as_str).unwrap_or("");
             draw_hint(frame, &ellipsize_estimated(url, area.width, size), area, size, pal::accent());
         }
-        _ => draw_hint(frame, "未支持的卡类型（只读展示）", area, size, pal::text_muted()),
+        _ => draw_hint(frame, i18n::t("未支持的卡类型（只读展示）"), area, size, pal::text_muted()),
     }
 }
 
@@ -2187,7 +2187,7 @@ fn draw_preview_lines(frame: &mut Frame, body: &str, area: Rectangle, size: f32)
         return;
     }
     if body.trim().is_empty() {
-        draw_hint(frame, "（空）", area, size, pal::text_muted());
+        draw_hint(frame, i18n::t("（空）"), area, size, pal::text_muted());
         return;
     }
     let line_h = size * 1.45;
@@ -2346,7 +2346,7 @@ fn toolbar<'a>(
     };
     let zoom_label = format!("{}%", (zoom * 100.0).round() as i32);
     let dirty_pill = if session.dirty {
-        controls::status_pill(controls::PillStatus::Pending, "未保存")
+        controls::status_pill(controls::PillStatus::Pending, i18n::t("未保存"))
     } else {
         space().width(Length::Shrink).into()
     };
@@ -2375,7 +2375,7 @@ fn toolbar<'a>(
                 Some(Message::Canvas(CanvasMsg::Chat(
                     crate::canvas_chat::CanvasChatMsg::OpenInPanel(n.id.clone()),
                 ))),
-                Some((window, "在 AI 对话面板打开".into())),
+                Some((window, i18n::t("在 AI 对话面板打开").into())),
             )
         });
 
@@ -2394,11 +2394,11 @@ fn toolbar<'a>(
         ai_pills,
         open_in_panel,
         controls::icon_button("maximize", 13.0, 24.0, controls::Variant::Ghost,
-            Some(Message::Canvas(CanvasMsg::FitView)), Some((window, "适应视图".into()))),
+            Some(Message::Canvas(CanvasMsg::FitView)), Some((window, i18n::t("适应视图").into()))),
         controls::icon_button("zoom-in", 13.0, 24.0, controls::Variant::Ghost,
-            Some(zoom_msg(ZOOM_STEP)), Some((window, "放大".into()))),
+            Some(zoom_msg(ZOOM_STEP)), Some((window, i18n::t("放大").into()))),
         controls::icon_button("zoom-out", 13.0, 24.0, controls::Variant::Ghost,
-            Some(zoom_msg(1.0 / ZOOM_STEP)), Some((window, "缩小".into()))),
+            Some(zoom_msg(1.0 / ZOOM_STEP)), Some((window, i18n::t("缩小").into()))),
         text(zoom_label).size(pal::fs_caption()).color(pal::text_muted()),
         text(stats).size(pal::fs_caption()).color(pal::text_secondary()),
     ]
@@ -2606,7 +2606,7 @@ fn conversation_card_overlay<'a>(
         selection: None,
     };
     let flow_inner: Element<'_> = if messages.is_empty() {
-        container(text("输入消息开始对话").size((pal::fs_caption() * zoom).max(9.0)).color(pal::text_muted()))
+        container(text(i18n::t("输入消息开始对话")).size((pal::fs_caption() * zoom).max(9.0)).color(pal::text_muted()))
             .padding(Padding::new((10.0 * zoom).max(4.0)))
             .into()
     } else {
@@ -2631,7 +2631,7 @@ fn conversation_card_overlay<'a>(
                 iced::widget::button(
                     row![
                         icon("chevron-down", (11.0 * zoom).clamp(8.0, 13.0), pal::text_secondary()),
-                        text("回到底部".to_string())
+                        text(i18n::t("回到底部").to_string())
                             .size((pal::fs_micro() * zoom).max(8.0))
                             .color(pal::text_secondary()),
                     ]
@@ -2686,7 +2686,7 @@ fn conversation_card_overlay<'a>(
     if matches!(&app.repo_kind, crate::RepoKind::Space(session) if !session.role.can_write()) {
         col = col.push(
             container(
-                text("只读身份，无法在此编辑")
+                text(i18n::t("只读身份，无法在此编辑"))
                     .size((pal::fs_caption() * zoom).max(9.0))
                     .color(pal::text_muted()),
             )
@@ -2703,7 +2703,7 @@ fn conversation_card_overlay<'a>(
         let color = crate::layout_view::parse_hex_color(&color_hex).unwrap_or(pal::fallback_collab());
         col = col.push(
             container(
-                text(format!("{name} 编辑中"))
+                text(i18n::fmt("{name} 编辑中", &[("name", &name.to_string())]))
                     .size((pal::fs_caption() * zoom).max(9.0))
                     .color(color),
             )
@@ -2798,7 +2798,7 @@ fn card_action_row<'a>(
     }
     if confirm {
         row = row.push(
-            iced::widget::button(text("删除其后消息？").size(pal::fs_micro()).color(pal::danger()))
+            iced::widget::button(text(i18n::t("删除其后消息？")).size(pal::fs_micro()).color(pal::danger()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::Rollback {
@@ -2807,7 +2807,7 @@ fn card_action_row<'a>(
                 }))),
         );
         row = row.push(
-            iced::widget::button(text("取消").size(pal::fs_micro()).color(pal::text_muted()))
+            iced::widget::button(text(i18n::t("取消")).size(pal::fs_micro()).color(pal::text_muted()))
                 .padding(4.0)
                 .style(controls::row_style(false, pal::RADIUS_XS))
                 .on_press(Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::RollbackCancel(
@@ -3250,20 +3250,20 @@ pub fn props_panel(app: &App) -> iced::Element<'static, Message> {
                 ]
                 .spacing(6),
             );
-            col = col.push(props_row("类型", node_type_label(&n.node_type).to_string()));
-            col = col.push(props_row("位置", format!("x {:.0} · y {:.0}", n.x, n.y)));
-            col = col.push(props_row("尺寸", format!("{:.0} × {:.0}", w, h)));
+            col = col.push(props_row(i18n::t("类型"), node_type_label(&n.node_type).to_string()));
+            col = col.push(props_row(i18n::t("位置"), format!("x {:.0} · y {:.0}", n.x, n.y)));
+            col = col.push(props_row(i18n::t("尺寸"), format!("{:.0} × {:.0}", w, h)));
             // 引用来源（笔记 / 媒体 / 表格卡的 file 字段）
             if let Some(f) = n.data.get("file").and_then(Value::as_str) {
-                col = col.push(props_row("引用来源", f.to_string()));
+                col = col.push(props_row(i18n::t("引用来源"), f.to_string()));
                 let state = match session.view.refs.get(f) {
-                    Some(RefContent::Text(_)) | Some(RefContent::Image { .. }) | Some(RefContent::Table { .. }) => "已加载",
-                    Some(RefContent::Binary) => "二进制",
-                    Some(RefContent::BrokenImage) => "无法解码",
-                    Some(RefContent::Missing) => "缺失",
-                    _ => "加载中",
+                    Some(RefContent::Text(_)) | Some(RefContent::Image { .. }) | Some(RefContent::Table { .. }) => i18n::t("已加载"),
+                    Some(RefContent::Binary) => i18n::t("二进制"),
+                    Some(RefContent::BrokenImage) => i18n::t("无法解码"),
+                    Some(RefContent::Missing) => i18n::t("缺失"),
+                    _ => i18n::t("加载中"),
                 };
-                col = col.push(props_row("引用状态", state.to_string()));
+                col = col.push(props_row(i18n::t("引用状态"), state.to_string()));
             }
             // 消费关系：该卡参与的连线（方向 + 对端 + 消费状态）
             let mut edges: Vec<String> = Vec::new();
@@ -3281,30 +3281,30 @@ pub fn props_panel(app: &App) -> iced::Element<'static, Message> {
                 let (_, o_title) = card_head(o);
                 let dir = if self_is_source { "→" } else { "←" };
                 let tag = match edge_role(&session.data, e) {
-                    EdgeRole::Association => "关联",
-                    EdgeRole::Reference { consumed: true } => "数据流·已消费",
-                    EdgeRole::Reference { consumed: false } => "数据流·未消费",
-                    EdgeRole::Lineage => "数据流·产出",
-                    EdgeRole::Flow => "数据流",
+                    EdgeRole::Association => i18n::t("关联"),
+                    EdgeRole::Reference { consumed: true } => i18n::t("数据流·已消费"),
+                    EdgeRole::Reference { consumed: false } => i18n::t("数据流·未消费"),
+                    EdgeRole::Lineage => i18n::t("数据流·产出"),
+                    EdgeRole::Flow => i18n::t("数据流"),
                 };
                 edges.push(format!("{tag} {dir} {o_title}"));
             }
             if edges.is_empty() {
-                col = col.push(props_row("连线", "无".to_string()));
+                col = col.push(props_row(i18n::t("连线"), "无".to_string()));
             } else {
                 for line in edges {
-                    col = col.push(props_row("连线", line));
+                    col = col.push(props_row(i18n::t("连线"), line));
                 }
             }
         }
         None => {
             let groups = session.data.nodes.iter().filter(|n| n.node_type == "group").count();
             // 标题取文件名主名：文件名是唯一真源，内嵌标题可能落后于改名
-            col = col.push(props_row("标题", crate::layout_view::file_label(&session.file)));
-            col = col.push(props_row("卡", format!("{}", session.data.nodes.len() - groups)));
-            col = col.push(props_row("分组", groups.to_string()));
-            col = col.push(props_row("连线", format!("{}", session.data.edges.len())));
-            col = col.push(text("选中一张卡查看其属性").size(pal::fs_micro()).color(pal::text_muted()));
+            col = col.push(props_row(i18n::t("标题"), crate::layout_view::file_label(&session.file)));
+            col = col.push(props_row(i18n::t("卡"), format!("{}", session.data.nodes.len() - groups)));
+            col = col.push(props_row(i18n::t("分组"), groups.to_string()));
+            col = col.push(props_row(i18n::t("连线"), format!("{}", session.data.edges.len())));
+            col = col.push(text(i18n::t("选中一张卡查看其属性")).size(pal::fs_micro()).color(pal::text_muted()));
         }
     }
     iced::widget::container(col)

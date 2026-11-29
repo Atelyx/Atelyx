@@ -74,10 +74,10 @@ fn nav_bar(app: &App, window: iced::window::Id) -> Element<'static, Message> {
             24.0,
             controls::Variant::Secondary,
             Some(Message::Calendar(CalendarMsg::PrevMonth)),
-            Some((window, "上一月".into())),
+            Some((window, i18n::t("上一月").into())),
         ),
         container(
-            text(format!("{y}年{m}月"))
+            text(i18n::fmt("{y}年{m}月", &[("y", &y.to_string()), ("m", &m.to_string())]))
                 .size(pal::fs_body())
                 .font(bold())
         )
@@ -88,11 +88,10 @@ fn nav_bar(app: &App, window: iced::window::Id) -> Element<'static, Message> {
             24.0,
             controls::Variant::Secondary,
             Some(Message::Calendar(CalendarMsg::NextMonth)),
-            Some((window, "下一月".into())),
+            Some((window, i18n::t("下一月").into())),
         ),
         space().width(Length::Fill),
-        controls::btn(
-            "今天",
+        controls::btn(i18n::t("今天"),
             &controls::btn_sm(),
             controls::Variant::Secondary,
             Some(Message::Calendar(CalendarMsg::Today)),

@@ -30,6 +30,7 @@ use crate::text_preedit;
 use crate::Message;
 use crate::App;
 use crate::RepoKind;
+use crate::ui::i18n;
 
 // ===== 进程级共享运行时 =====
 
@@ -499,9 +500,7 @@ pub fn load_vault(app: &mut App, root: &std::path::Path) {
         Ok(None) => {}
         // 壳侧真源已切到新仓库，但会话源未装载：如实说明状态并给可执行下一步
         Err(e) => {
-            app.chat.error = Some(format!(
-                "会话装载失败：{e} · 该仓库已打开，对话列表未载入；可切回原仓库或重启应用"
-            ))
+            app.chat.error = Some(i18n::fmt("会话装载失败：{e} · 该仓库已打开，对话列表未载入；可切回原仓库或重启应用", &[("e", &e.to_string())]))
         }
     }
 }
@@ -525,7 +524,7 @@ pub fn load_space_sessions(app: &mut App) -> iced::Task<Message> {
     ) {
         Ok(io) => io,
         Err(e) => {
-            app.chat.error = Some(format!("会话装载失败：{e} · 请重新进入空间或重试"));
+            app.chat.error = Some(i18n::fmt("会话装载失败：{e} · 请重新进入空间或重试", &[("e", &e.to_string())]));
             return iced::Task::none();
         }
     };
@@ -762,10 +761,10 @@ fn prompt_text(app: &App, file: &str, space_prompt: Option<String>) -> Result<St
                 .as_ref()
                 .ok_or_else(|| "仓库未打开".to_string())?;
             atelyx_core::vault::read_note(root, file)
-                .map_err(|e| format!("提示词文件读取失败（{file}）：{e}"))
+                .map_err(|e| i18n::fmt("提示词文件读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))
         }
         RepoKind::Space(_) => {
-            space_prompt.ok_or_else(|| format!("提示词文件未取到（{file}）"))
+            space_prompt.ok_or_else(|| i18n::fmt("提示词文件未取到（{file}）", &[("file", &file.to_string())]))
         }
     }
 }
@@ -922,7 +921,10 @@ fn on_panel(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
         ChatMsg::SlowWrite { name, secs } => {
             app.notify(
                 crate::NoticeLevel::Warning,
-                format!("写盘缓慢：{name} 已耗时 {secs:.1}s，请检查磁盘"),
+                i18n::fmt(
+                    "写盘缓慢：{name} 已耗时 {secs}，请检查磁盘",
+                    &[("name", &name), ("secs", &format!("{secs:.1}s"))],
+                ),
             );
             iced::Task::none()
         }
@@ -999,7 +1001,7 @@ fn on_panel(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
             if let Err(e) = result {
                 // 退出前的最后一次落盘失败：提示可见（若窗口已关，至少留下可定位原因）
                 eprintln!("会话落盘失败（退出前）：{e}");
-                app.notify(crate::ui::notify::Level::Error, format!("会话落盘失败：{e}"));
+                app.notify(crate::ui::notify::Level::Error, i18n::fmt("会话落盘失败：{e}", &[("e", &e.to_string())]));
             }
             iced::Task::none()
         }
@@ -1091,7 +1093,7 @@ fn on_panel(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
             app.chat.delete_confirm = None;
             app.chat.session_menu = None;
             if let Err(e) = delete_session_now(app, &id) {
-                app.notify(crate::NoticeLevel::Error, format!("会话删除失败：{e}"));
+                app.notify(crate::NoticeLevel::Error, i18n::fmt("会话删除失败：{e}", &[("e", &e.to_string())]));
             }
             iced::Task::none()
         }
@@ -1160,7 +1162,7 @@ fn on_send(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
                 // materialize 失败时图片原样带回（托盘恢复原样）；引用一并归还
                 app.chat.pending_images = images;
                 app.chat.mention_refs = payload.refs;
-                app.notify(crate::NoticeLevel::Warning, format!("图片发送失败：{e}"));
+                app.notify(crate::NoticeLevel::Warning, i18n::fmt("图片发送失败：{e}", &[("e", &e.to_string())]));
                 iced::Task::none()
             }
         },
@@ -1172,9 +1174,7 @@ fn on_send(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
             match result {
                 Ok(()) => apply_snapshot(app, store().snapshot()),
                 Err(e) => {
-                    app.chat.error = Some(format!(
-                        "会话装载失败：{e} · 对话列表未载入；可重新进入空间或重启应用"
-                    ))
+                    app.chat.error = Some(i18n::fmt("会话装载失败：{e} · 对话列表未载入；可重新进入空间或重启应用", &[("e", &e.to_string())]))
                 }
             }
             iced::Task::none()
@@ -1195,7 +1195,7 @@ fn on_send(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
                 }
                 Err(e) => {
                     app.chat.pending_prompt = None;
-                    app.chat.error = Some(format!("Agent 提示词读取失败，已取消本次操作：{e}"));
+                    app.chat.error = Some(i18n::fmt("Agent 提示词读取失败，已取消本次操作：{e}", &[("e", &e.to_string())]));
                     iced::Task::none()
                 }
             }
@@ -1243,7 +1243,7 @@ fn on_send(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
                             ..Default::default()
                         }) {
                             Ok(()) => app.plugins.on_chat_changed(&session_id, ChatChangeKind::Meta),
-                            Err(e) => app.chat.error = Some(format!("标题保存失败：{e}")),
+                            Err(e) => app.chat.error = Some(i18n::fmt("标题保存失败：{e}", &[("e", &e.to_string())])),
                         }
                     }
                 }
@@ -1674,7 +1674,7 @@ pub(crate) async fn materialize_images(
         if let Err(e) = write {
             let mut restore: Vec<PendingImage> = pending.into_iter().collect();
             restore.insert(0, img);
-            return Err((restore, format!("图片落盘失败（{rel}）：{e}")));
+            return Err((restore, i18n::fmt("图片落盘失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())])));
         }
         attachments.push(json!({ "kind": "image", "mime": img.mime, "file": rel }));
     }
@@ -1989,7 +1989,7 @@ fn add_attachments(app: &mut App, paths: Vec<std::path::PathBuf>) {
         let Some(ext) = atelyx_core::vault::image_ext_of(&name) else {
             app.notify(
                 crate::NoticeLevel::Warning,
-                format!("暂不支持发送该类型文件：{name}（仅图片）"),
+                i18n::fmt("暂不支持发送该类型文件：{name}（仅图片）", &[("name", &name.to_string())]),
             );
             continue;
         };
@@ -2034,8 +2034,8 @@ fn check_ready(app: &App) -> Result<(), String> {
             RepoKind::Local if app.vault_root.is_some() => {
                 "会话未装载：请重新打开仓库或重启应用".to_string()
             }
-            RepoKind::Space(_) => "会话未装载：请重新进入协作空间或重启应用".to_string(),
-            _ => "会话未装载：请先打开仓库或进入协作空间".to_string(),
+            RepoKind::Space(_) => i18n::t("会话未装载：请重新进入协作空间或重启应用").to_string(),
+            _ => i18n::t("会话未装载：请先打开仓库或进入协作空间").to_string(),
         });
     }
     if matches!(app.repo_kind, RepoKind::Local) && app.vault_root.is_none() {
@@ -2478,7 +2478,7 @@ fn plugin_chat_send(
             let reason = if app.agents.is_empty() {
                 "Agent 名册尚未读取完成，请稍后重试".to_string()
             } else {
-                format!("Agent 不存在：{agent_id}")
+                i18n::fmt("Agent 不存在：{agent_id}", &[("agent_id", &agent_id.to_string())])
             };
             deny(app, reason);
             return iced::Task::none();
@@ -2500,7 +2500,7 @@ fn plugin_chat_send(
         Some(id) => match store().session_meta(id) {
             Some(meta) => meta.get("agentId").and_then(Value::as_str).map(str::to_string),
             None => {
-                deny(app, format!("会话 {id} 不存在"));
+                deny(app, i18n::fmt("会话 {id} 不存在", &[("id", &id.to_string())]));
                 return iced::Task::none();
             }
         },
@@ -2551,7 +2551,7 @@ fn plugin_chat_send(
                     .get_file_text(&space_id, &file)
                     .await
                     .map(Some)
-                    .map_err(|e| format!("Agent 提示词读取失败（{file}）：{e}")),
+                    .map_err(|e| i18n::fmt("Agent 提示词读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())])),
                 None => Ok(None),
             }?;
             let attachments = space_image_attachments(&client, &space_id, entries).await?;
@@ -2584,19 +2584,19 @@ fn plugin_model_pick(
     let providers = app.repo_config.providers.as_deref().unwrap_or_default();
     if let Some(provider_id) = params.provider_id.as_deref().filter(|p| !p.is_empty()) {
         let Some(provider) = providers.iter().find(|p| p.id == provider_id) else {
-            return Err(format!("供应商不存在：{provider_id}"));
+            return Err(i18n::fmt("供应商不存在：{provider_id}", &[("provider_id", &provider_id.to_string())]));
         };
         if !provider.models.iter().any(|m| m.id == model) {
-            return Err(format!("供应商 {provider_id} 未配置模型 {model}"));
+            return Err(i18n::fmt("供应商 {provider_id} 未配置模型 {model}", &[("provider_id", &provider_id.to_string()), ("model", &model.to_string())]));
         }
         return Ok(Some((provider_id.to_string(), model.to_string())));
     }
     let mut hits = providers.iter().filter(|p| p.models.iter().any(|m| m.id == model));
     let Some(provider) = hits.next() else {
-        return Err(format!("模型 {model} 未在供应商配置中"));
+        return Err(i18n::fmt("模型 {model} 未在供应商配置中", &[("model", &model.to_string())]));
     };
     if hits.next().is_some() {
-        return Err(format!("模型 {model} 在多个供应商中配置，请指定 providerId"));
+        return Err(i18n::fmt("模型 {model} 在多个供应商中配置，请指定 providerId", &[("model", &model.to_string())]));
     }
     Ok(Some((provider.id.clone(), model.to_string())))
 }
@@ -2613,7 +2613,7 @@ fn plugin_image_entries(paths: &[String]) -> Result<Vec<(String, String)>, Strin
             .map_err(|e| format!("第 {} 张图片路径不合法：{e}", index + 1))?;
         let name = rel.rsplit('/').next().unwrap_or(&rel);
         let ext = atelyx_core::vault::image_ext_of(name)
-            .ok_or_else(|| format!("非图片文件：{raw}（仅 png/jpg/jpeg/webp/gif）"))?;
+            .ok_or_else(|| i18n::fmt("非图片文件：{raw}（仅 png/jpg/jpeg/webp/gif）", &[("raw", &raw.to_string())]))?;
         entries.push((rel, image_mime(ext)));
     }
     Ok(entries)
@@ -2628,9 +2628,9 @@ fn local_image_attachments(
     let mut out = Vec::new();
     for (rel, mime) in entries {
         let exists = atelyx_core::vault::file_exists(root, &rel)
-            .map_err(|e| format!("图片路径不合法（{rel}）：{e}"))?;
+            .map_err(|e| i18n::fmt("图片路径不合法（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
         if !exists {
-            return Err(format!("图片不存在：{rel}"));
+            return Err(i18n::fmt("图片不存在：{rel}", &[("rel", &rel.to_string())]));
         }
         out.push(json!({ "kind": "image", "mime": mime, "file": rel }));
     }
@@ -2646,11 +2646,11 @@ async fn space_image_attachments(
     if entries.is_empty() {
         return Ok(Vec::new());
     }
-    let tree = client.tree(space_id).await.map_err(|e| format!("图片校验失败：{e}"))?;
+    let tree = client.tree(space_id).await.map_err(|e| i18n::fmt("图片校验失败：{e}", &[("e", &e.to_string())]))?;
     let mut out = Vec::new();
     for (rel, mime) in entries {
         if !crate::space_actions::tree_has_file(&tree, &rel) {
-            return Err(format!("图片不存在：{rel}"));
+            return Err(i18n::fmt("图片不存在：{rel}", &[("rel", &rel.to_string())]));
         }
         out.push(json!({ "kind": "image", "mime": mime, "file": rel }));
     }
@@ -2666,7 +2666,7 @@ fn resolve_plugin_session(
     match plan.params.session_id.clone() {
         Some(id) => {
             if store().session_meta(&id).is_none() {
-                deny(app, format!("会话 {id} 不存在"));
+                deny(app, i18n::fmt("会话 {id} 不存在", &[("id", &id.to_string())]));
                 return None;
             }
             Some((id, false))
@@ -2703,7 +2703,7 @@ fn resolve_plugin_session(
 fn recycle_created_session(app: &mut App, plan: &PluginSendPlan) {
     let Some(session_id) = &plan.created_session else { return };
     if let Err(e) = delete_session_now(app, session_id) {
-        app.notify(crate::NoticeLevel::Warning, format!("空会话回收失败：{e}"));
+        app.notify(crate::NoticeLevel::Warning, i18n::fmt("空会话回收失败：{e}", &[("e", &e.to_string())]));
     }
 }
 
@@ -2749,25 +2749,25 @@ async fn archive_plugin_images(
         match &backend {
             ImageBackend::Local { root, queue } => {
                 let source = atelyx_core::vault::safe_join(root, file, false)
-                    .map_err(|e| format!("图片路径不合法（{file}）：{e}"))?;
+                    .map_err(|e| i18n::fmt("图片路径不合法（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))?;
                 let bytes = std::fs::read(&source)
-                    .map_err(|e| format!("图片读取失败（{file}）：{e}"))?;
+                    .map_err(|e| i18n::fmt("图片读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))?;
                 let target = atelyx_core::vault::safe_join(root, &rel, true)
-                    .map_err(|e| format!("图片落盘失败（{rel}）：{e}"))?;
+                    .map_err(|e| i18n::fmt("图片落盘失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
                 queue
                     .write_bytes(target, bytes)
                     .await
-                    .map_err(|e| format!("图片归档失败（{rel}）：{e}"))?;
+                    .map_err(|e| i18n::fmt("图片归档失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
             }
             ImageBackend::Space { client, space_id } => {
                 let bytes = client
                     .get_file_bytes(space_id, file)
                     .await
-                    .map_err(|e| format!("图片读取失败（{file}）：{e}"))?;
+                    .map_err(|e| i18n::fmt("图片读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))?;
                 client
                     .put_file_bytes(space_id, &rel, &bytes)
                     .await
-                    .map_err(|e| format!("图片归档失败（{rel}）：{e}"))?;
+                    .map_err(|e| i18n::fmt("图片归档失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
             }
         }
         let mut next = attachment.clone();
@@ -2869,7 +2869,7 @@ fn plugin_chat_send_now(
         }],
         ..Default::default()
     }) {
-        deny(app, format!("消息写入失败：{e}"));
+        deny(app, i18n::fmt("消息写入失败：{e}", &[("e", &e.to_string())]));
         return iced::Task::none();
     }
     app.chat
@@ -2922,10 +2922,10 @@ fn plugin_history(
         Some(id) => {
             let meta = store
                 .session_meta(id)
-                .ok_or_else(|| format!("会话 {id} 不存在"))?;
+                .ok_or_else(|| i18n::fmt("会话 {id} 不存在", &[("id", &id.to_string())]))?;
             let messages = store.session_messages(id).unwrap_or_default();
             let result = single_session_history(id, &meta, &messages, limit, offset, query);
-            serde_json::to_value(result).map_err(|e| format!("会话出线序列化失败：{e}"))
+            serde_json::to_value(result).map_err(|e| i18n::fmt("会话出线序列化失败：{e}", &[("e", &e.to_string())]))
         }
         None => {
             let mut sessions: Vec<ChatSessionSummary> = store
@@ -2945,7 +2945,7 @@ fn plugin_history(
                 .collect();
             sessions.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
             serde_json::to_value(ChatHistoryResult { sessions, session: None })
-                .map_err(|e| format!("会话清单序列化失败：{e}"))
+                .map_err(|e| i18n::fmt("会话清单序列化失败：{e}", &[("e", &e.to_string())]))
         }
     }
 }
@@ -3011,7 +3011,7 @@ fn delete_session_now(app: &mut App, id: &str) -> Result<(), String> {
         if let Some(root) = app.vault_root.clone() {
             if let Ok(dir) = atelyx_core::vault::chat_attachment_dir(&root, id) {
                 if let Err(e) = std::fs::remove_dir_all(&dir) {
-                    app.notify(crate::NoticeLevel::Warning, format!("会话附件临时目录清理失败：{e}"));
+                    app.notify(crate::NoticeLevel::Warning, i18n::fmt("会话附件临时目录清理失败：{e}", &[("e", &e.to_string())]));
                 }
             }
         }
@@ -3026,7 +3026,7 @@ fn plugin_rename(app: &mut App, session_id: &str, title: &str) -> Result<Value, 
         return Err("标题不能为空".to_string());
     }
     if store().session_meta(session_id).is_none() {
-        return Err(format!("会话 {session_id} 不存在"));
+        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", &session_id.to_string())]));
     }
     let now = now_ms();
     store().commit(CommitBatch {
@@ -3050,7 +3050,7 @@ fn plugin_rename(app: &mut App, session_id: &str, title: &str) -> Result<Value, 
 /// 插件删除会话：走与手工删除同一条链；落盘失败以可读原因回给插件，不静默当成功。
 fn plugin_delete(app: &mut App, session_id: &str) -> Result<Value, String> {
     if store().session_meta(session_id).is_none() {
-        return Err(format!("会话 {session_id} 不存在"));
+        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", &session_id.to_string())]));
     }
     delete_session_now(app, session_id)?;
     Ok(json!({}))
@@ -3060,7 +3060,7 @@ fn plugin_delete(app: &mut App, session_id: &str) -> Result<Value, String> {
 /// 且消息数够）。真正压缩复用面板的 [`compact`] 编排；回执 = 已受理，结果经 `ai.chat.history` 复核。
 fn plugin_compact_check(app: &App, session_id: &str) -> Result<(), String> {
     if store().session_meta(session_id).is_none() {
-        return Err(format!("会话 {session_id} 不存在"));
+        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", &session_id.to_string())]));
     }
     if app.chat.compacting.is_some() {
         return Err("已有压缩在进行，暂不能开始新的压缩".to_string());

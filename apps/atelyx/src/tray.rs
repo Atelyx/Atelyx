@@ -7,6 +7,8 @@ use std::sync::Arc;
 use tokio::sync::broadcast;
 
 use atelyx_core::plugin_runtime::TrayItemSpec;
+use crate::ui::i18n;
+
 
 /// 事件广播容量：消费者落后只丢事件（托盘点击不补投）。
 const EVENT_BUFFER: usize = 16;
@@ -72,8 +74,8 @@ impl Service {
     pub fn set_items(&self, plugin_id: &str, items: &[TrayItemSpec]) -> Result<(), String> {
         let Some(worker) = &self.worker else {
             return Err(match &self.unavailable {
-                Some(reason) => format!("系统托盘不可用：{reason}"),
-                None => "系统托盘不可用".to_string(),
+                Some(reason) => crate::ui::i18n::fmt("系统托盘不可用：{reason}", &[("reason", &reason.to_string())]),
+                None => i18n::t("系统托盘不可用").to_string(),
             });
         };
         worker
@@ -81,7 +83,7 @@ impl Service {
                 plugin_id: plugin_id.to_string(),
                 items: items.to_vec(),
             })
-            .map_err(|reason| format!("系统托盘不可用：{reason}"))
+            .map_err(|reason| crate::ui::i18n::fmt("系统托盘不可用：{reason}", &[("reason", &reason.to_string())]))
     }
 
     /// 插件停用 / 卸载时摘掉它的条目（幂等；发送失败即托盘线程已收工，无需补救）。
@@ -242,7 +244,7 @@ mod platform {
         let hwnd = match create_window() {
             Ok(hwnd) => hwnd,
             Err(e) => {
-                let _ = ready.send(Err(format!("创建托盘窗口失败（{e}）")));
+                let _ = ready.send(Err(crate::ui::i18n::fmt("创建托盘窗口失败（{e}）", &[("e", &e.to_string())])));
                 return;
             }
         };

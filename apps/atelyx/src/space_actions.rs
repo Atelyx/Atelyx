@@ -22,6 +22,7 @@ use atelyx_core::plugin_runtime::FileChangeKind;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
+use crate::ui::i18n;
 
 /// 设备名缺省值（登录表单留空 / WS hello）。
 pub(crate) const DEFAULT_DEVICE_NAME: &str = "桌面端";
@@ -76,15 +77,15 @@ pub enum MemberConfirm {
 impl MemberConfirm {
     fn done_label(self) -> &'static str {
         match self {
-            MemberConfirm::Transfer => "转让失败",
-            MemberConfirm::Remove => "移除成员失败",
+            MemberConfirm::Transfer => i18n::t("转让失败"),
+            MemberConfirm::Remove => i18n::t("移除成员失败"),
         }
     }
 
     fn ok_notice(self) -> &'static str {
         match self {
-            MemberConfirm::Transfer => "管理权已转让",
-            MemberConfirm::Remove => "成员已移除",
+            MemberConfirm::Transfer => i18n::t("管理权已转让"),
+            MemberConfirm::Remove => i18n::t("成员已移除"),
         }
     }
 }
@@ -176,9 +177,9 @@ fn discard_readonly_dirty(
     if clear(app) {
         app.autosave_deadline = None;
         app.autosave_retry_deadline = None;
-        app.notify(NoticeLevel::Warning, "只读身份：未保存的改动不会写入空间");
+        app.notify(NoticeLevel::Warning, i18n::t("只读身份：未保存的改动不会写入空间"));
     } else if !quiet {
-        app.notify(NoticeLevel::Warning, "只读身份，无法保存");
+        app.notify(NoticeLevel::Warning, i18n::t("只读身份，无法保存"));
     }
     app.after_any_flush()
 }
@@ -187,7 +188,7 @@ fn discard_readonly_dirty(
 fn require_write(app: &mut App) -> Option<SpaceSession> {
     let session = session_of(app)?;
     if !session.role.can_write() {
-        app.notify(NoticeLevel::Warning, "只读身份，无法执行此操作");
+        app.notify(NoticeLevel::Warning, i18n::t("只读身份，无法执行此操作"));
         return None;
     }
     Some(session)
@@ -254,7 +255,7 @@ pub fn fetch_devices(app: &mut App) -> Task<Message> {
     let client = match client_from_identity(app) {
         Ok(c) => c,
         Err(e) => {
-            app.notify(NoticeLevel::Warning, format!("设备列表不可用：{e}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("设备列表不可用：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
     };
@@ -269,7 +270,7 @@ pub fn revoke_device(app: &mut App, session_id: String) -> Task<Message> {
     let client = match client_from_identity(app) {
         Ok(c) => c,
         Err(e) => {
-            app.notify(NoticeLevel::Warning, format!("操作不可用：{e}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("操作不可用：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
     };
@@ -299,7 +300,7 @@ fn logout(app: &mut App) -> Task<Message> {
     app.space_devices.clear();
     app.session_token = None;
     app.space_token = None;
-    app.notify(NoticeLevel::Success, "已退出登录");
+    app.notify(NoticeLevel::Success, i18n::t("已退出登录"));
     app.save_global()
 }
 
@@ -329,7 +330,7 @@ fn login_submit(app: &mut App, register: bool) -> Task<Message> {
     }
     let form = app.space_form.clone();
     if form.server.trim().is_empty() || form.username.trim().is_empty() || form.password.is_empty() {
-        app.notify(NoticeLevel::Warning, "服务器地址、用户名与密码不能为空");
+        app.notify(NoticeLevel::Warning, i18n::t("服务器地址、用户名与密码不能为空"));
         return Task::none();
     }
     app.space_busy = true;
@@ -371,7 +372,7 @@ fn on_login_done(
     // 登录层自身的失败不走会话过期收口（401 = 凭据错误，保留当前空间会话与表单重试）
     let auth = match result {
         Err(e) => {
-            app.notify(NoticeLevel::Error, format!("登录失败：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("登录失败：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
         Ok(auth) => auth,
@@ -385,13 +386,13 @@ fn on_login_done(
         Ok(()) => app.session_token = None,
         Err(e) => {
             app.session_token = Some((server_url.clone(), auth.token.clone()));
-            app.notify(NoticeLevel::Warning, format!("令牌未能存入系统密钥链，仅本次会话有效：{e}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("令牌未能存入系统密钥链，仅本次会话有效：{e}", &[("e", &e.to_string())]));
         }
     }
     let client = match SpaceClient::new(&server_url, auth.token) {
         Ok(c) => Arc::new(c),
         Err(e) => {
-            app.notify(NoticeLevel::Error, format!("服务器地址无效：{e}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("服务器地址无效：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
     };
@@ -404,7 +405,7 @@ fn on_login_done(
             app.space_pump_denied = false;
         }
     }
-    app.notify(NoticeLevel::Success, "已登录");
+    app.notify(NoticeLevel::Success, i18n::t("已登录"));
     // 协作展示色：首次登录随机指派（远端光标 / 名单；固定 7 色池）
     if app.global.collab_color.is_none() {
         let pick = COLLAB_COLORS[(std::time::SystemTime::now()
@@ -533,7 +534,7 @@ fn on_members_loaded(
 fn require_owner(app: &mut App) -> Option<SpaceSession> {
     let session = session_of(app)?;
     if session.role != SpaceRole::Owner {
-        app.notify(NoticeLevel::Warning, "仅空间所有者可执行此操作");
+        app.notify(NoticeLevel::Warning, i18n::t("仅空间所有者可执行此操作"));
         return None;
     }
     Some(session)
@@ -658,7 +659,7 @@ fn create_invite(app: &mut App) -> Task<Message> {
         Ok(h) => Some(h),
         Err(_) if form.hours.trim().is_empty() => None,
         Err(_) => {
-            app.notify(NoticeLevel::Warning, "过期小时须为整数");
+            app.notify(NoticeLevel::Warning, i18n::t("过期小时须为整数"));
             return Task::none();
         }
     };
@@ -666,7 +667,7 @@ fn create_invite(app: &mut App) -> Task<Message> {
         Ok(n) => Some(n),
         Err(_) if form.uses.trim().is_empty() => None,
         Err(_) => {
-            app.notify(NoticeLevel::Warning, "次数上限须为正整数");
+            app.notify(NoticeLevel::Warning, i18n::t("次数上限须为正整数"));
             return Task::none();
         }
     };
@@ -734,7 +735,7 @@ fn on_invite_revoked(
     match result {
         Err(e) => on_error(app, e, "撤销邀请码失败"),
         Ok(()) => {
-            app.notify(NoticeLevel::Success, "邀请码已撤销");
+            app.notify(NoticeLevel::Success, i18n::t("邀请码已撤销"));
             if app.space_invite_result.as_ref().is_some_and(|i| i.code == code) {
                 app.space_invite_result = None;
             }
@@ -1019,7 +1020,7 @@ pub fn handle(app: &mut App, msg: SpaceMsg) -> Task<Message> {
                 && gen == app.epoch()
                 && app.ui.last_canvas_file.as_deref() == Some(rel.as_str())
             {
-                app.notify(NoticeLevel::Warning, "部分引用的内容未能载入（读取超时）");
+                app.notify(NoticeLevel::Warning, i18n::t("部分引用的内容未能载入（读取超时）"));
             }
             task
         }
@@ -1033,7 +1034,7 @@ pub fn handle(app: &mut App, msg: SpaceMsg) -> Task<Message> {
                 Some(session) => space_force_delete_folder(&session, gen, &rel),
                 // 确认 pane 打开期间会话可能已失效（登出 / 进入本地仓库）
                 None => {
-                    app.notify(NoticeLevel::Warning, "空间会话已失效，删除未执行");
+                    app.notify(NoticeLevel::Warning, i18n::t("空间会话已失效，删除未执行"));
                     Task::none()
                 }
             }
@@ -1062,7 +1063,7 @@ pub fn handle(app: &mut App, msg: SpaceMsg) -> Task<Message> {
                     if let Some(e) = history_error {
                         app.notify(NoticeLevel::Warning, e);
                     }
-                    app.notify(NoticeLevel::Success, "已回滚");
+                    app.notify(NoticeLevel::Success, i18n::t("已回滚"));
                     app.repo_history = None;
                     // 快照直写不经会话链：仍打开的画布须按服务端事实重读，否则界面与 `saved` 基线停在回滚前
                     if app.ui.last_canvas_file.as_deref() == Some(rel.as_str()) {
@@ -1222,13 +1223,13 @@ fn create_space(app: &mut App) -> Task<Message> {
     let client = match client_from_identity(app) {
         Ok(c) => c,
         Err(e) => {
-            app.notify(NoticeLevel::Warning, format!("无法创建空间：{e}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("无法创建空间：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
     };
     let name = app.space_form.name.trim().to_string();
     if name.is_empty() {
-        app.notify(NoticeLevel::Warning, "空间名不能为空");
+        app.notify(NoticeLevel::Warning, i18n::t("空间名不能为空"));
         return Task::none();
     }
     app.space_busy = true;
@@ -1244,7 +1245,7 @@ fn on_space_created(app: &mut App, result: Result<SpaceSummary, SpaceError>) -> 
         Err(e) => on_error(app, e, "创建空间失败"),
         Ok(space) => {
             app.dismiss_popup();
-            app.notify(NoticeLevel::Success, "空间已创建");
+            app.notify(NoticeLevel::Success, i18n::t("空间已创建"));
             Task::done(Message::Space(SpaceMsg::SelectSpace {
                 server_url: identity_server_url(app),
                 space_id: space.space_id,
@@ -1259,13 +1260,13 @@ fn join_space(app: &mut App) -> Task<Message> {
     let client = match client_from_identity(app) {
         Ok(c) => c,
         Err(e) => {
-            app.notify(NoticeLevel::Warning, format!("无法加入空间：{e}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("无法加入空间：{e}", &[("e", &e.to_string())]));
             return Task::none();
         }
     };
     let code = app.space_form.code.trim().to_string();
     if code.is_empty() {
-        app.notify(NoticeLevel::Warning, "邀请码不能为空");
+        app.notify(NoticeLevel::Warning, i18n::t("邀请码不能为空"));
         return Task::none();
     }
     app.space_busy = true;
@@ -1281,7 +1282,7 @@ fn on_space_joined(app: &mut App, result: Result<AcceptAck, SpaceError>) -> Task
         Err(e) => on_error(app, e, "加入空间失败"),
         Ok(ack) => {
             app.dismiss_popup();
-            app.notify(NoticeLevel::Success, "已加入空间");
+            app.notify(NoticeLevel::Success, i18n::t("已加入空间"));
             Task::done(Message::Space(SpaceMsg::SelectSpace {
                 server_url: identity_server_url(app),
                 space_id: ack.space_id,
@@ -1396,7 +1397,7 @@ pub fn space_load_table(app: &App, rel: &str) -> Task<Message> {
         async move {
             let text = client.get_file_text(&space_id, &rel).await.map_err(err_text)?;
             let mut table: atelyx_core::vault::TableFile =
-                serde_json::from_str(&text).map_err(|e| format!("表格解析失败：{e}"))?;
+                serde_json::from_str(&text).map_err(|e| i18n::fmt("表格解析失败：{e}", &[("e", &e.to_string())]))?;
             for row in &mut table.rows {
                 atelyx_core::table_ops::normalize_table_row(row);
             }
@@ -1424,7 +1425,7 @@ pub fn space_submit_save(app: &mut App, reason: SaveReason) -> Task<Message> {
         });
     }
     let Some(rel) = app.ui.last_note_file.clone() else {
-        app.notify(NoticeLevel::Warning, "没有打开的文件");
+        app.notify(NoticeLevel::Warning, i18n::t("没有打开的文件"));
         return Task::none();
     };
     // 在途键 = 本世代 + 本文件：同键才排队，别的文件在途不阻塞本文件
@@ -1627,9 +1628,9 @@ fn on_note_saved(
                 SaveReason::Manual => {
                     if stable {
                         app.dirty = false;
-                        app.notify(NoticeLevel::Success, "已保存");
+                        app.notify(NoticeLevel::Success, i18n::t("已保存"));
                     } else {
-                        app.notify(NoticeLevel::Info, "保存完成，期间有新修改");
+                        app.notify(NoticeLevel::Info, i18n::t("保存完成，期间有新修改"));
                     }
                 }
                 SaveReason::AutoSave => {
@@ -2139,7 +2140,7 @@ pub fn space_load_canvas(app: &App, rel: &str) -> Task<Message> {
             let rel = rel_owned;
             let text = client.get_file_text(&space_id, &rel).await.map_err(err_text)?;
             let canvas: atelyx_core::vault::CanvasFile =
-                serde_json::from_str(&text).map_err(|e| format!("画布解析失败：{e}"))?;
+                serde_json::from_str(&text).map_err(|e| i18n::fmt("画布解析失败：{e}", &[("e", &e.to_string())]))?;
             let docs = canvas_actions::prepare_docs(&canvas);
             let paths = canvas_actions::collect_ref_paths(&canvas);
             let (refs, truncated) = fetch_canvas_refs(client, space_id, paths).await;
@@ -2433,7 +2434,7 @@ async fn read_space_json<T: serde::de::DeserializeOwned + Default>(
     match client.get_file_text_versioned(space_id, path).await {
         Ok((raw, version)) => serde_json::from_str::<T>(&raw)
             .map(|value| (value, version))
-            .map_err(|e| SpaceError::Network(format!("{path} 解析失败：{e}"))),
+            .map_err(|e| SpaceError::Network(i18n::fmt("{path} 解析失败：{e}", &[("path", &path.to_string()), ("e", &e.to_string())]))),
         Err(SpaceError::NotFound) => Ok((T::default(), Some(String::new()))),
         Err(e) => Err(e),
     }
@@ -2448,7 +2449,7 @@ async fn write_space_json<T: serde::Serialize + ?Sized>(
     if_match: Option<&str>,
 ) -> Result<(), SpaceError> {
     let raw = serde_json::to_string(value)
-        .map_err(|e| SpaceError::Network(format!("{path} 序列化失败：{e}")))?;
+        .map_err(|e| SpaceError::Network(i18n::fmt("{path} 序列化失败：{e}", &[("path", &path.to_string()), ("e", &e.to_string())])))?;
     client
         .put_file_text_if(space_id, path, &raw, if_match)
         .await
@@ -2574,7 +2575,7 @@ pub fn space_load_agents(app: &App) -> Task<Message> {
             match client.get_file_text(&space_id, ".atelyx/agents.json").await {
                 // 与本地读路径同口径：解析失败不降级为空名单（否则下次保存覆盖团队清单）
                 Ok(raw) => vault::parse_agents_json(&raw)
-                    .map_err(|e| SpaceError::Network(format!("Agent 配置已损坏：{e}"))),
+                    .map_err(|e| SpaceError::Network(i18n::fmt("Agent 配置已损坏：{e}", &[("e", &e.to_string())]))),
                 // 缺失 = 尚无配置（与本地读路径同口径，不算错误）
                 Err(SpaceError::NotFound) => Ok(Vec::new()),
                 Err(e) => Err(e),
@@ -2598,7 +2599,7 @@ pub fn space_write_agents(app: &mut App, agents: Vec<vault::AgentConfig>) -> Tas
             match client.get_file_text(&space_id, ".atelyx/agents.json").await {
                 // 回读解析失败按错误回执：内存名单保持上一版，不因一次坏回包变成空名单
                 Ok(raw) => vault::parse_agents_json(&raw)
-                    .map_err(|e| SpaceError::Network(format!("Agent 配置回读解析失败：{e}"))),
+                    .map_err(|e| SpaceError::Network(i18n::fmt("Agent 配置回读解析失败：{e}", &[("e", &e.to_string())]))),
                 Err(SpaceError::NotFound) => Ok(Vec::new()),
                 Err(e) => Err(e),
             }
@@ -2709,7 +2710,7 @@ fn record_space_restore(app: &App, kind: &'static str, rel: String, content: Str
                 .await
         },
         move |result| {
-            Message::Space(SpaceMsg::HistoryRecorded { err: result.err().map(|e| format!("历史版本记录失败：{e}")) })
+            Message::Space(SpaceMsg::HistoryRecorded { err: result.err().map(|e| i18n::fmt("历史版本记录失败：{e}", &[("e", &e.to_string())])) })
         },
     )
 }
@@ -2738,14 +2739,14 @@ pub fn space_restore_canvas(app: &mut App, rel: String, content: String) -> Task
             client
                 .put_file_text(&space_id, &rel, &content)
                 .await
-                .map_err(|e| format!("回滚写入失败：{e}"))?;
+                .map_err(|e| i18n::fmt("回滚写入失败：{e}", &[("e", &e.to_string())]))?;
             let req = space_client::HistoryRecordReq::restore("canvas", rel, content, &author);
             // 正文已写回：历史是尽力而为的侧车，记版失败不得改判回滚结果
             let history_error = client
                 .history_record(&space_id, &req)
                 .await
                 .err()
-                .map(|e| format!("历史版本记录失败：{e}"));
+                .map(|e| i18n::fmt("历史版本记录失败：{e}", &[("e", &e.to_string())]));
             Ok(history_error)
         },
         move |result| Message::Space(SpaceMsg::CanvasRestored { gen, rel: rel_cb, result }),
@@ -3992,7 +3993,7 @@ fn on_space_event(app: &mut App, event: atelyx_core::collab::SpaceEvent) -> Task
         E::Ready { peer_id } => {
             app.space_own_peer_id = Some(peer_id);
             app.space_connected = true;
-            app.notify(NoticeLevel::Success, "协作已连接");
+            app.notify(NoticeLevel::Success, i18n::t("协作已连接"));
             collab_note_resume(app);
             send_presence(app);
             // 重连后表格身份帧与当前选区重发（对端旧条目将在超时后过期）
@@ -4134,7 +4135,7 @@ fn on_space_event(app: &mut App, event: atelyx_core::collab::SpaceEvent) -> Task
             // 连接失败（地址校验被拒 / 网络不可达）：泵仍按退避重连，命令经泵缓冲
             // 断线期照常上行；命令入口保留（PumpReady 只在流建立时回填一次，清了无法再生）
             app.space_connected = false;
-            app.notify(NoticeLevel::Warning, format!("协作连接失败：{message}"));
+            app.notify(NoticeLevel::Warning, i18n::fmt("协作连接失败：{message}", &[("message", &message.to_string())]));
             Task::none()
         }
         E::Denied { message } => {
@@ -4144,13 +4145,13 @@ fn on_space_event(app: &mut App, event: atelyx_core::collab::SpaceEvent) -> Task
             app.space_cmds = None;
             app.space_connected = false;
             clear_remote_presence(app);
-            app.notify(NoticeLevel::Error, format!("协作：{message}"));
+            app.notify(NoticeLevel::Error, i18n::fmt("协作：{message}", &[("message", &message.to_string())]));
             Task::none()
         }
         E::Disconnected => {
             app.space_connected = false;
             clear_remote_presence(app);
-            app.notify(NoticeLevel::Warning, "协作连接断开，正在重连");
+            app.notify(NoticeLevel::Warning, i18n::t("协作连接断开，正在重连"));
             Task::none()
         }
         E::Reconnecting { .. } => Task::none(),

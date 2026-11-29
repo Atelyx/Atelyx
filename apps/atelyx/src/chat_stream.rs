@@ -17,6 +17,7 @@ use crate::ui::{controls, palette as pal};
 use crate::ui::scroll;
 use crate::ui::text;
 use crate::Message;
+use crate::ui::i18n;
 
 /// 折叠块开合的消息路由（开合状态落在谁的视图状态里由调用方定）。
 #[derive(Debug, Clone, Copy)]
@@ -55,7 +56,7 @@ impl RetryNotice {
             if secs == 0 {
                 "正在等待服务就绪".to_string()
             } else {
-                format!("已等 {secs}s")
+                i18n::fmt("已等 {secs}s", &[("secs", &secs.to_string())])
             }
         } else {
             let remaining = self.delay.saturating_sub(waited);
@@ -200,7 +201,7 @@ fn compaction_marker(session: &Value, scale: f32) -> Option<iced::Element<'stati
     let count = c.get("messageCount").and_then(Value::as_u64).unwrap_or(0);
     let mut col = column![].spacing(4.0 * scale);
     col = col.push(
-        text(format!("上下文已压缩 · 以上 {count} 条已折叠为摘要"))
+        text(i18n::fmt("上下文已压缩 · 以上 {count} 条已折叠为摘要", &[("count", &count.to_string())]))
             .size(pal::fs_micro() * scale)
             .color(pal::text_muted()),
     );
@@ -289,7 +290,7 @@ fn attachment_thumb<'a>(ctx: &StreamCtx<'a>, rel: &str) -> iced::Element<'a, Mes
     let placeholder = |failed: bool| {
         // 占位与成品同尺寸（160），载入完成时不引发行高跳变；失败态写明原因
         let body: iced::Element<'a, Message> = if failed {
-            text("图片加载失败")
+            text(i18n::t("图片加载失败"))
                 .size((pal::fs_micro() * s).max(9.0))
                 .color(pal::text_muted())
                 .into()
@@ -370,7 +371,7 @@ fn assistant_block<'a>(
     if let Some(notice) = ctx.retry.filter(|_| streaming) {
         col = col.push(retry_block(ctx, notice, message_id));
     } else if streaming && steps.map(|ss| ss.is_empty()).unwrap_or(true) && content.is_empty() {
-        col = col.push(text("生成中…").size(pal::fs_caption() * s).color(pal::text_muted()));
+        col = col.push(text(i18n::t("生成中…")).size(pal::fs_caption() * s).color(pal::text_muted()));
     }
     if let Some(actions) = &ctx.actions {
         col = col.push(actions(m, true));

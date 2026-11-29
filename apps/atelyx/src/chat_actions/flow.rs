@@ -4,6 +4,7 @@
 use super::*;
 use crate::canvas_chat::SendOrigin;
 use atelyx_core::ai::chat_send::RefsShape;
+use crate::ui::i18n;
 
 /// 附件落盘回执后的续跑包（面板 / 画布卡共用）。
 pub(crate) struct SendReady {
@@ -52,9 +53,9 @@ pub(crate) trait ChatStore {
     /// 闸门拒绝时的可读原因（默认按动作给通用原因，各侧可覆盖）。
     fn blocked_notice(&self, _app: &App, action: ChatAction) -> String {
         match action {
-            ChatAction::Regenerate => "该会话已有回复进行中，无法重新生成",
-            ChatAction::Rollback => "该会话已有回复进行中，无法删除其后消息",
-            ChatAction::Compact => "该会话已有回复进行中，无法压缩",
+            ChatAction::Regenerate => i18n::t("该会话已有回复进行中，无法重新生成"),
+            ChatAction::Rollback => i18n::t("该会话已有回复进行中，无法删除其后消息"),
+            ChatAction::Compact => i18n::t("该会话已有回复进行中，无法压缩"),
         }
         .to_string()
     }
@@ -160,7 +161,7 @@ pub(crate) fn finish_send<S: ChatStore>(
     let mut history = store.history(app);
     if let Err(e) = store.append(app, message.clone()) {
         store.restore_inputs(app, images, refs, origin);
-        store.append_failed(app, format!("消息写入失败：{e}"));
+        store.append_failed(app, i18n::fmt("消息写入失败：{e}", &[("e", &e.to_string())]));
         return iced::Task::none();
     }
     history.push(message);
@@ -204,7 +205,7 @@ pub(crate) fn regenerate<S: ChatStore>(
         }
     };
     if let Err(e) = store.truncate_to(app, &mut history) {
-        store.set_error(app, format!("重新生成失败：{e}"));
+        store.set_error(app, i18n::fmt("重新生成失败：{e}", &[("e", &e.to_string())]));
         return iced::Task::none();
     }
     // 面板按落盘真源回读（正文是磁盘事实），回读后再重拼注入块
@@ -232,7 +233,7 @@ pub(crate) fn rollback<S: ChatStore>(
     };
     let mut history = messages[..keep].to_vec();
     if let Err(e) = store.truncate_to(app, &mut history) {
-        store.set_error(app, format!("删除其后消息失败：{e}"));
+        store.set_error(app, i18n::fmt("删除其后消息失败：{e}", &[("e", &e.to_string())]));
         return iced::Task::none();
     }
     store.refresh(app, ChatAction::Rollback);
@@ -305,7 +306,7 @@ pub(crate) fn compact_done<S: ChatStore>(
     };
     let record = chat_send::compaction_record(summary, &up_to, count, now_ms());
     if let Err(e) = store.write_compaction(app, record) {
-        store.set_error(app, format!("压缩摘要写入失败：{e}"));
+        store.set_error(app, i18n::fmt("压缩摘要写入失败：{e}", &[("e", &e.to_string())]));
     }
 }
 
@@ -535,9 +536,9 @@ impl ChatStore for PanelStore {
     fn blocked_notice(&self, app: &App, action: ChatAction) -> String {
         if app.chat.streaming.contains(&self.session_id) {
             return match action {
-                ChatAction::Regenerate => "该会话已有回复进行中，无法重新生成",
-                ChatAction::Rollback => "该会话已有回复进行中，无法删除其后消息",
-                ChatAction::Compact => "该会话已有回复进行中，无法压缩",
+                ChatAction::Regenerate => i18n::t("该会话已有回复进行中，无法重新生成"),
+                ChatAction::Rollback => i18n::t("该会话已有回复进行中，无法删除其后消息"),
+                ChatAction::Compact => i18n::t("该会话已有回复进行中，无法压缩"),
             }
             .to_string();
         }

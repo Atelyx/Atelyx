@@ -3,6 +3,7 @@
 use crate::layout_view::PopupState;
 use crate::ui::menu::MenuEntry;
 use crate::{App, Message, NoteMode};
+use crate::ui::i18n;
 
 pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window::Id) -> Vec<(usize, MenuEntry<'a, Message>)> {
     match state {
@@ -15,7 +16,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 (
                     0,
                     MenuEntry::Action {
-                        label: "添加笔记属性".into(),
+                        label: i18n::t("添加笔记属性").to_string(),
                         icon: None,
                         danger: false,
                         disabled: !note_open || readonly,
@@ -35,7 +36,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 (
                     0,
                     MenuEntry::Action {
-                        label: "历史记录".into(),
+                        label: i18n::t("历史记录").to_string(),
                         icon: Some("history".into()),
                         danger: false,
                         disabled: !note_open || readonly,
@@ -92,7 +93,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                             disabled: locked,
                             on_press: (!locked)
                                 .then(|| Message::Props(crate::properties_view::PropsMsg::ConvertType(key.clone(), *pt))),
-                            note: is_current.then_some("当前"),
+                            note: is_current.then_some(i18n::t("当前")),
                             hint: locked.then(|| {
                                 if badge { "tags 恒为标签" } else { "仅 tags 属性可用" }.to_string()
                             }),
@@ -120,7 +121,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             vec![(
                 0,
                 MenuEntry::Action {
-                    label: "复制".into(),
+                    label: i18n::t("复制").to_string(),
                     icon: Some("copy".into()),
                     danger: false,
                     disabled: !has_text,

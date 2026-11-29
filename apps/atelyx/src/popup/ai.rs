@@ -6,6 +6,7 @@ use crate::ui::menu::MenuEntry;
 use crate::{App, Message};
 
 use super::common::popup_hint;
+use crate::ui::i18n;
 
 pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window: iced::window::Id) -> Vec<(usize, MenuEntry<'a, Message>)> {
     match state {
@@ -28,7 +29,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                 }
             }
             if entries.is_empty() {
-                entries.push((0, MenuEntry::Custom(popup_hint("先在「供应商」添加模型"), 18.0)));
+                entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("先在「供应商」添加模型")), 18.0)));
             }
             entries
         }
@@ -85,8 +86,8 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                 ),
             };
             vec![
-                (0, MenuEntry::action("添加上下文", add_ctx)),
-                (0, MenuEntry::action("上传附件", upload)),
+                (0, MenuEntry::action(i18n::t("添加上下文"), add_ctx)),
+                (0, MenuEntry::action(i18n::t("上传附件"), upload)),
             ]
         }
         PopupState::ChatModelMenu { scope } => {
@@ -163,7 +164,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                         (
                             0,
                             MenuEntry::Submenu {
-                                label: format!("模型：{model_label}"),
+                                label: i18n::fmt("模型：{model_label}", &[("model_label", &model_label.to_string())]),
                                 icon: None,
                                 disabled: false,
                                 pane: 1,
@@ -172,7 +173,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                         (
                             0,
                             MenuEntry::Submenu {
-                                label: format!("推理等级：{effort_label}"),
+                                label: i18n::fmt("推理等级：{effort_label}", &[("effort_label", &effort_label.to_string())]),
                                 icon: None,
                                 disabled: false,
                                 pane: 2,
@@ -206,8 +207,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
             // 恒给回退入口：选过一次或只剩半份配置时都能清回「未设置」
             entries.push((
                 0,
-                MenuEntry::action(
-                    "不设置",
+                MenuEntry::action(i18n::t("不设置"),
                     Message::Ai(ai::AiMsg::DefaultModelPick(String::new(), String::new())),
                 ),
             ));
@@ -233,7 +233,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                 }
             }
             if entries.is_empty() {
-                entries.push((0, MenuEntry::Custom(popup_hint("先在「供应商」添加模型"), 18.0)));
+                entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("先在「供应商」添加模型")), 18.0)));
             }
             entries
         }
@@ -242,7 +242,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
             let current = app.ai.agent_draft.as_ref().and_then(|d| d.prompt_file.clone());
             let mut entries: Vec<(usize, MenuEntry<Message>)> = vec![(
                 0,
-                MenuEntry::check("无", current.is_none(), Message::Ai(ai::AiMsg::AgentPromptPick(None))),
+                MenuEntry::check(i18n::t("无"), current.is_none(), Message::Ai(ai::AiMsg::AgentPromptPick(None))),
             )];
             for rel in &app.prompt_notes {
                 let label = rel.rsplit('/').next().unwrap_or(rel).trim_end_matches(".md").to_string();
@@ -251,7 +251,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                 entries.push((0, MenuEntry::check(label, is_current, pick)));
             }
             if app.prompt_notes.is_empty() {
-                entries.push((0, MenuEntry::Custom(popup_hint("暂无提示词笔记（文件右键「注册为提示词」）"), 18.0)));
+                entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("暂无提示词笔记（文件右键「注册为提示词」）")), 18.0)));
             }
             entries
         }
@@ -259,13 +259,13 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
             vec![
                 (
                     0,
-                    MenuEntry::Submenu { label: "删除供应商".into(), icon: Some("bin".into()), disabled: false, pane: 1 },
+                    MenuEntry::Submenu { label: i18n::t("删除供应商").to_string(), icon: Some("bin".into()), disabled: false, pane: 1 },
                 ),
                 (
                     1,
-                    MenuEntry::danger("确认删除", "bin", Message::Ai(ai::AiMsg::ProviderDelete)),
+                    MenuEntry::danger(i18n::t("确认删除"), "bin", Message::Ai(ai::AiMsg::ProviderDelete)),
                 ),
-                (1, MenuEntry::action("取消", Message::Ui(crate::ui::UiMsg::PopupClose { window }))),
+                (1, MenuEntry::action(i18n::t("取消"), Message::Ui(crate::ui::UiMsg::PopupClose { window }))),
             ]
         }
         PopupState::AiAgentDeleteMenu { agent_id } => {
@@ -286,12 +286,12 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
             let confirm = if name.is_empty() {
                 "确认删除".to_string()
             } else {
-                format!("删除「{name}」")
+                i18n::fmt("删除「{name}」", &[("name", &name.to_string())])
             };
             vec![
                 (
                     0,
-                    MenuEntry::Submenu { label: "删除 Agent".into(), icon: Some("bin".into()), disabled: false, pane: 1 },
+                    MenuEntry::Submenu { label: i18n::t("删除 Agent").to_string(), icon: Some("bin".into()), disabled: false, pane: 1 },
                 ),
                 (
                     1,
@@ -301,7 +301,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                         Message::Ai(ai::AiMsg::AgentDelete(agent_id.clone())),
                     ),
                 ),
-                (1, MenuEntry::action("取消", Message::Ui(crate::ui::UiMsg::PopupClose { window }))),
+                (1, MenuEntry::action(i18n::t("取消"), Message::Ui(crate::ui::UiMsg::PopupClose { window }))),
             ]
         }
         PopupState::AiSearchProviderMenu => {
@@ -375,8 +375,7 @@ fn canvas_card_model_entries(app: &App, node_id: &str) -> Vec<(usize, MenuEntry<
     if card_has_model {
         entries.push((
             0,
-            MenuEntry::action(
-                "跟随默认模型",
+            MenuEntry::action(i18n::t("跟随默认模型"),
                 Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::ModelPick {
                     node: node_id.to_string(),
                     pick: None,
@@ -397,7 +396,7 @@ fn canvas_card_model_entries(app: &App, node_id: &str) -> Vec<(usize, MenuEntry<
         }
     }
     if entries.len() == usize::from(card_has_model) {
-        entries.push((0, MenuEntry::Custom(popup_hint("先在「供应商」添加模型"), 18.0)));
+        entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("先在「供应商」添加模型")), 18.0)));
     }
     entries
 }
@@ -427,7 +426,7 @@ fn chat_model_entries(app: &App) -> Vec<(usize, MenuEntry<'static, Message>)> {
         }
     }
     if entries.is_empty() {
-        entries.push((0, MenuEntry::Custom(popup_hint("先在「供应商」添加模型"), 18.0)));
+        entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("先在「供应商」添加模型")), 18.0)));
     }
     entries
 }

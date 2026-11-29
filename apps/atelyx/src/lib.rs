@@ -78,6 +78,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use crate::ui::i18n;
 
 use atelyx_core::credentials;
 use atelyx_core::global_config::{self, LastActive};
@@ -348,7 +349,7 @@ fn install_slow_job_reporter() {
         let name = path
             .file_name()
             .and_then(|n| n.to_str())
-            .unwrap_or("<未知目标>")
+            .unwrap_or(i18n::t("<未知目标>"))
             .to_string();
         // 日志写盘交给独立线程：回调持着写盘执行序，不能在磁盘慢时再同步等一次写
         let line =
@@ -549,15 +550,15 @@ pub(crate) fn failed_save_notice(
     forfeit: bool,
 ) -> Option<String> {
     (plan.notify || forfeit).then(|| match (plan.retryable, flush, forfeit) {
-        (false, _, _) => format!("{hint}：{message}（操作已暂停，处理后重试）"),
+        (false, _, _) => i18n::fmt("{hint}：{message}（操作已暂停，处理后重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())]),
         // 被放弃的关窗 / 切仓库 / 插件改名不会自动重试：只有自动保存链的 Flush 会
         (true, true, false) => {
-            format!("{hint}，操作未执行：{message}（未落盘内容已保留，稍后自动重试）")
+            i18n::fmt("{hint}，操作未执行：{message}（未落盘内容已保留，稍后自动重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())])
         }
         (true, true, true) => {
-            format!("{hint}，操作未执行：{message}（该动作已取消，处理后请重试）")
+            i18n::fmt("{hint}，操作未执行：{message}（该动作已取消，处理后请重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())])
         }
-        (true, false, _) => format!("{hint}：{message}（未落盘内容已保留，稍后自动重试）"),
+        (true, false, _) => i18n::fmt("{hint}：{message}（未落盘内容已保留，稍后自动重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())]),
     })
 }
 

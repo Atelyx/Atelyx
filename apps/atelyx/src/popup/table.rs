@@ -9,22 +9,22 @@ use crate::ui::menu::MenuEntry;
 use crate::{App, Message};
 
 use super::common::{popup_hint, popup_text_input};
+use crate::ui::i18n;
 
 pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window::Id) -> Vec<(usize, MenuEntry<'a, Message>)> {
     match state {
         PopupState::TableCellMenu => {
             let mut entries: Vec<(usize, MenuEntry<Message>)> = vec![
-                (0, MenuEntry::action_icon("复制", "copy", Message::Table(crate::table_view::TableMsg::Menu(Box::new(crate::table_view::TableMsg::Copy))))),
-                (0, MenuEntry::action_icon("剪切", "scissors", Message::Table(crate::table_view::TableMsg::Menu(Box::new(crate::table_view::TableMsg::Cut))))),
-                (0, MenuEntry::action_icon("粘贴", "clipboard-paste", Message::Table(crate::table_view::TableMsg::Menu(Box::new(crate::table_view::TableMsg::Paste))))),
-                (0, MenuEntry::action_icon("格式", "type", Message::Table(crate::table_view::TableMsg::ShowStyleBar))),
+                (0, MenuEntry::action_icon(i18n::t("复制"), "copy", Message::Table(crate::table_view::TableMsg::Menu(Box::new(crate::table_view::TableMsg::Copy))))),
+                (0, MenuEntry::action_icon(i18n::t("剪切"), "scissors", Message::Table(crate::table_view::TableMsg::Menu(Box::new(crate::table_view::TableMsg::Cut))))),
+                (0, MenuEntry::action_icon(i18n::t("粘贴"), "clipboard-paste", Message::Table(crate::table_view::TableMsg::Menu(Box::new(crate::table_view::TableMsg::Paste))))),
+                (0, MenuEntry::action_icon(i18n::t("格式"), "type", Message::Table(crate::table_view::TableMsg::ShowStyleBar))),
             ];
             if let Some((field_id, rows)) = crate::table_ai::selected_field(app) {
                 entries.push((0, MenuEntry::Divider));
                 entries.push((
                     0,
-                    MenuEntry::action_icon(
-                        "更新",
+                    MenuEntry::action_icon(i18n::t("更新"),
                         "refresh",
                         Message::Table(crate::table_view::TableMsg::AiStartRows {
                             field_id: field_id.clone(),
@@ -34,8 +34,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 ));
                 entries.push((
                     0,
-                    MenuEntry::action_icon(
-                        "AI 字段设置…",
+                    MenuEntry::action_icon(i18n::t("AI 字段设置…"),
                         "bot",
                         Message::Table(crate::table_view::TableMsg::AiOpenConfig { window, field_id }),
                     ),
@@ -51,8 +50,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let mut entries = vec![
                 (
                     0,
-                    MenuEntry::action(
-                        "重命名",
+                    MenuEntry::action(i18n::t("重命名"),
                         Message::PopupOpen(
                             window,
                             PopupOpen {
@@ -66,14 +64,13 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 ),
                 (
                     0,
-                    MenuEntry::Submenu { label: "字段类型".into(), icon: None, disabled: false, pane: 2 },
+                    MenuEntry::Submenu { label: i18n::t("字段类型").to_string(), icon: None, disabled: false, pane: 2 },
                 ),
             ];
             if ftype.as_deref() == Some("singleSelect") {
                 entries.push((
                     0,
-                    MenuEntry::action(
-                        "单选选项管理",
+                    MenuEntry::action(i18n::t("单选选项管理"),
                         Message::PopupOpen(
                             window,
                             PopupOpen {
@@ -93,8 +90,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                     .is_some_and(|s| s.view.ai.batch.is_some());
                 entries.push((
                     0,
-                    MenuEntry::action_icon(
-                        "AI 字段设置…",
+                    MenuEntry::action_icon(i18n::t("AI 字段设置…"),
                         "bot",
                         Message::Table(crate::table_view::TableMsg::AiOpenConfig {
                             window,
@@ -104,12 +100,11 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 ));
                 entries.push((
                     0,
-                    MenuEntry::Submenu { label: "生成".into(), icon: Some("bot".into()), disabled: false, pane: 4 },
+                    MenuEntry::Submenu { label: i18n::t("生成").to_string(), icon: Some("bot".into()), disabled: false, pane: 4 },
                 ));
                 entries.push((
                     0,
-                    MenuEntry::action(
-                        "转为文本字段",
+                    MenuEntry::action(i18n::t("转为文本字段"),
                         Message::Table(crate::table_view::TableMsg::RetypeField {
                             field_id: fid.clone(),
                             ftype: "text".into(),
@@ -138,14 +133,14 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 if running {
                     entries.push((
                         4,
-                        MenuEntry::action("停止生成", Message::Table(crate::table_view::TableMsg::AiStop)),
+                        MenuEntry::action(i18n::t("停止生成"), Message::Table(crate::table_view::TableMsg::AiStop)),
                     ));
                 }
             }
             entries.push((0, MenuEntry::Divider));
             entries.push((
                 0,
-                MenuEntry::Submenu { label: "删除字段".into(), icon: None, disabled: false, pane: 3 },
+                MenuEntry::Submenu { label: i18n::t("删除字段").to_string(), icon: None, disabled: false, pane: 3 },
             ));
             // pane 2：类型列表；pane 3：删除确认
             const FTYPES: [(&str, &str); 6] = [
@@ -169,13 +164,13 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                             field_id: fid.clone(),
                             ftype: ft.to_string(),
                         })),
-                        note: is_current.then_some("当前"),
+                        note: is_current.then_some(i18n::t("当前")),
                         hint: None,
                     },
                 ));
             }
-            entries.push((3, MenuEntry::action("确认删除（清空该列全部值）", Message::Table(crate::table_view::TableMsg::DeleteField(fid.clone())))));
-            entries.push((3, MenuEntry::action("取消", Message::Ui(crate::ui::UiMsg::PopupClose { window }))));
+            entries.push((3, MenuEntry::action(i18n::t("确认删除（清空该列全部值）"), Message::Table(crate::table_view::TableMsg::DeleteField(fid.clone())))));
+            entries.push((3, MenuEntry::action(i18n::t("取消"), Message::Ui(crate::ui::UiMsg::PopupClose { window }))));
             entries
         }
         PopupState::TableFieldRename { field_id } => {
@@ -191,12 +186,12 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 (0, MenuEntry::Custom(table_popup_input(&draft), 30.0)),
                 (
                     0,
-                    MenuEntry::action("重命名", Message::Table(crate::table_view::TableMsg::RenameField {
+                    MenuEntry::action(i18n::t("重命名"), Message::Table(crate::table_view::TableMsg::RenameField {
                         field_id: fid,
                         name: draft,
                     })),
                 ),
-                (0, MenuEntry::Custom(popup_hint(&format!("当前：{current}")), 18.0)),
+                (0, MenuEntry::Custom(popup_hint(&i18n::fmt("当前：{current}", &[("current", &current.to_string())])), 18.0)),
             ]
         }
         PopupState::TableOptionsEdit { field_id } => {
@@ -213,7 +208,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 (0, MenuEntry::Custom(table_popup_input(&draft), 30.0)),
                 (
                     0,
-                    MenuEntry::action("添加选项", Message::Table(crate::table_view::TableMsg::OptionsAdd {
+                    MenuEntry::action(i18n::t("添加选项"), Message::Table(crate::table_view::TableMsg::OptionsAdd {
                         field_id: fid.clone(),
                         name: draft,
                     })),
@@ -238,7 +233,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 ));
             }
             if current.is_empty() {
-                entries.push((0, MenuEntry::Custom(popup_hint("暂无选项"), 18.0)));
+                entries.push((0, MenuEntry::Custom(popup_hint(i18n::t("暂无选项")), 18.0)));
             }
             entries
         }
@@ -247,24 +242,21 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let entries = vec![
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "列宽自适应",
+                    MenuEntry::action_icon(i18n::t("列宽自适应"),
                         "columns-3",
                         Message::Table(crate::table_view::TableMsg::ColumnAutoWidth(Some(fid.clone()))),
                     ),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "格式",
+                    MenuEntry::action_icon(i18n::t("格式"),
                         "type",
                         Message::Table(crate::table_view::TableMsg::ShowStyleBar),
                     ),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "左侧插入字段",
+                    MenuEntry::action_icon(i18n::t("左侧插入字段"),
                         "arrow-left",
                         Message::PopupOpen(
                             window,
@@ -279,8 +271,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "右侧插入字段",
+                    MenuEntry::action_icon(i18n::t("右侧插入字段"),
                         "arrow-right",
                         Message::PopupOpen(
                             window,
@@ -306,12 +297,12 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 (0, MenuEntry::Custom(table_popup_input(&draft), 30.0)),
                 (
                     0,
-                    MenuEntry::action("添加", Message::Table(crate::table_view::TableMsg::InsertField {
+                    MenuEntry::action(i18n::t("添加"), Message::Table(crate::table_view::TableMsg::InsertField {
                         index: idx,
                         name: draft,
                     })),
                 ),
-                (0, MenuEntry::action("取消", Message::Ui(crate::ui::UiMsg::PopupClose { window }))),
+                (0, MenuEntry::action(i18n::t("取消"), Message::Ui(crate::ui::UiMsg::PopupClose { window }))),
             ]
         }
         PopupState::TableRowMenu { row_id } => {
@@ -319,44 +310,42 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             vec![
                 (
                     0,
-                    MenuEntry::action_icon("复制行", "columns-3", Message::Table(crate::table_view::TableMsg::DuplicateRow(rid.clone()))),
+                    MenuEntry::action_icon(i18n::t("复制行"), "columns-3", Message::Table(crate::table_view::TableMsg::DuplicateRow(rid.clone()))),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "上方插入空行",
+                    MenuEntry::action_icon(i18n::t("上方插入空行"),
                         "arrow-up",
                         Message::Table(crate::table_view::TableMsg::InsertRow { row_id: rid.clone(), side: -1 }),
                     ),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "下方插入空行",
+                    MenuEntry::action_icon(i18n::t("下方插入空行"),
                         "arrow-down",
                         Message::Table(crate::table_view::TableMsg::InsertRow { row_id: rid.clone(), side: 1 }),
                     ),
                 ),
                 (
                     0,
-                    MenuEntry::action("上移", Message::Table(crate::table_view::TableMsg::MoveRow { row_id: rid.clone(), delta: -1 })),
+                    MenuEntry::action(i18n::t("上移"), Message::Table(crate::table_view::TableMsg::MoveRow { row_id: rid.clone(), delta: -1 })),
                 ),
                 (
                     0,
-                    MenuEntry::action("下移", Message::Table(crate::table_view::TableMsg::MoveRow { row_id: rid.clone(), delta: 1 })),
+                    MenuEntry::action(i18n::t("下移"), Message::Table(crate::table_view::TableMsg::MoveRow { row_id: rid.clone(), delta: 1 })),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon("行高自适应", "space-around", Message::Table(crate::table_view::TableMsg::RowHeightAuto(Some(rid.clone())))),
+                    MenuEntry::action_icon(i18n::t("行高自适应"), "space-around", Message::Table(crate::table_view::TableMsg::RowHeightAuto(Some(rid.clone())))),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon("格式", "type", Message::Table(crate::table_view::TableMsg::ShowStyleBar)),
+                    MenuEntry::action_icon(i18n::t("格式"), "type", Message::Table(crate::table_view::TableMsg::ShowStyleBar)),
                 ),
                 (0, MenuEntry::Divider),
                 (
                     0,
-                    MenuEntry::danger("删除行", "bin", Message::Table(crate::table_view::TableMsg::DeleteRows(vec![rid]))),
+                    MenuEntry::danger(i18n::t("删除行"), "bin", Message::Table(crate::table_view::TableMsg::DeleteRows(vec![rid]))),
                 ),
             ]
         }
@@ -386,7 +375,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 entries.push((
                     0,
                     MenuEntry::Action {
-                        label: format!("添加{label}字段"),
+                        label: i18n::fmt("添加{label}字段", &[("label", &label.to_string())]),
                         icon: None,
                         danger: false,
                         disabled: false,
@@ -407,7 +396,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let mut entries = vec![(
                 0,
                 MenuEntry::Action {
-                    label: "无".into(),
+                    label: i18n::t("无").to_string(),
                     icon: None,
                     danger: false,
                     disabled: false,
@@ -415,7 +404,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                         field_id: fid.clone(),
                         calc: None,
                     })),
-                    note: field.as_ref().and_then(|f| f.calc_type.as_deref()).is_none().then_some("当前"),
+                    note: field.as_ref().and_then(|f| f.calc_type.as_deref()).is_none().then_some(i18n::t("当前")),
                     hint: None,
                 },
             )];
@@ -433,7 +422,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                                 field_id: fid.clone(),
                                 calc: Some(calc.to_string()),
                             })),
-                            note: is_current.then_some("当前"),
+                            note: is_current.then_some(i18n::t("当前")),
                             hint: None,
                         },
                     ));
@@ -444,15 +433,15 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
         PopupState::TableSelectAllMenu => vec![
             (
                 0,
-                MenuEntry::action_icon("列宽自适应", "columns-3", Message::Table(crate::table_view::TableMsg::ColumnAutoWidth(None))),
+                MenuEntry::action_icon(i18n::t("列宽自适应"), "columns-3", Message::Table(crate::table_view::TableMsg::ColumnAutoWidth(None))),
             ),
             (
                 0,
-                MenuEntry::action_icon("行高自适应", "space-around", Message::Table(crate::table_view::TableMsg::RowHeightAuto(None))),
+                MenuEntry::action_icon(i18n::t("行高自适应"), "space-around", Message::Table(crate::table_view::TableMsg::RowHeightAuto(None))),
             ),
             (
                 0,
-                MenuEntry::action_icon("格式", "type", Message::Table(crate::table_view::TableMsg::ShowStyleBar)),
+                MenuEntry::action_icon(i18n::t("格式"), "type", Message::Table(crate::table_view::TableMsg::ShowStyleBar)),
             ),
         ],
         PopupState::TableMoreMenu => {
@@ -461,7 +450,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 (
                     0,
                     MenuEntry::Action {
-                        label: "历史记录".into(),
+                        label: i18n::t("历史记录").to_string(),
                         icon: Some("history".into()),
                         danger: false,
                         disabled: table_open.is_none(),
@@ -476,7 +465,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                         hint: table_open.is_none().then(|| "未打开表格".to_string()),
                     },
                 ),
-                (0, MenuEntry::action_icon("导出 xlsx", "download", Message::Table(crate::table_view::TableMsg::ExportXlsxPick))),
+                (0, MenuEntry::action_icon(i18n::t("导出 xlsx"), "download", Message::Table(crate::table_view::TableMsg::ExportXlsxPick))),
             ]
         }
         PopupState::TableSizeMenu => {
@@ -484,12 +473,12 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let mut entries = vec![(
                 0,
                 MenuEntry::Action {
-                    label: "默认".into(),
+                    label: i18n::t("默认").to_string(),
                     icon: None,
                     danger: false,
                     disabled: false,
                     on_press: Some(Message::Table(crate::table_view::TableMsg::SetSize(None))),
-                    note: Some("清除"),
+                    note: Some(i18n::t("清除")),
                     hint: None,
                 },
             )];
@@ -529,7 +518,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             };
             let mut entries = vec![(
                 0,
-                MenuEntry::check("未选择", current.is_none(), select(rid.clone(), fid.clone(), None)),
+                MenuEntry::check(i18n::t("未选择"), current.is_none(), select(rid.clone(), fid.clone(), None)),
             )];
             for o in options {
                 let is_current = current.as_deref() == Some(o.as_str());
@@ -545,16 +534,14 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             vec![
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "复制图片",
+                    MenuEntry::action_icon(i18n::t("复制图片"),
                         "copy",
                         Message::LightboxMenu { preview, action: crate::lightbox::MenuAction::Copy },
                     ),
                 ),
                 (
                     0,
-                    MenuEntry::action_icon(
-                        "下载图片",
+                    MenuEntry::action_icon(i18n::t("下载图片"),
                         "download",
                         Message::LightboxMenu { preview, action: crate::lightbox::MenuAction::Download },
                     ),
@@ -571,7 +558,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             let grid = Message::Table(crate::table_view::TableMsg::SetView(None));
             let mut entries: Vec<(usize, MenuEntry<Message>)> = vec![(
                 0,
-                MenuEntry::check("表格", active.is_none(), grid),
+                MenuEntry::check(i18n::t("表格"), active.is_none(), grid),
             )];
             let views: Vec<(String, String)> = app
                 .registry

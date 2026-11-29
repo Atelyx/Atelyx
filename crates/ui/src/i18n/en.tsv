@@ -1,259 +1,742 @@
-# 界面英文词条：原文<TAB>译文。原文 = 界面书写的中文文案；未收录的文案在英文界面下按原文显示。
+# 界面英文词条：原文<TAB>译文。原文 = 界面书写的中文文案；未收录的文案按原文显示。
 # 占位符与原文同名（{name} 形态），由 i18n::fill 替换。
 
-# ---- 设置页骨架 ----
-应用级	App-wide
-全局共享	Shared
-仓库级	Vault
-插件设置	Plugin settings
-由插件提供	Provided by plugins
-设置	Settings
-折叠	Collapse
-关于	About
-通用	General
-多人协作	Collaboration
-编辑器	Editor
-快捷键	Shortcuts
-插件	Plugins
-AI 设置	AI settings
-文件与路径	Files & paths
-工作区	Workspace
-全局共享配置	App-wide preferences
-作用于当前仓库（{vault}）	Applies to the current vault ({vault})
-版本 · 检查更新 · 项目主页	Version · updates · project home
-暂无设置项	Nothing to configure
-该分组暂无可配置项	This group has no settings yet.
-未登录	Not signed in
-登录后管理账号与设备会话	Sign in to manage your account and device sessions.
-登录身份	Account
-退出登录	Sign out
-协作展示色	Presence color
-远端光标 / 名单	Remote cursors and roster
-未指派	Not assigned
-选色	Pick color
-设备会话	Device sessions
+.{extension} 由多个插件注册，已用 {plugin_id} 打开	{plugin_id} opened it: .{extension} is registered by multiple plugins
+（空）	(empty)
+（首个原因：{short}）	 (first reason: {short})
+（未配置搜索源，联网搜索将失败）	 (no search provider configured; web search will fail)
 {count} 台在线记录	{count} active sign-ins
-本机	This device
-吊销	Revoke
-最近活跃 {time}	Last active {time}
-暂无设备记录	No device records.
-
-# ---- 设置-通用 ----
-界面	Interface
-界面主题	Theme
-深色适配暗处；浅色为暖纸底	Dark suits low light; light is a warm paper tone.
-深色	Dark
-浅色	Light
-界面字体	Interface font
-界面文字的字体族，默认跟随系统	Font family for interface text; follows the system by default.
-界面字号	Base font size
-界面文字的基准字号（12–20）	Base size for interface text (12–20).
-界面语言	Language
-界面文字的显示语言；跟随系统按系统语言自动选择	Language for interface text. Follow system picks automatically.
-跟随系统	Follow system
-{name}（未安装）	{name} (not installed)
-启动	Startup
-自动恢复	Restore session
-启动时恢复上次打开的文件	Reopen the files from your last session.
-自动检查更新	Check for updates
-启动时与运行期间静默检查新版本	Look for new versions quietly at startup and while running.
-系统	System
-开机自启	Launch at login
-登录系统时自动启动	Start automatically when you sign in.
-
-# ---- 设置-关于 ----
-检查更新	Check for updates
-项目主页	Project home
-前往	Open
-AI时代下的可无限拓展桌面工作台	An infinitely extensible desktop workbench for the AI era
-当前版本 {version}	Version {version}
-检查中…	Checking…
-发现新版本 {version}	Version {version} is available
-下载中 {done}/{total} MB	Downloading {done}/{total} MB
-{version} 已就绪，重启安装生效	{version} is ready; restart to install
-下载	Download
-立即安装	Install now
-
-# ---- 设置-编辑器（应用级阅读偏好） ----
-阅读	Reading
-宽松换行	Soft wrap
-单个换行渲染为换行；关闭按 Markdown 标准需空行换行	Treat single line breaks as line breaks; when off, Markdown requires a blank line.
-页面内标题	In-page title
-正文顶部显示文件名，点击可重命名	Show the file name at the top of the body; click to rename.
-正文	Body
-正文行宽	Body width
-正文区最大宽度（px）	Maximum width of the body area (px).
-0 = 不限	0 = unlimited
-
-# ---- 设置-文件与路径 ----
-未打开仓库	No vault open
-打开仓库后配置	Open a vault to configure this.
-协作空间的文件与路径设置由服务端管理	File and path settings in collaboration spaces are managed by the server.
-文件面板	Files panel
-排除文件夹	Excluded folders
-逗号分隔；同名文件夹不在文件树显示（重开仓库生效）	Comma-separated; matching folders are hidden from the tree (takes effect after reopening the vault).
-如：草稿, 归档	e.g. drafts, archive
-附件	Attachments
-附件文件夹	Attachment folder
-导入附件的默认目录（相对仓库根，可含子路径）	Default folder for imported attachments, relative to the vault root (subpaths allowed).
-
-# ---- 设置-工作区 ----
-协作空间下由服务端管理	Managed by the server in collaboration spaces.
-跟随当前	Follow current
-启动时切换场景	Scene on launch
-进入仓库时切到指定场景（跟随当前 = 保持上次界面）	Switch to a scene when the vault opens (Follow current keeps the last interface).
-
-# ---- 设置-编辑器（仓库级批量操作） ----
-批量操作	Batch actions
-开始重建	Rebuild
-确认重建	Confirm
-取消	Cancel
-重建中…	Rebuilding…
-重建内部链接	Rebuild internal links
-把全库 .md 链接统一改写为标准 Markdown 链接，不可撤销	Rewrite every .md link in the vault as a standard Markdown link. This cannot be undone.
-协作空间不支持批量重建	Collaboration spaces do not support batch rebuilds.
-已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接	Scanned {scanned} files, updated {written} files and {links} links
-重建失败：{error}	Rebuild failed: {error}
-{failed} 个文件写入失败	{failed} files failed to write
-
-# ---- 设置-快捷键 ----
-命令键位	Command keys
-点击键串框录制新键位；冲突时先登记者生效	Click a key box to record a new shortcut; on conflicts the first registered wins.
-按下组合键，Esc 取消	Press a shortcut; Esc cancels
-恢复默认	Reset to default
-冲突	Conflict
-与 {names} 冲突，按键时先登记的命令生效	Conflicts with {names}; the command registered first wins.
-撤销	Undo
-重做	Redo
-复制	Copy
-剪切	Cut
-粘贴	Paste
-清空选区	Clear selection
-全选	Select all
-删除选中	Delete selected
-
-# ---- 标题栏 / 状态栏 / 面板骨架 ----
-全屏	Full screen
-新建布局	New layout
-新名称	New name
 {count} 文件	{count} files
-主面板	Main
-没有打开的文件	No file open
+{e} · 未保存：{m}	{e} · unsaved: {m}
+{failed} 个文件写入失败	{failed} files failed to write
+{full}（对端正在编辑该卡配置，暂不可改）	{full} (the peer is editing this card's config; cannot change it now)
+{head}，但启动失败：{err}（可在列表里重试）	{head}, but it failed to start: {err} (you can retry from the list)
+{head}，可在列表里启用	{head}; you can enable it from the list
+{hint}，操作未执行：{message}（该动作已取消，处理后请重试）	{hint}. Not executed: {message} (the action was cancelled; retry after fixing it)
+{hint}，操作未执行：{message}（未落盘内容已保留，稍后自动重试）	{hint}. Not executed: {message} (unsaved content was kept; it will retry)
+{hint}：{message}（操作已暂停，处理后重试）	{hint}: {message} (paused; retry after fixing it)
+{hint}：{message}（未落盘内容已保留，稍后自动重试）	{hint}: {message} (unsaved content was kept; it will retry)
+{m}月	{m}
+{m}月{d}日	{m}/{d}
+{m}月{d}日 · {count} 条活动	{m}/{d} · {count} activities
+{n} 秒	{n}s
+{name} 编辑中	{name} is editing
+{name}（未安装）	{name} (not installed)
+{path} 解析失败：{e}	Failed to parse {path}: {e}
+{path} 序列化失败：{e}	Failed to serialize {path}: {e}
+{roster_count} 人	{roster_count} people
+{total} 个结果	{total} results
+{total} 个结果，仅列前 {shown} 个	{total} results; showing the first {shown}
+{version} 已就绪，重启安装生效	{version} is ready; restart to install
+{y}年{m}月	{y}-{m}
+{y}年1月	{y}-01
+<未知目标>	<unknown target>
+0 = 不限	0 = unlimited
+安装	Install
+安装来源	Install source
+安装失败：{e}	Install failed: {e}
+按文件名	By name
+按下组合键，Esc 取消	Press a shortcut; Esc cancels
+把全库 .md 链接统一改写为标准 Markdown 链接，不可撤销	Rewrite every .md link in the vault as a standard Markdown link. This cannot be undone.
+版本	Version
+版本 · 检查更新 · 项目主页	Version · updates · project home
+保存	Save
+保存笔记失败：{e}	Failed to save the note: {e}
+保存完成，期间有新修改	Saved; newer edits arrived meanwhile
+保存为笔记…	Save as note…
+本机	This device
+本组	This panel
+笔记	Notes
+笔记名称	Note name
+笔记属性	Note properties
+笔记已保存到 {rel}（当前画布已切换）	Note saved to {rel} (the canvas has switched)
+笔记载入失败，属性不可用：{reason}	Failed to load the note; properties unavailable: {reason}
+编辑	Edit
+编辑并保存文件后，版本会出现在这里	Versions appear here after you edit and save a file.
+编辑器	Editor
+编辑时间 (从旧到新)	Edited (oldest first)
+编辑时间 (从新到旧)	Edited (newest first)
+编辑文本卡	Edit text card
+编辑者	Editor
+编码剪贴板图片失败：{e}	Failed to encode the clipboard image: {e}
+标签索引不可用：{reason}	Tag index unavailable: {reason}
+标题	Title
+标题保存失败：{e}	Failed to save the title: {e}
+表格	Tables
+表格解析失败：{e}	Failed to parse the table: {e}
+表格卡	Table card
+表格快照序列化失败：{e}	Failed to serialize the table snapshot: {e}
+表格名称	Table name
+表格未加载，无法回滚	The table is not loaded; cannot roll back
+不可装载：{error}	Cannot mount: {error}
+不启用	Off
+不设置	Not set
+不是可识别的图片（png / jpeg / gif / bmp / webp）：{rel}	Not a recognized image (png / jpeg / gif / bmp / webp): {rel}
+不限次数	Unlimited
+部分引用的内容未能载入（读取超时）	Some referenced content could not load (read timed out)
+仓库级	Vault
+仓库历史	Vault history
+操作不可用：{e}	Action unavailable: {e}
+插件	Plugins
+插件 {id} 调用了未声明的能力：{method}	Plugin {id} called an undeclared capability: {method}
+插件 {id} 连续崩溃，已熔断；可在设置中重试	Plugin {id} crashed repeatedly and was disabled; retry from Settings
+插件 {id} 启动失败：{reason}	Plugin {id} failed to start: {reason}
+插件 stderr、协议违规与生命周期失败会写在这里	Plugin stderr, protocol violations, and lifecycle failures appear here.
+插件操作失败：{e}	Plugin operation failed: {e}
+插件后台任务失败：{e}	Plugin background task failed: {e}
+插件设置	Plugin settings
+插件市场操作失败：{e}	Plugin marketplace operation failed: {e}
+插件重试失败：{e}	Failed to retry the plugin: {e}
+场景	Scenes
+撤销	Undo
+撤销该邀请码	Revoke this invite code
+撤销该邀请码？	Revoke this invite code?
+撤销后该邀请码立即失效	The invite code stops working immediately.
+衬线	Serif
+成员管理	Members
+成员名册加载失败：{err}	Failed to load the member roster: {err}
+成员已移除	Member removed
+尺寸	Size
+冲突	Conflict
+处理中…	Working…
+窗口未打开：{window_key}	Window not open: {window_key}
+创建分组	Create group
+创建副本	Duplicate
+创建后你将是该空间的拥有者（owner）	You will become the owner of this space.
+创建空间	Create space
+创建托盘窗口失败（{e}）	Failed to create the tray window ({e})
+创建自启目录失败：{e}	Failed to create the autostart folder: {e}
+次数上限（空 = 不限）	Usage limit (empty = unlimited)
+次数上限须为正整数	The usage limit must be a positive integer.
+从 zip 安装	Install from zip
+从本地目录	From local folder
+从本地目录或 zip 安装插件	Install plugins from a folder or zip
+从本地目录或压缩包安装插件	Install plugins from a folder or archive
+从来源更新	Update from source
+从来源更新失败：{e}	Update from source failed: {e}
+从列表移除	Remove from list
 从文件面板打开笔记、表格或画布	Open a note, table, or canvas from the Files panel.
-
-# ---- 文件面板 ----
-收起全部文件夹	Collapse all folders
-展开全部文件夹	Expand all folders
-打开文件夹为仓库	Open folder as vault
-协作空间	Collaboration space
-排序方式	Sort
-重新读取文件树	Reload file tree
-还没有仓库	No vaults yet
-打开一个文件夹作为仓库，或经工具条云钮登录协作空间。	Open a folder as a vault, or use the cloud button above to sign in to a collaboration space.
-打开文件夹	Open folder
+从左侧选择预设或自定义供应商，填入地址与 API Key 后即可使用	Pick a preset or custom provider on the left, then fill in its URL and API key.
+打开笔记	Open a note
+打开表格	Open a table
+打开表格失败：{e}	Failed to open the table: {e}
 打开仓库	Open a vault
-移到根目录	Move to root
-松手移到根目录	Release to move to root
-在文件面板打开仓库后，在这里按名称检索文件	Open a vault in the Files panel, then search files by name here.
-在文件面板或搜索面板单击一个 .md 笔记开始编辑	Click a .md note in the Files or Search panel to start editing.
-打开仓库后在这里查看最近打开的文件	Open a vault to see recently opened files here.
+打开仓库后配置	Open a vault to configure this.
 打开仓库后在这里查看各文件的版本记录	Open a vault to browse version history per file.
 打开仓库后在这里查看活动与日程	Open a vault to see activity and events here.
-开始新的 AI 对话	Start a new AI chat
-在下方输入消息，Enter 发送	Type a message below and press Enter to send.
+打开仓库后在这里查看最近打开的文件	Open a vault to see recently opened files here.
+打开的笔记已切换，请重新打开历史	The open note has changed; reopen history.
+打开的表格已切换，请重新打开历史	The open table has changed; reopen history.
 打开画布	Open a canvas
-在文件面板或搜索面板单击一个 .atlx 画布文件	Click an .atlx canvas file in the Files or Search panel.
-打开表格	Open a table
-在文件面板或搜索面板单击一个 .atb 表格文件	Click an .atb table file in the Files or Search panel.
-打开笔记	Open a note
-笔记属性	Note properties
-打开一篇笔记后在此查看与编辑其属性	Open a note to view and edit its properties here.
-画布属性	Canvas properties
-打开一篇画布后在此查看其属性	Open a canvas to view its properties here.
-未进入协作空间	Not in a collaboration space
-登录并进入空间后在这里查看成员与在线设备	Sign in and enter a space to see members and online devices here.
-还没有可搜索的文件	No searchable files yet
-无匹配文件	No matching files
-换个关键词，或输入所在文件夹的名字	Try another keyword, or the name of the folder it is in.
-暂无最近打开	Nothing opened yet
+打开画布失败：{e}	Failed to open the canvas: {e}
 打开文件后在这里列出最近访问的条目	Recently visited files will appear here.
+打开文件夹	Open folder
+打开文件夹为仓库	Open folder as vault
+打开一个文件夹作为仓库，或经工具条云钮登录协作空间。	Open a folder as a vault, or use the cloud button above to sign in to a collaboration space.
+打开一篇笔记后在此查看与编辑其属性	Open a note to view and edit its properties here.
+打开一篇画布后在此查看其属性	Open a canvas to view its properties here.
+打开源码模式	Open source mode
+打开注册表启动项失败：{e}	Failed to open the registry startup key: {e}
+单个换行渲染为换行；关闭按 Markdown 标准需空行换行	Treat single line breaks as line breaks; when off, Markdown requires a blank line.
+单选选项管理	Manage options
+当前	Current
+当前：{current}	Current: {current}
+当前版本 {version}	Version {version}
+当前笔记无属性	This note has no properties.
+当前仓库	Current vault
+当前角色为只读，无法修改提示词	Read-only role cannot change prompts.
+当前身份为只读，无法编辑	Read-only: cannot edit.
+当前值无法转换为该类型	The current value cannot be converted to this type.
+导出 xlsx	Export xlsx
+导入附件的默认目录（相对仓库根，可含子路径）	Default folder for imported attachments, relative to the vault root (subpaths allowed).
+登录并进入空间后在这里查看成员与在线设备	Sign in and enter a space to see members and online devices here.
+登录后管理账号与设备会话	Sign in to manage your account and device sessions.
+登录身份	Account
+登录失败：{e}	Sign-in failed: {e}
+登录系统时自动启动	Start automatically when you sign in.
+等宽	Monospace
+低	Low
+点击「获取模型列表」拉取，或在下方手动添加模型 ID	Click "Fetch models", or add model IDs manually below.
+点击键串框录制新键位；冲突时先登记者生效	Click a key box to record a new shortcut; on conflicts the first registered wins.
+点选日期查看日程与历史	Pick a date to see events and history.
+吊销	Revoke
+定位程序路径失败：{e}	Failed to locate the executable: {e}
+逗号分隔；同名文件夹不在文件树显示（重开仓库生效）	Comma-separated; matching folders are hidden from the tree (takes effect after reopening the vault).
+读取导入源失败：{e}	Failed to read the import source: {e}
+读取服务端文件失败：{e}	Failed to read the server file: {e}
+读取画布失败：{e}	Failed to read the canvas: {e}
+读取画布失败：{e}（{io}）	Failed to read the canvas: {e} ({io})
+读取剪贴板图片失败：{e}	Failed to read the clipboard image: {e}
+读取日程失败：{e}	Failed to load events: {e}
+读取失败	Failed to load
+读取图片失败：{e}	Failed to read the image: {e}
+读取图片失败（{rel}）：{e}	Failed to read the image ({rel}): {e}
+读取文件失败（{rel}）：{e}	Failed to read the file ({rel}): {e}
+读取中…	Loading…
+对端 id 无效：{id}	Invalid peer id: {id}
+对话	Chat
+对话卡	Chat card
+多人协作	Collaboration
+二进制	Binary
+二进制附件	Binary attachment
+发现新版本 {version}	Version {version} is available
+反链 ({n})	Backlinks ({n})
+反链 (上次 {n})	Backlinks (last {n})
+反转方向	Reverse direction
+仿宋	FangSong
+放大	Zoom in
+非图片文件：{raw}（仅 png/jpg/jpeg/webp/gif）	Not an image: {raw} (png/jpg/jpeg/webp/gif only)
+分组	Group
+服务器地址、用户名与密码不能为空	Server address, username, and password are required.
+服务器地址（如 192.168.1.5:11224）	Server address (e.g. 192.168.1.5:11224)
+服务器地址无效：{e}	Invalid server address: {e}
+附件	Attachments
+附件缺失	Attachment missing
+附件文件夹	Attachment folder
+复制	Copy
+复制绝对路径	Copy absolute path
+复制失败：{e}	Copy failed: {e}
+复制图片	Copy image
+复制相对路径	Copy relative path
+复制行	Copy row
+该分组暂无可配置项	This group has no settings yet.
+该会话已有回复进行中，无法删除其后消息	A reply is still streaming; cannot delete the following messages.
+该会话已有回复进行中，无法压缩	A reply is still streaming; cannot compact.
+该会话已有回复进行中，无法重新生成	A reply is still streaming; cannot regenerate.
+该视图已在其他位置（全局唯一）	This view is already shown elsewhere (one per app).
+高	High
+格式	Format
+跟随当前	Follow current
+跟随当前模型	Follow the current model
+跟随默认模型	Follow the default model
+跟随系统	Follow system
+更多	More
+更新	Update
+工作区	Workspace
+供应商 {provider_id} 未配置模型 {model}	Provider {provider_id} has no model {model}
+供应商不存在：{provider_id}	No such provider: {provider_id}
+供应商与模型清单存放在服务端、空间成员共用；API key 默认只存各成员本机密钥链	Providers and their model lists live on the server and are shared by space members; API keys stay in each member's OS keychain by default.
+共 {total} 个文件	{total} files
+勾选要使用的模型，可设置昵称	Tick the models to use; you can set a nickname.
+关闭	Close
+关闭该标签	Close this tab
+关闭文件	Close file
+关联	Association
+关于	About
+管理权已转让	Ownership transferred
+过期小时（空 = 永久有效）	Expiry in hours (empty = never)
+过期小时须为整数	Expiry must be a whole number of hours.
+还没有仓库	No vaults yet
+还没有可搜索的文件	No searchable files yet
+还没有可用的模型	No models yet
+还没有配置 Agent	No agents yet
+还没有配置供应商	No providers yet
+还有 {extra} 条日程	{extra} more events
+黑体	Heiti
+画布	Canvas
+画布解析失败：{e}	Failed to parse the canvas: {e}
+画布快照	Canvas snapshot
+画布名称	Canvas name
+画布属性	Canvas properties
+画布转换	Canvas conversion
+换个关键词，或输入所在文件夹的名字	Try another keyword, or the name of the folder it is in.
+换个关键词或类型试试	Try another keyword or type.
+恢复默认	Reset to default
+回到底部	Back to bottom
+回滚	Roll back
+回滚写入失败：{e}	Rollback write failed: {e}
+会话 {id} 不存在	No such conversation: {id}
+会话 {session_id} 不存在	No such conversation: {session_id}
+会话出线序列化失败：{e}	Failed to serialize the conversation stream: {e}
+会话附件临时目录清理失败：{e}	Failed to clean the conversation attachment temp folder: {e}
+会话落盘失败：{e}	Failed to save the conversation: {e}
+会话清单序列化失败：{e}	Failed to serialize the conversation list: {e}
+会话删除失败：{e}	Failed to delete the conversation: {e}
+会话未装载：请先打开仓库或进入协作空间	Conversations not loaded: open a vault or enter a collaboration space first.
+会话未装载：请重新进入协作空间或重启应用	Conversations not loaded: re-enter the collaboration space or restart the app.
+会话装载失败：{e} · 对话列表未载入；可重新进入空间或重启应用	Failed to load conversations: {e} · the chat list did not load; re-enter the space or restart the app.
+会话装载失败：{e} · 该仓库已打开，对话列表未载入；可切回原仓库或重启应用	Failed to load conversations: {e} · this vault is open but the chat list did not load; switch back to the original vault or restart the app.
+会话装载失败：{e} · 请重新进入空间或重试	Failed to load conversations: {e} · re-enter the space or retry.
+活动统计不可序列化：{e}	Activity stats are not serializable: {e}
+活动统计失败：{e}	Failed to compute activity stats: {e}
+活动统计中…	Computing activity…
+获取失败：{e}	Fetch failed: {e}
+继续安装	Continue installing
+加载市场…	Loading marketplace…
+加载中	Loading
+加载中…	Loading…
+剪切	Cut
+剪贴板被占用，未剪切（内容已保留）	The clipboard is busy; nothing was cut (content kept).
+检查更新	Check for updates
+检查中…	Checking…
+解码图片失败：{e}	Failed to decode the image: {e}
+解锁	Unlock
+界面	Interface
+界面绘制	UI draws
+界面文字的基准字号（12–20）	Base size for interface text (12–20).
+界面文字的显示语言；跟随系统按系统语言自动选择	Language for interface text. Follow system picks automatically.
+界面文字的字体族，默认跟随系统	Font family for interface text; follows the system by default.
+界面语言	Language
+界面主题	Theme
+界面字号	Base font size
+界面字体	Interface font
+今天	Today
+仅空间所有者可执行此操作	Only the space owner can do this.
+进入仓库时切到指定场景（跟随当前 = 保持上次界面）	Switch to a scene when the vault opens (Follow current keeps the last interface).
+卡	Cards
+开机自启	Launch at login
+开启后 key 明文写入仓库配置（多设备同步有泄露风险）；关闭则只存本机密钥链	When on, the key is written in plain text to the vault config (a leak risk with multi-device sync); when off, it stays in the local keychain.
+开始新的 AI 对话	Start a new AI chat
+开始重建	Rebuild
+楷体	Kaiti
+空会话回收失败：{e}	Failed to recycle an empty conversation: {e}
+空间会话已失效，删除未执行	The space session expired; nothing was deleted.
+空间名	Space name
+空间名不能为空	The space name cannot be empty.
+空间已创建	Space created
+快捷键	Shortcuts
+快速添加	Quick add
+宽松换行	Soft wrap
+类型	Type
+历史版本记录失败：{e}	Failed to record the version: {e}
+历史记录	History
+历史记录 · {kind_label} · {name}	History · {kind_label} · {name}
+历史加载失败：{e}	Failed to load history: {e}
+历史结果不可序列化：{e}	History results are not serializable: {e}
 历史聚合失败	Failed to load history
-暂无历史记录	No history yet
-编辑并保存文件后，版本会出现在这里	Versions appear here after you edit and save a file.
-重试	Retry
-
-# ---- 文件 / 仓库 / 排序菜单 ----
+历史聚合失败：{e}	Failed to load history: {e}
+历史列表已过期，请重新打开	The history list is stale; reopen it.
+立即安装	Install now
+连接成功 · {ms}ms	Connected · {ms}ms
+连接失败 · {e}	Connection failed · {e}
+连线	Connections
+链接	Link
+链接卡	Link card
+量算结果不可序列化：{e}	Measurement results are not serializable: {e}
+列宽自适应	Fit column width
+令牌保存在系统密钥链，不落明文	The token is stored in the OS keychain, never in plain text.
+令牌未能存入系统密钥链，仅本次会话有效：{e}	The token could not be stored in the OS keychain; it lasts for this session only: {e}
+路径不存在：{path_task}	Path does not exist: {path_task}
+路径不存在：{rel}	Path does not exist: {rel}
+路径不存在或不可访问（{rel}）：{e}	Path is missing or inaccessible ({rel}): {e}
+路径不可用（{rel}）：{e}	Path unavailable ({rel}): {e}
+路径正在编辑器中打开，拒绝操作：{path}	The path is open in the editor; action refused: {path}
+没有插件注册 .{extension} 文档类型	No plugin registers the .{extension} document type.
+没有打开的文件	No file open
+没有匹配的插件	No matching plugins
+没有匹配的字体	No matching fonts
+媒体卡	Media card
+密码	Password
+名称	Name
 名称 (A-Z)	Name (A–Z)
 名称 (Z-A)	Name (Z–A)
-编辑时间 (从新到旧)	Edited (newest first)
-编辑时间 (从旧到新)	Edited (oldest first)
-当前	Current
-在文件管理器中打开	Reveal in file manager
-从列表移除	Remove from list
-当前仓库	Current vault
-只从列表移除，不影响磁盘文件	Removes it from this list only; files on disk stay.
+命令键位	Command keys
+模型 {model} 未在供应商配置中	Model {model} is not configured on any provider.
+模型 {model} 在多个供应商中配置，请指定 providerId	Model {model} is configured on multiple providers; specify providerId.
+模型：{model_label}	Model: {model_label}
+模型清单来自供应商；先去「供应商」添加并填入模型清单	Model lists come from providers; add one under "Providers" first.
+模型清单序列化失败：{e}	Failed to serialize the model list: {e}
+默认	Default
+目标已存在：{to}	Target already exists: {to}
+目录非空（force 可强制删除）：{path_task}	The folder is not empty (force can delete it): {path_task}
+能力调用记录	Capability calls
+昵称（可选）	Nickname (optional)
+排除文件夹	Excluded folders
+排序方式	Sort
+配置不完整（缺供应商或模型）	Incomplete config (provider or model missing)
+批量操作	Batch actions
+其下 {count} 套布局将一并删除。	Its {count} layouts will be deleted too.
+启动	Startup
+启动失败：{reason}	Failed to start: {reason}
+启动时恢复上次打开的文件	Reopen the files from your last session.
+启动时切换场景	Scene on launch
+启动时与运行期间静默检查新版本	Look for new versions quietly at startup and while running.
+前往	Open
+浅色	Light
+切换标签视图	Switch tab view
+切换显示的文件	Switch shown file
+清除	Clear
+清空	Clear all
+清空日志失败：{e}	Failed to clear the log: {e}
+清空选区	Clear selection
+取消	Cancel
+取消主面板	Unset main panel
+全部	All
+全局共享	Shared
+全局共享配置	App-wide preferences
+全屏	Full screen
+全选	Select all
+缺失	Missing
+确认撤销	Revoke
+确认回滚	Roll back
+确认清空	Clear all
+确认删除	Delete
+确认删除？	Delete?
+确认删除（清空该列全部值）	Delete (clears every value in this column)
+确认卸载	Uninstall
 确认移除	Remove
-新建画布	New canvas
+确认重建	Confirm
+日程保存失败：{e}	Failed to save the event: {e}
+日历	Calendar
+日志文件未就绪	The log file is not ready.
+如：草稿, 归档	e.g. drafts, archive
+色 {index}	Color {index}
+色 {index}（当前）	Color {index} (current)
+删除	Delete
+删除 Agent	Delete agent
+删除「{name}」	Delete "{name}"
+删除场景「{name}」？	Delete the scene “{name}”?
+删除分组	Delete group
+删除该供应商	Delete this provider
+删除供应商	Delete provider
+删除后不可恢复	This cannot be undone.
+删除连线	Delete connection
+删除面板	Delete panel
+删除其后消息？	Delete the messages after this one?
+删除其后消息失败：{e}	Failed to delete the following messages: {e}
+删除行	Delete row
+删除选中	Delete selected
+删除注册表启动项失败：{e}	Failed to delete the registry startup entry: {e}
+删除字段	Delete field
+删除自启文件失败：{e}	Failed to delete the autostart file: {e}
+上传附件	Upload attachment
+上方插入空行	Insert a blank line above
+上下分割	Split vertically
+上下文已压缩 · 以上 {count} 条已折叠为摘要	Context compacted · the previous {count} messages were folded into a summary
+上一月	Previous month
+上移	Move up
+设备会话	Device sessions
+设备列表不可用：{e}	Device list unavailable: {e}
+设备名（可选）	Device name (optional)
+设为主面板	Set as main panel
+设置	Settings
+深色	Dark
+深色适配暗处；浅色为暖纸底	Dark suits low light; light is a warm paper tone.
+生成	Generate
+生成中…	Generating…
+声明能力	Declared capabilities
+市场索引拉取失败：{e}	Failed to fetch the marketplace index: {e}
+市场索引刷新失败，当前展示缓存内容：{e}	Failed to refresh the marketplace index; showing cached content: {e}
+市场未加载	Marketplace not loaded
+视图：	View:
+适应视图	Fit view
+收起全部文件夹	Collapse all folders
+手动	Manual
+手动添加模型 ID（模型不在列表中时）	Add a model ID manually (when it is not in the list)
+输入消息开始对话	Type a message to start chatting.
+属性	Properties
+属性「{name}」已存在，未写入	Property "{name}" already exists; nothing was written.
+属性块格式有误，请先在源码档修正	The properties block is malformed; fix it in source mode first.
+属性块未闭合，请先在源码档修正	The properties block is not closed; fix it in source mode first.
+数据流	Data flow
+数据流·产出	Data flow · output
+数据流·未消费	Data flow · unconsumed
+数据流·已消费	Data flow · consumed
+刷新	Refresh
+刷新索引后浏览可安装的插件	Refresh the index to browse installable plugins.
+双击打开表格 · {summary}	Double-click to open the table · {summary}
+松手移到根目录	Release to move to root
+宋体	SimSun
+搜索	Search
+搜索插件（名称 / id / 描述 / 仓库）	Search plugins (name / id / description / repository)
+宿主	Host
+缩小	Zoom out
+所有者	Owner
+索引不可用：{reason}	Index unavailable: {reason}
+锁定	Lock
+提示词笔记列表解析失败：{e}	Failed to parse the prompt note list: {e}
+提示词文件读取失败（{file}）：{e}	Failed to read the prompt file ({file}): {e}
+提示词文件未取到（{file}）	Prompt file not found ({file})
+添加	Add
+添加{label}字段	Add {label} field
+添加笔记属性	Add note property
+添加上下文	Add context
+添加属性	Add property
+添加选项	Add option
+停止	Stop
+停止生成	Stop generating
+通用	General
+图标颜色	Icon color
+图片.{ext}	Image.{ext}
+图片不存在：{rel}	Image does not exist: {rel}
+图片尺寸序列化失败：{e}	Failed to serialize image dimensions: {e}
+图片读取失败（{file}）：{e}	Failed to read the image ({file}): {e}
+图片发送失败：{e}	Failed to send the image: {e}
+图片归档失败（{rel}）：{e}	Failed to archive the image ({rel}): {e}
+图片加载失败	Failed to load the image
+图片加载中…	Loading image…
+图片路径不合法（{file}）：{e}	Invalid image path ({file}): {e}
+图片路径不合法（{rel}）：{e}	Invalid image path ({rel}): {e}
+图片落盘失败（{rel}）：{e}	Failed to write the image ({rel}): {e}
+图片未添加：{reason}	Image not added: {reason}
+图片无法解码	Image cannot be decoded
+图片校验失败：{e}	Image validation failed: {e}
+团队元数据不可序列化：{e}	Team metadata is not serializable: {e}
+推理等级：{effort_label}	Reasoning: {effort_label}
+退出登录	Sign out
+拖回主窗	Dock back to main window
+未保存	Unsaved
+未打开仓库	No vault open
+未登录	Not signed in
+未进入协作空间	Not in a collaboration space
+未命名会话	Untitled chat
+未设置	Not set
+未设置（原配置已失效）	Not set (previous config is invalid)
+未声明	Undeclared
+未声明 = manifest 未声明但实际用到	Undeclared = used but not declared in the manifest
+未声明调用	Undeclared calls
+未声明任何能力	No declared capabilities
+未选择	None selected
+未支持的卡类型（只读展示）	Unsupported card type (read-only)
+未知版本	Unknown version
+未知卡	Unknown card
+未指派	Not assigned
+位置	Position
+文本	Text
+文本卡	Text card
+文档只在主窗口内显示	Documents open in the main window only.
+文档只在主面板中显示	Documents open in the main panel only.
+文件	Files
+文件不可读：{rel}（{e}）	File is unreadable: {rel} ({e})
+文件夹包含 {count} 个文件/文件夹	Folder contains {count} items
+文件夹名称	Folder name
+文件面板	Files panel
+文件与路径	Files & paths
+文件正在编辑器中打开，拒绝写入：{open}	The file is open in the editor; write refused: {open}
+我	Me
+无	None
+无衬线	Sans-serif
+无法创建空间：{e}	Cannot create the space: {e}
+无法定位仓库目录：{e}	Cannot locate the vault folder: {e}
+无法加入空间：{e}	Cannot join the space: {e}
+无法解码	Cannot decode
+无匹配笔记	No matching notes
+无匹配文件	No matching files
+无提示词	No prompt
+系统	System
+系统剪贴板不可用：{e}	The system clipboard is unavailable: {e}
+系统提示词 + 工具集；新建后可在输入区选择	System prompt plus tools; pick it in the composer after creating it.
+系统提示词笔记读取失败：{error}	Failed to read the system prompt note: {error}
+系统提示词笔记读取失败（{path}）：{error}	Failed to read the system prompt note ({path}): {error}
+系统托盘不可用	System tray unavailable
+系统托盘不可用：{reason}	The system tray is unavailable: {reason}
+下方插入空行	Insert a blank line below
+下一月	Next month
+下移	Move down
+下载	Download
+下载图片	Download image
+下载中 {done}/{total} MB	Downloading {done}/{total} MB
+先把工具视图移出面板	Move tool views out of this panel first
+先在「供应商」添加模型	Add a model under "Providers" first.
+限用 {n} 次	Up to {n} uses
+详情	Details
+项目主页	Project home
+消息写入失败：{e}	Failed to write the message: {e}
+协议	Protocol
+协作：{message}	Collaboration: {message}
+协作成员序列化失败：{e}	Failed to serialize collaborators: {e}
+协作发送结果序列化失败：{e}	Failed to serialize the collaboration send result: {e}
+协作房间	Collaboration room
+协作空间	Collaboration space
+协作空间不支持批量重建	Collaboration spaces do not support batch rebuilds.
+协作空间的文件与路径设置由服务端管理	File and path settings in collaboration spaces are managed by the server.
+协作空间下由服务端管理	Managed by the server in collaboration spaces.
+协作连接断开，正在重连	Collaboration disconnected; reconnecting…
+协作连接失败：{message}	Collaboration connection failed: {message}
+协作设置	Collaboration settings
+协作已连接	Collaboration connected
+协作展示色	Presence color
+写盘缓慢：{name} 已耗时 {secs}，请检查磁盘	Slow disk write: {name} has taken {secs}; check the disk.
+写入	Write
+写入剪贴板失败：{e}	Failed to write to the clipboard: {e}
+写入注册表启动项失败：{e}	Failed to write the registry startup entry: {e}
+写入自启文件失败：{e}	Failed to write the autostart file: {e}
+卸载	Uninstall
+卸载失败：{e}	Uninstall failed: {e}
+新会话	New chat
+新建	New
+新建{name}	New {name}
 新建笔记	New note
 新建表格	New table
+新建布局	New layout
+新建场景	New scene
+新建对话卡	New chat card
+新建分组	New group
+新建画布	New canvas
+新建文本卡	New text card
 新建文件夹	New folder
-新建{name}	New {name}
-图标颜色	Icon color
-创建副本	Duplicate
-重命名	Rename
-删除	Delete
-复制绝对路径	Copy absolute path
-复制相对路径	Copy relative path
+新名称	New name
+星标 {stars}	Stars {stars}
+行不存在：{row_id}	No such row: {row_id}
+行高自适应	Fit row height
+选区结果不可序列化：{e}	Selection results are not serializable: {e}
+选色	Pick color
+选择模型	Select model
+选中一张卡查看其属性	Select a card to see its properties.
+压缩以上对话内容	Compact the conversation above
+压缩摘要写入失败：{e}	Failed to write the compacted summary: {e}
+颜色	Color
+邀请码	Invite code
+邀请码不能为空	The invite code cannot be empty.
+邀请码加入	Join with invite code
+邀请码已撤销	Invite code revoked
+页面内标题	In-page title
+移除	Remove
+移除 {cleared_refs} 个 Agent 的提示词引用	Removed prompt references from {cleared_refs} agents
+移除成员失败	Failed to remove the member
+移到根目录	Move to root
+移动到「{name}」	Move to "{name}"
+已保存	Saved
+已保存为笔记：{rel}	Saved as a note: {rel}
+已编辑 {path}（替换 {replaced} 处）	Edited {path} ({replaced} replacements)
+已导出 xlsx	Exported xlsx
+已导出 xlsx（{n} 张图片附件在服务端，未嵌入）	Exported xlsx ({n} image attachments stay on the server and were not embedded)
+已导出 xlsx（{n} 张图片无法嵌入）	Exported xlsx ({n} images could not be embedded)
+已登录	Signed in
+已等 {secs}s	Waited {secs}s
+已复制图片到剪贴板	Image copied to the clipboard
+已回滚	Rolled back
+已加入空间	Joined the space
+已加载	Loaded
+已清理 {cleared} 条失效提示词笔记	Cleared {cleared} stale prompt notes
+已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接	Scanned {scanned} files, updated {written} files and {links} links
+已删除 {rel}	Deleted {rel}
+已删除目录 {rel}	Deleted the folder {rel}
+已是最新版本（v{installed}）	Up to date (v{installed})
+已锁定，需先解锁	Locked; unlock it first.
+已添加空属性「{key}」	Added empty property "{key}"
+已停止生成（完成 {done}/{total} 格）	Generation stopped ({done}/{total} cells done)
+已退出登录	Signed out
+已写入 {path}	Written to {path}
+已卸载 {id}	Uninstalled {id}
+已移动 {from} → {to}	Moved {from} → {to}
+已有邀请码	Existing invite codes
+已占用	In use
+已注册提示词：{title}	Registered as a prompt: {title}
+已追加到 {path}	Appended to {path}
+引用表格缺失	Referenced table missing
+引用来源	Reference source
+引用同步失败（文件树读取）：{e}	Reference sync failed (reading the file tree): {e}
+引用状态	Reference status
+应用级	App-wide
+永久有效	Never expires
+用户	User
+用户名	Username
+由插件提供	Provided by plugins
+有 {failed} 张图片写入失败	{failed} images failed to write
+有 {skipped} 个文件未导入	{skipped} files were not imported
+右侧插入字段	Insert a field to the right
+与 {names} 冲突，按键时先登记的命令生效	Conflicts with {names}; the command registered first wins.
+预置	Built-in
+预置 Agent 不可删除	Built-in agents cannot be deleted.
+原图读取失败：{error}	Failed to read the original image: {error}
+源路径不存在：{from}	Source path does not exist: {from}
+源路径不存在或不可访问（{from}）：{e}	Source path is missing or inaccessible ({from}): {e}
+源路径不可用（{from}）：{e}	Source path unavailable ({from}): {e}
+远端光标 / 名单	Remote cursors and roster
+阅读	Reading
+运行日志	Runtime log
+运行声明	Runtime declarations
+在 AI 对话面板打开	Open in the AI chat panel
+在 AI 面板打开	Open in the AI panel
+在文件管理器中打开	Reveal in file manager
 在文件管理器中显示	Show in file manager
+在文件面板打开仓库后，在这里按名称检索文件	Open a vault in the Files panel, then search files by name here.
+在文件面板定位	Show in Files panel
+在文件面板或搜索面板单击一个 .atb 表格文件	Click an .atb table file in the Files or Search panel.
+在文件面板或搜索面板单击一个 .atlx 画布文件	Click an .atlx canvas file in the Files or Search panel.
+在文件面板或搜索面板单击一个 .md 笔记开始编辑	Click a .md note in the Files or Search panel to start editing.
+在下方输入消息，Enter 发送	Type a message below and press Enter to send.
+暂不支持发送该类型文件：{name}（仅图片）	This file type cannot be sent: {name} (images only)
+暂无 Agent，点「新建」开始	No agents yet; click "New" to start.
+暂无插件	No plugins yet
+暂无打开文件	No open file
+暂无历史记录	No history yet
+暂无模型：先在「设置 → AI 设置 → 供应商」添加	No models yet: add one under Settings → AI settings → Providers.
+暂无能力调用记录	No capability calls yet
+暂无其他笔记引用当前笔记	No other notes link to this one.
+暂无日志	No log entries yet
+暂无设备记录	No device records.
+暂无设置项	Nothing to configure
+暂无提示词笔记（文件右键「注册为提示词」）	No prompt notes yet (right-click a file and choose "Register as prompt").
+暂无选项	No options yet
+暂无最近打开	Nothing opened yet
+粘贴	Paste
+展开全部文件夹	Expand all folders
+折叠	Collapse
+正文	Body
+正文顶部显示文件名，点击可重命名	Show the file name at the top of the body; click to rename.
+正文区最大宽度（px）	Maximum width of the body area (px).
+正文行宽	Body width
+正在读取日志尾部	Reading the end of the log…
+正在解析…	Parsing…
+正在拉取官方索引	Fetching the official index…
+正在写入，完成后自动保存新改动	Writing; new edits will be saved afterwards.
+正在渲染…	Rendering…
+只从列表移除，不影响磁盘文件	Removes it from this list only; files on disk stay.
+只读	Read-only
+只读身份，无法保存	Read-only: cannot save.
+只读身份，无法保存 AI 字段配置	Read-only: cannot save the AI field settings.
+只读身份，无法上传图片	Read-only: cannot upload images.
+只读身份，无法修改 AI 设置	Read-only: cannot change AI settings.
+只读身份，无法在此编辑	Read-only: cannot edit here.
+只读身份，无法执行此操作	Read-only: this action is unavailable.
+只读身份：未保存的改动不会写入空间	Read-only: unsaved changes will not be written to the space.
+指定模型	Specify a model
+中	Medium
+重建内部链接	Rebuild internal links
+重建失败：{error}	Rebuild failed: {error}
+重建中…	Rebuilding…
+重命名	Rename
+重试	Retry
+重新读取文件树	Reload file tree
+重新生成失败：{e}	Regeneration failed: {e}
+重做	Redo
+主窗口	Main window
+主面板	Main
+主面板不可删除	The main panel cannot be deleted.
+主题结果不可序列化：{e}	Theme results are not serializable: {e}
+主要	Main
 注册为提示词	Register as prompt
 注销提示词	Unregister prompt
-当前角色为只读，无法修改提示词	Read-only role cannot change prompts.
-文件夹包含 {count} 个文件/文件夹	Folder contains {count} items
-删除后不可恢复	This cannot be undone.
-确认删除	Delete
 转换为画布	Convert to canvas
-画布转换	Canvas conversion
-
-# ---- 场景 / 布局 / 面板 / 标签菜单 ----
-场景	Scenes
-新建场景	New scene
-删除场景「{name}」？	Delete the scene “{name}”?
-其下 {count} 套布局将一并删除。	Its {count} layouts will be deleted too.
-取消主面板	Unset main panel
-设为主面板	Set as main panel
-先把工具视图移出面板	Move tool views out of this panel first
-删除面板	Delete panel
-主面板不可删除	The main panel cannot be deleted.
+转让	Transfer
+转让失败	Transfer failed
+转为文本字段	Convert to text field
+字段不存在：{field_id}	No such field: {field_id}
+字段不是图片类型：{field_id}	Field is not an image type: {field_id}
+字段类型	Field type
+字段名已存在，且改名会让 AI 字段的模板引用歧义	That name already exists, and renaming would make AI field template references ambiguous.
+字号	Font size
+字体	Font
+自定义	Custom
+自动恢复	Restore session
+自动检查更新	Check for updates
 最后一个面板不可删除	The last panel cannot be deleted.
-左右分割	Split horizontally
-上下分割	Split vertically
-解锁	Unlock
-锁定	Lock
-拖回主窗	Dock back to main window
-关闭该标签	Close this tab
-已锁定，需先解锁	Locked; unlock it first.
-切换标签视图	Switch tab view
-主窗口	Main window
-文档只在主窗口内显示	Documents open in the main window only.
-已占用	In use
-该视图已在其他位置（全局唯一）	This view is already shown elsewhere (one per app).
-切换显示的文件	Switch shown file
-关闭文件	Close file
-关闭	Close
-在文件面板定位	Show in Files panel
-本组	This panel
-主要	Main
-文档只在主面板中显示	Documents open in the main panel only.
-
-# ---- 内置视图名 ----
-画布	Canvas
-笔记	Notes
-表格	Tables
-文件	Files
-搜索	Search
-属性	Properties
-AI 对话	AI chat
-协作房间	Collaboration room
-仓库历史	Vault history
 最近打开	Recent
-日历	Calendar
+最近活跃 {time}	Last active {time}
+左侧插入字段	Insert a field to the left
+左右分割	Split horizontally
+作用于当前仓库（{vault}）	Applies to the current vault ({vault})
+Agent 不存在：{agent_id}	No such agent: {agent_id}
+Agent 配置回读解析失败：{e}	Failed to parse the agent config on read-back: {e}
+Agent 配置已损坏：{e}	The agent config is corrupted: {e}
+Agent 清单序列化失败：{e}	Failed to serialize the agent list: {e}
+Agent 提示词读取失败，已取消本次操作：{e}	Failed to read the agent prompt; this action was cancelled: {e}
+Agent 提示词读取失败，已取消本次发送：{e}	Failed to read the agent prompt; this send was cancelled: {e}
+Agent 提示词读取失败，已取消重生成：{e}	Failed to read the agent prompt; regeneration was cancelled: {e}
+Agent 提示词读取失败（{file}）：{e}	Failed to read the agent prompt ({file}): {e}
+AI 对话	AI chat
+AI 设置	AI settings
+AI 生成结束：成功 {done} · 失败 {failed} · 跳过 {skipped}{reason}	AI generation finished: {done} ok · {failed} failed · {skipped} skipped{reason}
+AI 生成完成：{done} 格	AI generation finished: {done} cells
+AI 文件操作失败：{e}	AI file operation failed: {e}
+AI 修改未落盘：{e}	AI edits were not saved: {e}
+AI 修改未落盘：{reason}	AI edits were not saved: {reason}
+AI 字段设置…	AI field settings…
+AI时代下的可无限拓展桌面工作台	An infinitely extensible desktop workbench for the AI era
+API key 迁移密钥链失败，已取消保存：{e}	Failed to migrate the API key to the keychain; save cancelled: {e}
+API key 迁移密钥链失败，已取消保存：{err}	Failed to migrate the API key to the keychain; save cancelled: {err}
+API key 随仓库保存	Save the API key with the vault
+API key 写入密钥链失败，已取消保存：{e}	Failed to write the API key to the keychain; save cancelled: {e}
+YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the properties panel is read-only for now.

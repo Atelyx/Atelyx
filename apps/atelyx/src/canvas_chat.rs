@@ -19,6 +19,7 @@ use crate::chat_actions::flow::{self, ChatAction, ChatStore, SendReady};
 use crate::chat_actions::{self, MentionPicker, MentionTarget, PendingImage};
 use crate::text_preedit;
 use crate::{App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 画布卡会话 id 前缀（与面板会话 id 区分；Hub 与 run 事件按它路由）。
 const CANVAS_SESSION_PREFIX: &str = "canvas:";
@@ -412,7 +413,7 @@ pub fn on_msg(app: &mut App, msg: CanvasChatMsg) -> Task<Message> {
                 Ok(prompt) => send_now(app, plan, Some(prompt)),
                 Err(e) => {
                     restore_inputs(app, &node, plan.origin, plan.images, plan.refs);
-                    set_error(app, &node, format!("Agent 提示词读取失败，已取消本次发送：{e}"));
+                    set_error(app, &node, i18n::fmt("Agent 提示词读取失败，已取消本次发送：{e}", &[("e", &e.to_string())]));
                     Task::none()
                 }
             }
@@ -438,7 +439,7 @@ pub fn on_msg(app: &mut App, msg: CanvasChatMsg) -> Task<Message> {
                         Some(history),
                     )
                 }
-                Err(e) => set_error(app, &node, format!("Agent 提示词读取失败，已取消重生成：{e}")),
+                Err(e) => set_error(app, &node, i18n::fmt("Agent 提示词读取失败，已取消重生成：{e}", &[("e", &e.to_string())])),
             }
             Task::none()
         }
@@ -450,7 +451,7 @@ pub fn on_msg(app: &mut App, msg: CanvasChatMsg) -> Task<Message> {
                 Ok(attachments) => finish_send(app, *plan, attachments),
                 Err((images, e)) => {
                     restore_inputs(app, &plan.node, plan.origin, images, plan.refs.clone());
-                    app.notify(crate::NoticeLevel::Warning, format!("图片发送失败：{e}"));
+                    app.notify(crate::NoticeLevel::Warning, i18n::fmt("图片发送失败：{e}", &[("e", &e.to_string())]));
                     Task::none()
                 }
             }
@@ -827,7 +828,7 @@ pub(crate) fn add_attachments(app: &mut App, node_id: &str, paths: Vec<std::path
         let Some(ext) = atelyx_core::vault::image_ext_of(&name) else {
             app.notify(
                 crate::NoticeLevel::Warning,
-                format!("暂不支持发送该类型文件：{name}（仅图片）"),
+                i18n::fmt("暂不支持发送该类型文件：{name}（仅图片）", &[("name", &name.to_string())]),
             );
             continue;
         };
@@ -1740,9 +1741,9 @@ impl ChatStore for CardStore {
         }
         if is_streaming(app, &self.node) {
             return match action {
-                ChatAction::Regenerate => "该会话已有回复进行中，无法重新生成",
-                ChatAction::Rollback => "该会话已有回复进行中，无法删除其后消息",
-                ChatAction::Compact => "该会话已有回复进行中，无法压缩",
+                ChatAction::Regenerate => i18n::t("该会话已有回复进行中，无法重新生成"),
+                ChatAction::Rollback => i18n::t("该会话已有回复进行中，无法删除其后消息"),
+                ChatAction::Compact => i18n::t("该会话已有回复进行中，无法压缩"),
             }
             .to_string();
         }

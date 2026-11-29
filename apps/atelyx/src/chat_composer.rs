@@ -13,6 +13,7 @@ use crate::ui::icon::icon;
 use crate::ui::text::{ellipsize_estimated, estimate_width};
 use crate::ui::{controls, palette as pal, scroll, text};
 use crate::{App, Message};
+use crate::ui::i18n;
 
 /// 候选行尺寸（缩放前；与搜索结果行同口径）。
 const PICKER_ROW_PAD_X: f32 = 10.0;
@@ -371,7 +372,7 @@ fn agent_label(app: &App, config: &ConfigScope) -> String {
             .find(|a| a.id == id)
             .map(|a| a.name.clone())
             .unwrap_or(id),
-        None => "对话".to_string(),
+        None => i18n::t("对话").to_string(),
     }
 }
 
@@ -442,7 +443,7 @@ fn agent_trigger<'a>(
         truncated = Some(full.clone());
     }
     if locked {
-        truncated = Some(format!("{full}（对端正在编辑该卡配置，暂不可改）"));
+        truncated = Some(i18n::fmt("{full}（对端正在编辑该卡配置，暂不可改）", &[("full", &full.to_string())]));
     }
     content = content.push(icon("chevron-down", trigger_chevron_px(s), pal::text_muted()));
     let btn = button(content)
@@ -493,7 +494,7 @@ fn model_trigger<'a>(
         truncated = Some(full.clone());
     }
     if locked {
-        truncated = Some(format!("{full}（对端正在编辑该卡配置，暂不可改）"));
+        truncated = Some(i18n::fmt("{full}（对端正在编辑该卡配置，暂不可改）", &[("full", &full.to_string())]));
     }
     content = content.push(icon("chevron-down", trigger_chevron_px(s), pal::text_muted()));
     let btn = button(content)
@@ -537,7 +538,7 @@ fn slash_picker_view(s: f32) -> iced::Element<'static, Message> {
             .size((pal::fs_caption() * s).max(9.0))
             .color(pal::text_primary()),
         Space::new().width(Length::Fill),
-        text("压缩以上对话内容".to_string())
+        text(i18n::t("压缩以上对话内容").to_string())
             .size((pal::fs_micro() * s).max(8.0))
             .color(pal::text_muted()),
     ]

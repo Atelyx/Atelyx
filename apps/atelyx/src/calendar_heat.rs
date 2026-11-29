@@ -14,6 +14,7 @@ use crate::calendar_view::display_month;
 use crate::ui::palette as pal;
 use crate::ui::text;
 use crate::{App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 热力图格子边长与间距。
 const CELL: f32 = 11.0;
@@ -37,14 +38,14 @@ pub fn heatmap(app: &App, window: iced::window::Id) -> Element<'static, Message>
     match app.calendar.activity.as_ref() {
         Some(Err(e)) => {
             col = col.push(
-                text(format!("活动统计失败：{e}"))
+                text(i18n::fmt("活动统计失败：{e}", &[("e", &e.to_string())]))
                     .size(pal::fs_micro())
                     .color(pal::text_muted()),
             );
         }
         None if matches!(app.repo_kind, RepoKind::Local) => {
             col = col.push(
-                text("活动统计中…")
+                text(i18n::t("活动统计中…"))
                     .size(pal::fs_micro())
                     .color(pal::text_muted()),
             );
@@ -160,7 +161,7 @@ fn activity_counts(app: &App) -> HashMap<i64, u32> {
 /// 单格：色阶底 + 悬停提示「M月d日 · N 条活动」。
 fn heat_cell(window: iced::window::Id, days: i64, count: u32) -> Element<'static, Message> {
     let (_y, m, d) = atelyx_core::date::civil_from_days(days);
-    let label = format!("{m}月{d}日 · {count} 条活动");
+    let label = i18n::fmt("{m}月{d}日 · {count} 条活动", &[("m", &m.to_string()), ("d", &d.to_string()), ("count", &count.to_string())]);
     let bg = match calendar_grid::activity_level(count) {
         0 => pal::bg_tertiary(),
         i => pal::accent().scale_alpha(LEVEL_ALPHAS[(i - 1) as usize]),

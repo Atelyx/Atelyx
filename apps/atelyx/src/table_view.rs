@@ -2882,7 +2882,7 @@ fn draw_cell_content(
         "ai" => draw_ai_cell(session, g, frame, cell, row, field, st),
         "image" => draw_image_cell(session, g, frame, r, c, cell, v, hover),
         "singleSelect" => {
-            let text = v.and_then(serde_json::Value::as_str).unwrap_or("未选择");
+            let text = v.and_then(serde_json::Value::as_str).unwrap_or(i18n::t("未选择"));
             let color = if v.is_some() { style_color(st) } else { pal::text_muted() };
             let size = style_size(st, base, g.z);
             // 右缘常显下拉箭头（选择弹层入口示意），文本避让箭头区
@@ -2906,7 +2906,7 @@ fn draw_cell_content(
         }
         "number" | "duration" => {
             let Some(n) = v.and_then(serde_json::Value::as_f64) else { return };
-            let text = if field.field_type == "duration" { format!("{n} 秒") } else { format!("{n}") };
+            let text = if field.field_type == "duration" { i18n::fmt("{n} 秒", &[("n", &n.to_string())]) } else { format!("{n}") };
             let size = style_size(st, base, g.z);
             let text = ellipsize_estimated(&text, cell.width - 2.0 * CELL_PAD_X * g.z, size);
             fill_text(
@@ -3290,7 +3290,7 @@ fn toolbar<'a>(
     let zoom_label = format!("{}%", (session.view.zoom * 100.0).round() as i32);
     let stats = format!("{} 行 · {} 列", session.data.rows.len(), session.data.fields.len());
     let dirty_pill = if session.dirty {
-        crate::ui::controls::status_pill(crate::ui::controls::PillStatus::Pending, "未保存")
+        crate::ui::controls::status_pill(crate::ui::controls::PillStatus::Pending, i18n::t("未保存"))
     } else {
         space().width(Length::Shrink).into()
     };
@@ -3319,8 +3319,7 @@ fn toolbar<'a>(
                 text(format!("AI 生成中 {finished}/{}", batch.total))
                     .size(pal::fs_micro())
                     .color(pal::text_secondary()),
-                crate::ui::controls::btn(
-                    "停止",
+                crate::ui::controls::btn(i18n::t("停止"),
                     &crate::ui::controls::btn_sm(),
                     crate::ui::controls::Variant::Ghost,
                     Some(Message::Table(TableMsg::AiStop)),
@@ -3342,7 +3341,7 @@ fn toolbar<'a>(
         ai_pills,
         text(zoom_label).size(pal::fs_caption()).color(pal::text_muted()),
         text(stats).size(pal::fs_caption()).color(pal::text_secondary()),
-        icon_btn(window, "ellipsis", "更多", Message::Table(TableMsg::OpenMoreMenu(window))),
+        icon_btn(window, "ellipsis", i18n::t("更多"), Message::Table(TableMsg::OpenMoreMenu(window))),
     ]
     .spacing(10)
     .padding(iced::Padding::ZERO.horizontal(10.0))
@@ -3362,7 +3361,7 @@ fn view_select<'a>(
         session.view.active_view.as_deref().unwrap_or("table"),
     );
     row![
-        text("视图：").size(pal::fs_caption()).color(pal::text_muted()),
+        text(i18n::t("视图：")).size(pal::fs_caption()).color(pal::text_muted()),
         crate::ui::controls::dropdown_trigger(
             &label,
             VIEW_TRIGGER_W,
@@ -3622,8 +3621,8 @@ pub fn format_bar_overlay<'a>(
 /// 字体按钮标签（估宽与渲染同一取词口径）。
 fn bar_font_label(summary: &table_ops::StyleSummary) -> String {
     match &summary.font {
-        OptState::Mixed => "字体".to_string(),
-        OptState::Value(None) => "默认".to_string(),
+        OptState::Mixed => i18n::t("字体").to_string(),
+        OptState::Value(None) => i18n::t("默认").to_string(),
         OptState::Value(Some(f)) => table_ops_font_label(f),
     }
 }
@@ -3632,7 +3631,7 @@ fn bar_font_label(summary: &table_ops::StyleSummary) -> String {
 fn bar_size_label(summary: &table_ops::StyleSummary) -> String {
     match &summary.size {
         OptState::Value(Some(s)) => format!("{}", *s as i32),
-        _ => "字号".to_string(),
+        _ => i18n::t("字号").to_string(),
     }
 }
 
@@ -3655,14 +3654,14 @@ fn size_pick(window: iced::window::Id, summary: &table_ops::StyleSummary) -> Ele
 /// 单元格字体值的菜单标签：旧中文预设键保留中文名，其余值即已安装族名，原样显示。
 fn table_ops_font_label(key: &str) -> String {
     match key {
-        "default" => "默认",
-        "sans" => "无衬线",
-        "serif" => "衬线",
-        "mono" => "等宽",
-        "hei" => "黑体",
-        "song" => "宋体",
-        "kai" => "楷体",
-        "fang" => "仿宋",
+        "default" => i18n::t("默认"),
+        "sans" => i18n::t("无衬线"),
+        "serif" => i18n::t("衬线"),
+        "mono" => i18n::t("等宽"),
+        "hei" => i18n::t("黑体"),
+        "song" => i18n::t("宋体"),
+        "kai" => i18n::t("楷体"),
+        "fang" => i18n::t("仿宋"),
         other => return other.to_string(),
     }
     .to_string()

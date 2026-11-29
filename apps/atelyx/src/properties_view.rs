@@ -17,6 +17,7 @@ use crate::ui::text;
 use crate::ui::text::estimate_width;
 use crate::{App, Message, NoteMode};
 use iced::widget::text_editor;
+use crate::ui::i18n;
 
 /// 徽章键（值渲染为 `#` 胶囊流，恒存字符串数组）：仅 tags；aliases / cssclasses 是普通列表。
 pub const BADGE_KEYS: &[&str] = &["tags"];
@@ -403,7 +404,7 @@ pub fn props_panel<'a>(
     if let Some(reason) = &app.note_load_error {
         let retry = app.ui.last_note_file.clone().map(Message::OpenFile);
         return Some(status_row(
-            &format!("笔记载入失败，属性不可用：{reason}"),
+            &i18n::fmt("笔记载入失败，属性不可用：{reason}", &[("reason", &reason.to_string())]),
             pal::danger(),
             "alert",
             retry,
@@ -417,12 +418,11 @@ pub fn props_panel<'a>(
         // YAML 解析失败：红条 + 源码模式入口（面板编辑全部禁用，防 stringify 丢弃旧数据）
         (_data, false) => row![
             icon("alert", 13.0, pal::danger()),
-            text("YAML 格式错误，属性面板暂不可编辑")
+            text(i18n::t("YAML 格式错误，属性面板暂不可编辑"))
                 .size(pal::fs_caption())
                 .color(pal::text_secondary()),
             space(),
-            controls::btn(
-                "打开源码模式",
+            controls::btn(i18n::t("打开源码模式"),
                 &btn_tiny(),
                 controls::Variant::Secondary,
                 Some(Message::Props(PropsMsg::OpenSourceMode)),
@@ -461,8 +461,7 @@ fn status_row(
     .spacing(8)
     .align_y(iced::alignment::Vertical::Center);
     if let Some(msg) = retry {
-        row = row.push(space()).push(controls::btn(
-            "重试",
+        row = row.push(space()).push(controls::btn(i18n::t("重试"),
             &btn_tiny(),
             controls::Variant::Secondary,
             Some(msg),
@@ -675,7 +674,7 @@ fn value_display<'a>(
                 );
             } else {
                 list = list.push(
-                    button(text("添加").size(pal::fs_micro()).color(pal::text_muted()))
+                    button(text(i18n::t("添加")).size(pal::fs_micro()).color(pal::text_muted()))
                         .padding(Padding::ZERO.horizontal(4.0).vertical(1.0))
                         .style(|_t, _s| plain_btn())
                         .on_press(Message::Props(PropsMsg::AddItem(RowRef::row(key, surface)))),
@@ -799,7 +798,7 @@ fn add_area<'a>(app: &'a App, surface: PropsSurface) -> Element<'a, Message> {
         button(
             row![
                 icon("plus", 11.0, pal::text_muted()),
-                text("添加属性")
+                text(i18n::t("添加属性"))
                     .size(pal::fs_micro())
                     .color(if idle { pal::text_muted() } else { pal::text_muted().scale_alpha(0.5) }),
             ]
@@ -844,7 +843,7 @@ fn suggest_card<'a>(
         if let Some(reason) = app.tag_vocab_error.as_ref().filter(|_| tags) {
             return suggest_card_frame(
                 container(
-                    text(format!("标签索引不可用：{reason}"))
+                    text(i18n::fmt("标签索引不可用：{reason}", &[("reason", &reason.to_string())]))
                         .size(pal::fs_caption())
                         .color(pal::warning()),
                 )
@@ -1413,12 +1412,12 @@ impl App {
                 // 数据取自当前文本而非面板缓存：源码档与缓存滞后的时刻都能拿到真实属性
                 let open = frontmatter::block_end(&self.note_text).is_some();
                 if !open && self.note_text.starts_with("---") {
-                    self.notify(NoticeLevel::Info, "属性块未闭合，请先在源码档修正");
+                    self.notify(NoticeLevel::Info, i18n::t("属性块未闭合，请先在源码档修正"));
                     return Task::none();
                 }
                 let parsed = frontmatter::parse(&self.note_text);
                 if open && !parsed.ok {
-                    self.notify(NoticeLevel::Info, "属性块格式有误，请先在源码档修正");
+                    self.notify(NoticeLevel::Info, i18n::t("属性块格式有误，请先在源码档修正"));
                     return Task::none();
                 }
                 let mut data = match parsed.data {
@@ -1432,7 +1431,7 @@ impl App {
                 self.apply_props(data);
                 // 源码档不渲染面板：内容已落盘，用提示替代就地编辑
                 if self.note_mode == NoteMode::Source {
-                    self.notify(NoticeLevel::Info, format!("已添加空属性「{key}」"));
+                    self.notify(NoticeLevel::Info, i18n::fmt("已添加空属性「{key}」", &[("key", &key.to_string())]));
                     return Task::none();
                 }
                 self.props.collapsed = false;
@@ -1454,7 +1453,7 @@ impl App {
                                 self.apply_props(data);
                             }
                             Some(_) => {}
-                            None => self.notify(NoticeLevel::Info, "当前值无法转换为该类型"),
+                            None => self.notify(NoticeLevel::Info, i18n::t("当前值无法转换为该类型")),
                         }
                     }
                 }
@@ -1580,7 +1579,7 @@ impl App {
                 && name != data[i].0
                 && data.iter().enumerate().any(|(j, (k, _))| j != i && k == name)
             {
-                self.props.duplicate = Some(format!("属性「{name}」已存在，未写入"));
+                self.props.duplicate = Some(i18n::fmt("属性「{name}」已存在，未写入", &[("name", &name.to_string())]));
                 self.cancel_slot_edit();
                 return (Task::none(), false);
             }

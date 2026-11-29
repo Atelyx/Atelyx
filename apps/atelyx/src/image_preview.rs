@@ -10,6 +10,7 @@ use crate::lightbox::{Host, MenuAction, Picture, Spec, ViewState};
 use crate::ui::notify::Level as NoticeLevel;
 use crate::App;
 use crate::Message;
+use crate::ui::i18n;
 
 /// 打开中的一个图片预览：目录内图片清单 + 当前页 + 缩放平移态。
 pub struct Preview {
@@ -165,7 +166,7 @@ pub fn on_msg(app: &mut App, msg: Msg) -> Task<Message> {
         }
         Msg::Copied(result) => {
             match result {
-                Ok(()) => app.notify(NoticeLevel::Success, "已复制图片到剪贴板"),
+                Ok(()) => app.notify(NoticeLevel::Success, i18n::t("已复制图片到剪贴板")),
                 Err(e) => app.notify(NoticeLevel::Error, e),
             }
             Task::none()

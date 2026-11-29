@@ -6,6 +6,7 @@ use std::borrow::Cow;
 
 use atelyx_core::plugin_runtime::service::ServiceInfo;
 use atelyx_core::plugin_runtime::{Contribution, ContributionSlot, DocTypeInfo, PluginSummary};
+use crate::ui::i18n;
 
 /// 内容文件类型的图标键：按扩展名唯一映射。
 ///
@@ -232,7 +233,7 @@ fn plugin_enabled(plugins: &[PluginSummary], plugin_id: &str) -> bool {
 
 /// 服务条目的一行说明：活动提供者 + 方法数。
 fn service_detail(info: &ServiceInfo) -> String {
-    let provider = info.provider.as_deref().unwrap_or("宿主");
+    let provider = info.provider.as_deref().unwrap_or(i18n::t("宿主"));
     format!("{provider} · {} 个方法", info.methods.len())
 }
 

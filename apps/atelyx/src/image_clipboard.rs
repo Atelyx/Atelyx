@@ -7,6 +7,7 @@
 
 use std::sync::mpsc::{self, Sender};
 use std::sync::OnceLock;
+use crate::ui::i18n;
 
 enum Request {
     WriteImage {
@@ -67,7 +68,7 @@ fn dispatcher() -> &'static Option<Sender<Request>> {
 fn instance(clipboard: &mut Option<arboard::Clipboard>) -> Result<&mut arboard::Clipboard, String> {
     if clipboard.is_none() {
         *clipboard =
-            Some(arboard::Clipboard::new().map_err(|e| format!("系统剪贴板不可用：{e}"))?);
+            Some(arboard::Clipboard::new().map_err(|e| i18n::fmt("系统剪贴板不可用：{e}", &[("e", &e.to_string())]))?);
     }
     Ok(clipboard.as_mut().expect("剪贴板实例已初始化"))
 }
@@ -83,7 +84,7 @@ fn set_image(
     }
     instance(clipboard)?
         .set_image(arboard::ImageData { width, height, bytes: rgba.into() })
-        .map_err(|e| format!("写入剪贴板失败：{e}"))
+        .map_err(|e| i18n::fmt("写入剪贴板失败：{e}", &[("e", &e.to_string())]))
 }
 
 fn get_image(
@@ -92,6 +93,6 @@ fn get_image(
     match instance(clipboard)?.get_image() {
         Ok(image) => Ok(Some((image.width, image.height, image.bytes.into_owned()))),
         Err(arboard::Error::ContentNotAvailable) => Ok(None),
-        Err(e) => Err(format!("读取剪贴板图片失败：{e}")),
+        Err(e) => Err(i18n::fmt("读取剪贴板图片失败：{e}", &[("e", &e.to_string())])),
     }
 }

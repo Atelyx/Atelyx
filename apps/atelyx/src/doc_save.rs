@@ -9,6 +9,7 @@ use atelyx_core::vault::{CanvasFile, CanvasPatch, TableFile};
 
 use crate::ai_edit::Reply;
 use crate::{App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 落盘回执的冻结快照：保存链据此结算脏态与基线，与发起时正文同源。
 #[derive(Clone, Debug)]
@@ -117,7 +118,7 @@ pub(crate) fn on_saved(app: &mut App, saved: DocSaved) -> iced::Task<Message> {
 
 /// 失败收场：界面提示 + 工具回执 Err（不静默）。
 pub(crate) fn fail(app: &mut App, reply: Reply, reason: String) -> iced::Task<Message> {
-    app.notify(crate::NoticeLevel::Error, format!("AI 修改未落盘：{reason}"));
+    app.notify(crate::NoticeLevel::Error, i18n::fmt("AI 修改未落盘：{reason}", &[("reason", &reason.to_string())]));
     reply.err(reason);
     iced::Task::none()
 }

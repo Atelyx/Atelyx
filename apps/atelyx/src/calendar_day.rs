@@ -16,6 +16,7 @@ use crate::ui::icon::icon;
 use crate::ui::palette as pal;
 use crate::ui::text;
 use crate::{App, Message};
+use crate::ui::i18n;
 
 /// 日程色点直径。
 const DOT: f32 = 10.0;
@@ -28,7 +29,7 @@ const DAY_HISTORY_CAP: usize = 20;
 pub fn day_detail(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     let Some(day) = app.calendar.selected else {
         return container(
-            text("点选日期查看日程与历史")
+            text(i18n::t("点选日期查看日程与历史"))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
         )
@@ -39,7 +40,7 @@ pub fn day_detail(app: &App, window: iced::window::Id) -> Element<'static, Messa
     };
     let (_y, m, d) = atelyx_core::date::civil_from_days(day);
     column![
-        section_title(&format!("{m}月{d}日")),
+        section_title(&i18n::fmt("{m}月{d}日", &[("m", &m.to_string()), ("d", &d.to_string())])),
         day_history(app, day, window),
         section_title("日程"),
         schedule_section(app, day, window),
@@ -65,7 +66,7 @@ fn day_history(app: &App, day: i64, window: iced::window::Id) -> Element<'static
             return muted("历史加载中…");
         }
         Some(Err(e)) => {
-            return muted(&format!("历史加载失败：{e}"));
+            return muted(&i18n::fmt("历史加载失败：{e}", &[("e", &e.to_string())]));
         }
         Some(Ok(history)) => calendar_grid::entries_on_day(&history.groups, day),
     };
@@ -75,8 +76,8 @@ fn day_history(app: &App, day: i64, window: iced::window::Id) -> Element<'static
     let mut col = iced::widget::Column::<Message>::new().spacing(1);
     for e in entries.iter().take(DAY_HISTORY_CAP) {
         let action = match e.action {
-            HistoryAction::Edit => "编辑",
-            HistoryAction::Restore => "回滚",
+            HistoryAction::Edit => i18n::t("编辑"),
+            HistoryAction::Restore => i18n::t("回滚"),
         };
         let (h, mi) = atelyx_core::date::local_time_hm(e.ts);
         let summary = e.summary.clone().unwrap_or_default();
@@ -170,14 +171,12 @@ fn schedule_row(app: &App, item: &CalendarItem, window: iced::window::Id) -> Ele
     let tail: Element<'static, Message> =
         if app.calendar.delete_confirm.as_deref() == Some(item.id.as_str()) {
             row![
-                controls::btn(
-                    "确认删除",
+                controls::btn(i18n::t("确认删除"),
                     &controls::btn_sm(),
                     controls::Variant::Danger,
                     Some(Message::Calendar(CalendarMsg::DeleteConfirm(item.id.clone()))),
                 ),
-                controls::btn(
-                    "取消",
+                controls::btn(i18n::t("取消"),
                     &controls::btn_sm(),
                     controls::Variant::Ghost,
                     Some(Message::Calendar(CalendarMsg::DeleteCancel)),
@@ -192,7 +191,7 @@ fn schedule_row(app: &App, item: &CalendarItem, window: iced::window::Id) -> Ele
                 22.0,
                 controls::Variant::Secondary,
                 Some(Message::Calendar(CalendarMsg::Delete(item.id.clone()))),
-                Some((window, "删除".into())),
+                Some((window, i18n::t("删除").into())),
             )
         };
     row![
@@ -239,8 +238,7 @@ fn add_row(app: &App) -> Element<'static, Message> {
         ),
         colors,
         space().width(Length::Fill),
-        controls::btn(
-            "添加",
+        controls::btn(i18n::t("添加"),
             &controls::btn_sm(),
             controls::Variant::Secondary,
             Some(Message::Calendar(CalendarMsg::DraftSubmit)),

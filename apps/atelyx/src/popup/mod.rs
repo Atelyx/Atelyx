@@ -38,6 +38,7 @@ pub(crate) fn element<'a>(
         | PopupState::VaultMenu { .. } => file::entries(app, state, window),
         PopupState::EntrySceneMenu
         | PopupState::FontPicker { .. }
+        | PopupState::LanguageMenu
         | PopupState::ColorPicker { .. } => settings::entries(app, state, window),
         PopupState::SpaceMenu
         | PopupState::SpaceLogin { .. }
@@ -102,6 +103,7 @@ pub(crate) fn width(state: &PopupState) -> f32 {
         | PopupState::VaultMenu { .. } => file::width(state),
         PopupState::EntrySceneMenu
         | PopupState::FontPicker { .. }
+        | PopupState::LanguageMenu
         | PopupState::ColorPicker { .. } => settings::width(state),
         PopupState::SpaceMenu
         | PopupState::SpaceLogin { .. }

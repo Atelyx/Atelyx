@@ -174,6 +174,8 @@ pub(crate) enum PopupState {
     TableMoreMenu,
     /// 字体选择弹层（for_table = 选表格单元格字体，否则选界面字体）。
     FontPicker { for_table: bool },
+    /// 界面语言选择弹层（跟随系统 + 五种语言）。
+    LanguageMenu,
     /// 表格：格式气泡下拉（字号 / 字色 / 底色）。
     TableSizeMenu,
     /// 取色器弹层（表格字色/底色、文件夹图标色、协作展示色）。
@@ -641,7 +643,7 @@ fn with_overlays<'a>(
                             "移到根目录".to_string()
                         } else {
                             let name = dir.rsplit('/').next().unwrap_or(dir);
-                            format!("移动到「{name}」")
+                            i18n::fmt("移动到「{name}」", &[("name", &name.to_string())])
                         }
                     }).or(image_hint),
                 };
@@ -1593,7 +1595,7 @@ fn note_status_pill(app: &App) -> Option<Element<'static, Message>> {
             text(ellipsize_estimated(err, room, 11.0))
                 .size(pal::fs_micro())
                 .color(pal::danger()),
-            button(text("重试").size(pal::fs_micro()).color(pal::danger()))
+            button(text(i18n::t("重试")).size(pal::fs_micro()).color(pal::danger()))
                 .padding(Padding::ZERO.horizontal(6.0).vertical(1.0))
                 .style(|_t, _s| button::Style {
                     background: Some(pal::danger().scale_alpha(0.2).into()),
@@ -1642,7 +1644,7 @@ fn note_status_pill(app: &App) -> Option<Element<'static, Message>> {
                 .into(),
         )
     } else if app.dirty {
-        Some(controls::status_pill(controls::PillStatus::Pending, "未保存"))
+        Some(controls::status_pill(controls::PillStatus::Pending, i18n::t("未保存")))
     } else {
         None
     }
@@ -1678,7 +1680,7 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
                         button(
                             row![
                                 icon("settings", 12.0, pal::text_secondary()),
-                                text("协作设置").size(pal::fs_micro()).color(pal::text_secondary()),
+                                text(i18n::t("协作设置")).size(pal::fs_micro()).color(pal::text_secondary()),
                             ]
                             .spacing(4),
                         )
@@ -1699,11 +1701,11 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
 
             // 空间成员名册（list_members 缓存，展示中由 members_tick 懒装载）
             let roster_count = app.space_members.as_ref().map(Vec::len).unwrap_or(0);
-            col = col.push(crate::settings_view::group_head("空间成员", &format!("{roster_count} 人"), false));
+            col = col.push(crate::settings_view::group_head("空间成员", &i18n::fmt("{roster_count} 人", &[("roster_count", &roster_count.to_string())]), false));
             match (&app.space_members_error, app.space_members.as_ref()) {
                 (Some(err), _) => {
                     col = col.push(
-                        text(format!("成员名册加载失败：{err}"))
+                        text(i18n::fmt("成员名册加载失败：{err}", &[("err", &err.to_string())]))
                             .size(pal::fs_micro())
                             .color(pal::danger()),
                     );
@@ -1816,7 +1818,7 @@ fn device_row(
     .spacing(6)
     .align_y(iced::alignment::Vertical::Center);
     if is_self {
-        head = head.push(mini_badge("我", pal::accent()));
+        head = head.push(mini_badge(i18n::t("我"), pal::accent()));
     }
     let mut col = iced::widget::Column::<Message>::new()
         .spacing(3)
@@ -1827,7 +1829,7 @@ fn device_row(
             .color(pal::text_muted()),
     );
     if files.is_empty() {
-        col = col.push(text("暂无打开文件").size(pal::fs_micro()).color(pal::text_muted()));
+        col = col.push(text(i18n::t("暂无打开文件")).size(pal::fs_micro()).color(pal::text_muted()));
     } else {
         for rel in files {
             let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
@@ -1861,7 +1863,7 @@ fn device_meta_line(platform: Option<&str>, version: Option<&str>) -> String {
         .filter(|s| !s.is_empty())
         .map(crate::space_actions::platform_label)
         .unwrap_or_else(|| "未知平台".into());
-    let version = version.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("未知版本");
+    let version = version.map(str::trim).filter(|s| !s.is_empty()).unwrap_or(i18n::t("未知版本"));
     format!("{platform} · {version}")
 }
 
@@ -2015,11 +2017,11 @@ fn search_count_label(total: usize, shown: usize, query: &str) -> Option<String>
         return None;
     }
     Some(if query.trim().is_empty() {
-        format!("共 {total} 个文件")
+        i18n::fmt("共 {total} 个文件", &[("total", &total.to_string())])
     } else if shown < total {
-        format!("{total} 个结果，仅列前 {shown} 个")
+        i18n::fmt("{total} 个结果，仅列前 {shown} 个", &[("total", &total.to_string()), ("shown", &shown.to_string())])
     } else {
-        format!("{total} 个结果")
+        i18n::fmt("{total} 个结果", &[("total", &total.to_string())])
     })
 }
 
@@ -2039,7 +2041,7 @@ fn search_mode_row(window: iced::window::Id) -> Element<'static, Message> {
                 ..Style::default()
             })
     };
-    let mut modes = row![chip("按文件名", true)].spacing(4);
+    let mut modes = row![chip(i18n::t("按文件名"), true)].spacing(4);
     for (label, tip) in [
         ("全局搜索", "暂未实现：搜索正文内容"),
         ("按标签搜索", "暂未实现：按标签筛选文件"),
@@ -2143,7 +2145,7 @@ pub(crate) fn inspector_view<'a>(app: &'a App, window: iced::window::Id) -> Elem
         );
     }
     crate::properties_view::props_panel(app, window, true)
-        .unwrap_or_else(|| text("当前笔记无属性").size(pal::fs_caption()).color(pal::text_muted()).into())
+        .unwrap_or_else(|| text(i18n::t("当前笔记无属性")).size(pal::fs_caption()).color(pal::text_muted()).into())
 }
 
 /// 占位视图：大图标 + 名称 + 未实现说明（PanelPlaceholder 同款形态）。
@@ -3018,10 +3020,10 @@ fn draft_input_row(app: &App, depth: usize) -> Element<'static, Message> {
             RenameTarget::Draft { kind, .. } => (
                 rs.value.clone(),
                 match kind {
-                    DraftKind::Note => "笔记名称",
-                    DraftKind::Folder => "文件夹名称",
-                    DraftKind::Table => "表格名称",
-                    DraftKind::Canvas => "画布名称",
+                    DraftKind::Note => i18n::t("笔记名称"),
+                    DraftKind::Folder => i18n::t("文件夹名称"),
+                    DraftKind::Table => i18n::t("表格名称"),
+                    DraftKind::Canvas => i18n::t("画布名称"),
                     DraftKind::Doc { label, .. } => label,
                 },
             ),
@@ -3340,7 +3342,7 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
                             app.note_image_epoch,
                         )
                     }
-                    None => placeholder_panel("正在渲染…"),
+                    None => placeholder_panel(i18n::t("正在渲染…")),
                 },
             };
             // 正文行宽：>0 时钳制正文区最大宽度并水平居中（三档同一列宽）
@@ -3637,7 +3639,7 @@ fn readonly_banner() -> Element<'static, Message> {
     container(
         row![
             icon("lock", 13.0, pal::warning()),
-            text("当前身份为只读，无法编辑".to_string())
+            text(i18n::t("当前身份为只读，无法编辑").to_string())
                 .size(pal::fs_caption())
                 .color(pal::text_secondary()),
         ]
@@ -3743,7 +3745,7 @@ fn edit_view(app: &App) -> Element<'_, Message> {
     use markdown_view::RowKind;
 
     let Some(doc) = app.edit_doc.as_ref() else {
-        return placeholder_panel("正在解析…");
+        return placeholder_panel(i18n::t("正在解析…"));
     };
     let pal_edit = markdown_edit::EditPalette::from_theme(&app.theme);
     let note_bindings = crate::commands::note_bindings(&app.global.command_shortcuts);
@@ -3968,7 +3970,7 @@ fn wiki_picker_panel<'a>(app: &'a App, window: iced::window::Id) -> Option<Eleme
     let mut col = iced::widget::Column::<Message>::new().spacing(0);
     if candidates.is_empty() {
         col = col.push(
-            container(text("无匹配笔记").size(pal::fs_caption()).color(pal::text_muted()))
+            container(text(i18n::t("无匹配笔记")).size(pal::fs_caption()).color(pal::text_muted()))
                 .padding(Padding::ZERO.horizontal(SUGGEST_PAD_X).vertical(6.0)),
         );
     } else {
@@ -4082,8 +4084,8 @@ fn backlinks_section(app: &App) -> Element<'_, Message> {
     // 索引不可用时手上的清单是上一次成功的结果：计数如实标成上次值，不冒充当前反链数
     let n = app.backlinks.len();
     let count_label = match &app.backlinks_error {
-        Some(_) => format!("反链 (上次 {n})"),
-        None => format!("反链 ({n})"),
+        Some(_) => i18n::fmt("反链 (上次 {n})", &[("n", &n.to_string())]),
+        None => i18n::fmt("反链 ({n})", &[("n", &n.to_string())]),
     };
     let mut col = iced::widget::Column::<Message>::new()
         .padding(Padding::ZERO.horizontal(16.0).vertical(6.0))
@@ -4119,14 +4121,14 @@ fn backlinks_section(app: &App) -> Element<'_, Message> {
         col = col.push(
             row![
                 icon("alert", 12.0, pal::warning()),
-                text(format!("索引不可用：{reason}"))
+                text(i18n::fmt("索引不可用：{reason}", &[("reason", &reason.to_string())]))
                     .size(pal::fs_micro())
                     .color(pal::warning()),
             ]
             .spacing(4),
         );
     } else if n == 0 {
-        col = col.push(text("暂无其他笔记引用当前笔记").size(pal::fs_micro()).color(pal::text_muted()));
+        col = col.push(text(i18n::t("暂无其他笔记引用当前笔记")).size(pal::fs_micro()).color(pal::text_muted()));
     }
     container(col).width(Length::Fill).into()
 }
@@ -4143,7 +4145,7 @@ pub(crate) fn chat_model_trigger_label(app: &App) -> String {
         v.get("model").and_then(serde_json::Value::as_str),
     ) {
         (Some(pid), Some(model)) => model_pick_label(app, pid, model),
-        _ => "选择模型".to_string(),
+        _ => i18n::t("选择模型").to_string(),
     }
 }
 
@@ -4151,7 +4153,7 @@ pub(crate) fn chat_model_trigger_label(app: &App) -> String {
 pub(crate) fn canvas_card_model_label(app: &App, node_id: &str) -> String {
     match card_model_pick(app, node_id) {
         Some((pid, model)) => model_pick_label(app, &pid, &model),
-        None => "选择模型".to_string(),
+        None => i18n::t("选择模型").to_string(),
     }
 }
 
@@ -4222,11 +4224,11 @@ pub(crate) fn canvas_card_effort_label(app: &App, node_id: &str) -> &'static str
 /// 推理等级线格式 → 显示名。
 fn effort_label(effort: Option<&str>) -> &'static str {
     match effort {
-        Some("off") => "关闭",
-        Some("low") => "低",
-        Some("medium") => "中",
-        Some("high") => "高",
-        _ => "默认",
+        Some("off") => i18n::t("关闭"),
+        Some("low") => i18n::t("低"),
+        Some("medium") => i18n::t("中"),
+        Some("high") => i18n::t("高"),
+        _ => i18n::t("默认"),
     }
 }
 

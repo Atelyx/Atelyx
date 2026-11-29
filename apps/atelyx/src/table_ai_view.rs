@@ -12,6 +12,7 @@ use crate::table_ai::{AiDraft, AiSystemMode};
 use crate::table_view as tv;
 use crate::ui::{controls, icon::icon, palette as pal, scroll};
 use crate::{App, Message, RepoKind};
+use crate::ui::i18n;
 
 /// 配置弹层宽度。
 pub const MODAL_WIDTH: f32 = 640.0;
@@ -176,7 +177,7 @@ fn config_card<'a>(
 
     let read_only = matches!(&app.repo_kind, RepoKind::Space(space) if !space.role.can_write());
     let save = (!read_only).then_some(Message::Table(tv::TableMsg::AiSaveConfig));
-    let ro_hint: Element<'static, Message> = text("只读身份，无法保存 AI 字段配置")
+    let ro_hint: Element<'static, Message> = text(i18n::t("只读身份，无法保存 AI 字段配置"))
         .size(pal::fs_micro())
         .color(pal::text_muted())
         .into();
@@ -188,8 +189,8 @@ fn config_card<'a>(
                 space().width(Length::Shrink).into()
             },
             space().width(Length::Fill),
-            controls::btn("取消", &controls::btn_sm(), controls::Variant::Ghost, Some(close)),
-            controls::btn("保存", &controls::btn_sm(), controls::Variant::Primary, save),
+            controls::btn(i18n::t("取消"), &controls::btn_sm(), controls::Variant::Ghost, Some(close)),
+            controls::btn(i18n::t("保存"), &controls::btn_sm(), controls::Variant::Primary, save),
         ]
         .spacing(8)
         .align_y(alignment::Vertical::Center),
@@ -319,7 +320,7 @@ fn note_picker<'a>(app: &'a App, draft: &'a AiDraft) -> Element<'a, Message> {
     let mut list = column![].spacing(2);
     if app.prompt_notes.is_empty() {
         list = list.push(
-            text("暂无提示词笔记（文件右键「注册为提示词」）")
+            text(i18n::t("暂无提示词笔记（文件右键「注册为提示词」）"))
                 .size(pal::fs_micro())
                 .color(pal::text_muted()),
         );
@@ -407,9 +408,9 @@ fn default_model_display(app: &App) -> String {
         .as_deref()
         .filter(|p| !p.trim().is_empty());
     match (provider, model) {
-        (None, None) => "未设置".to_string(),
+        (None, None) => i18n::t("未设置").to_string(),
         (Some(_), Some(_)) => default_model_name(app).unwrap_or_else(|| "未设置（原配置已失效）".to_string()),
-        _ => "配置不完整（缺供应商或模型）".to_string(),
+        _ => i18n::t("配置不完整（缺供应商或模型）").to_string(),
     }
 }
 
@@ -455,7 +456,7 @@ fn model_picker<'a>(app: &'a App, draft: &AiDraft) -> Element<'a, Message> {
     }
     if !any_model {
         list = list.push(
-            text("暂无模型：先在「设置 → AI 设置 → 供应商」添加")
+            text(i18n::t("暂无模型：先在「设置 → AI 设置 → 供应商」添加"))
                 .size(pal::fs_micro())
                 .color(pal::text_muted()),
         );
