@@ -62,7 +62,7 @@ pub(crate) fn element<'a>(
         | PopupState::TableMoreMenu
         | PopupState::TableSizeMenu
         | PopupState::TableSelectMenu { .. }
-        | PopupState::TableLightboxMenu
+        | PopupState::LightboxMenu { .. }
         | PopupState::TableViewMenu => table::entries(app, state, window),
         PopupState::CanvasCardMenu { .. }
         | PopupState::CanvasGroupMenu { .. }
@@ -126,7 +126,7 @@ pub(crate) fn width(state: &PopupState) -> f32 {
         | PopupState::TableMoreMenu
         | PopupState::TableSizeMenu
         | PopupState::TableSelectMenu { .. }
-        | PopupState::TableLightboxMenu
+        | PopupState::LightboxMenu { .. }
         | PopupState::TableViewMenu => table::width(state),
         PopupState::CanvasCardMenu { .. }
         | PopupState::CanvasGroupMenu { .. }

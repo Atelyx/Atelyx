@@ -540,16 +540,27 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
             }
             entries
         }
-        PopupState::TableLightboxMenu => vec![
-            (
-                0,
-                MenuEntry::action_icon("复制图片", "copy", Message::Table(crate::table_view::TableMsg::LightboxCopy)),
-            ),
-            (
-                0,
-                MenuEntry::action_icon("下载图片", "download", Message::Table(crate::table_view::TableMsg::LightboxDownload)),
-            ),
-        ],
+        PopupState::LightboxMenu { preview } => {
+            let preview = *preview;
+            vec![
+                (
+                    0,
+                    MenuEntry::action_icon(
+                        "复制图片",
+                        "copy",
+                        Message::LightboxMenu { preview, action: crate::lightbox::MenuAction::Copy },
+                    ),
+                ),
+                (
+                    0,
+                    MenuEntry::action_icon(
+                        "下载图片",
+                        "download",
+                        Message::LightboxMenu { preview, action: crate::lightbox::MenuAction::Download },
+                    ),
+                ),
+            ]
+        }
         PopupState::TableViewMenu => {
             // 视图选择：内置网格 + 各插件注册的表格视图（选中项带「当前」，切换即挂载 / 分离面）
             let active = app
@@ -596,7 +607,7 @@ pub(super) fn width(state: &PopupState) -> f32 {
         PopupState::TableMoreMenu => 144.0,
         PopupState::TableSizeMenu => 96.0,
         PopupState::TableSelectMenu { .. } => 144.0,
-        PopupState::TableLightboxMenu => 128.0,
+        PopupState::LightboxMenu { .. } => 128.0,
         PopupState::TableViewMenu => 96.0,
         _ => unreachable!("宽度按域分派，本域以外的变体不会到这里"),
     }

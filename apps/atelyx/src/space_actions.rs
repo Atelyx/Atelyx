@@ -829,6 +829,8 @@ pub fn enter_space(app: &mut App, session: SpaceSession, from_boot: bool) -> Tas
     });
     clear_session_state(app);
     app.space_tree = None;
+    // 换空间 = 换字节来源：上一空间的图片预览不得留在新空间上
+    app.image_preview = None;
     let key = format!("{}/{}", session.server_url, session.space_id);
     // 展开集按空间独立：切走时记忆当前集合，切回时恢复；全新进入（无记忆）保底展开根行
     app.ui.file_explorer_expanded = match app.expanded_by_space.get(&key) {
@@ -953,6 +955,8 @@ pub fn leave_space_identity(app: &mut App) {
     app.space_token = None;
     app.repo_kind = crate::RepoKind::Local;
     app.space_tree = None;
+    // 空间图片的预览层随身份离开撤下（字节来源不再可达）
+    app.image_preview = None;
     // 空间在途回执按 enter_space 时的 gen 判定：离开必须推进，否则穿越身份切换
     app.vault.bump_generation();
     clear_session_state(app);

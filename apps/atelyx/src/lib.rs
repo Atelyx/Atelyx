@@ -33,7 +33,9 @@ mod history_browser;
 mod hover_tip;
 mod image_cache;
 mod image_clipboard;
+mod image_preview;
 mod layout_view;
+mod lightbox;
 mod main_window;
 mod markdown_edit;
 mod markdown_select;
@@ -1209,6 +1211,10 @@ enum Message {
     Ui(ui::UiMsg<Message>),
     /// 表格视图消息（交互 / 命令 / 保存链回执）。
     Table(table_view::TableMsg),
+    /// 文件图片预览（灯箱查看 / 翻页 / 菜单动作）。
+    ImagePreview(image_preview::Msg),
+    /// 灯箱右键菜单动作（表格灯箱与文件预览共用；preview 决定落点，避免多窗口串台）。
+    LightboxMenu { preview: bool, action: lightbox::MenuAction },
     Canvas(canvas_view::CanvasMsg),
     Calendar(calendar_actions::CalendarMsg),
     /// 表格可见图片批量加载落地（gen + 文件路径 + 表格 id 三重守卫）。
@@ -1920,6 +1926,8 @@ pub struct App {
     pub(crate) last_cursor_window: Option<window::Id>,
     /// 打开的弹层（同窗口同时至多一个）。
     pub(crate) popup: Option<(window::Id, PopupOpen)>,
+    /// 文件图片预览层（灯箱；同一时刻至多一个，按来源窗口呈现）。
+    pub image_preview: Option<image_preview::Preview>,
     /// 弹层面板导航（两 pane 菜单）。
     pub popup_pane: usize,
     /// 设置输入的待提交消息（逐键武装；Enter/外点收口，见 UiMsg::InputSubmit / CommitPendingInput）。
@@ -2453,6 +2461,7 @@ impl App {
                 cursors: HashMap::new(),
                 last_cursor_window: None,
                 popup: None,
+                image_preview: None,
                 popup_pane: 0,
                 arm_commit: None,
                 settings_open: false,
@@ -2973,6 +2982,15 @@ impl App {
             | Message::Chat(..) => self.handle_chat(message),
             Message::Table(..)
             | Message::TableImagesLoaded(..) => self.handle_table(message),
+            Message::ImagePreview(msg) => image_preview::on_msg(self, msg),
+            Message::LightboxMenu { preview, action } => {
+                self.dismiss_popup();
+                if preview {
+                    image_preview::menu_action(self, action)
+                } else {
+                    table_actions::lightbox_menu_action(self, action)
+                }
+            }
             Message::Canvas(msg) => self.handle_canvas(msg),
             Message::Calendar(m) => self.handle_calendar(m),
             Message::PanelTab(..)
@@ -3157,6 +3175,10 @@ impl App {
             }
             Message::WindowClosed(id) => {
                 plugin_actions::release_plugin_focus(self, id);
+                // 图片预览按其来源窗口呈现：窗口没了预览一并撤下
+                if self.image_preview.as_ref().is_some_and(|p| p.window == id) {
+                    self.image_preview = None;
+                }
                 // 系统文件拖入的悬停按窗口记账：关窗即摘掉，防心跳为已不存在的窗口常驻
                 if self.os_drag == Some(id) {
                     self.os_drag = None;
@@ -3363,6 +3385,11 @@ impl App {
                 }
                 // 弹层打开期间按压交由捕获层处理（外点关闭），不触发拖拽手势
                 if self.popup.as_ref().is_some_and(|(w, _)| *w == id) {
+                    return Task::none();
+                }
+                // 图片预览为整窗模态：按压由灯箱画布结算（缩放 / 平移 / 点外关闭），
+                // 不触发笔记失焦、重命名提交与拖拽手势
+                if self.image_preview.as_ref().is_some_and(|p| p.window == id) {
                     return Task::none();
                 }
                 // 笔记编辑档外点退出：按压未落在笔记面板内 = 回只读档（面板内含工具条 / 属性 / 反链；
@@ -3634,8 +3661,12 @@ impl App {
                     s.view.row_drag = None;
                     // 灯箱拖动同理：松手落在预览层外时拖动会话不得悬挂
                     if let Some(lb) = s.view.lightbox.as_mut() {
-                        lb.drag = None;
+                        lb.view.drag = None;
                     }
+                }
+                // 文件图片预览的拖动同样按整窗结算：松手在窗口外时不得残留拖动态
+                if let Some(p) = self.image_preview.as_mut() {
+                    p.view.drag = None;
                 }
                 let image_drop = self.table.as_mut().and_then(|s| s.view.image_drop.take());
                 if let Some(d) = self.file_drag.take() {
@@ -6017,6 +6048,10 @@ impl App {
                 }
                 if self.popup.as_ref().is_some_and(|(w, _)| *w == window) {
                     self.dismiss_popup();
+                } else if self.image_preview.as_ref().is_some_and(|p| p.window == window) {
+                    // 图片预览 Esc = 关闭
+                    self.image_preview = None;
+                    return Task::none();
                 } else if self.main_id == Some(window) && self.props.editing.is_some() {
                     return self.on_props(PropsMsg::CancelSlot);
                 } else if self.calendar.edit.take().is_some() {
@@ -6967,9 +7002,15 @@ impl App {
     }
 
     /// 打开文件（脏拦截已由 gate 处理）：按扩展名分流（.atlx → 画布、.atb → 表格、
-    /// 插件注册的领域扩展名 → 插件文档面），笔记走 begin_note_load。
+    /// 图片附件 → 灯箱预览、插件注册的领域扩展名 → 插件文档面），笔记走 begin_note_load。
     /// 已在集合且不是当前正显示的文件 = 只切激活项（装回停放会话），不重新读盘。
     fn open_file(&mut self, rel: &str) -> Task<Message> {
+        // 任何文件打开都盖住上一张预览：程序化打开笔记时不得被残留灯箱遮住
+        self.image_preview = None;
+        // 图片附件不看正文：进灯箱预览（同目录图片可左右翻页）
+        if vault::image_ext_of(rel).is_some() {
+            return image_preview::open(self, rel);
+        }
         if let Some((id, kind)) = self
             .open_files
             .find_by_path(rel)
@@ -7033,6 +7074,8 @@ impl App {
             self.notify(NoticeLevel::Error, e);
             return Task::none();
         }
+        // 换容器：上一仓库的图片预览不得留在新仓库上
+        self.image_preview = None;
         let root = self.vault.root().ok();
         self.vault_root = root.clone();
         // 登记最近仓库：root 用归一化后的仓库根，与列表项、切仓比对同源

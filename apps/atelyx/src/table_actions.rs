@@ -139,8 +139,6 @@ fn on_msg_open(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             | tv::TableMsg::LightboxZoom { .. }
             | tv::TableMsg::LightboxPress(..)
             | tv::TableMsg::LightboxPan { .. }
-            | tv::TableMsg::LightboxDownload
-            | tv::TableMsg::LightboxCopy
             | tv::TableMsg::Copied(..)
             | tv::TableMsg::CutVerified { .. }
             | tv::TableMsg::RetrySave(..)
@@ -425,14 +423,6 @@ fn on_gesture(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
         tv::TableMsg::LightboxZoom { pos, view, delta_y } => on_lightbox_zoom(app, pos, view, delta_y),
         tv::TableMsg::LightboxPress(pos) => on_lightbox_press(app, pos),
         tv::TableMsg::LightboxPan { pos, view } => on_lightbox_pan(app, pos, view),
-        tv::TableMsg::LightboxDownload => {
-            app.dismiss_popup();
-            download_lightbox_image(app)
-        }
-        tv::TableMsg::LightboxCopy => {
-            app.dismiss_popup();
-            copy_lightbox_image(app)
-        }
         tv::TableMsg::CutVerified { landed, selection } => on_cut_verified(app, landed, selection),
         tv::TableMsg::RetrySave(gen, file) => on_retry_save(app, gen, &file),
         tv::TableMsg::Copied(result) => {
@@ -443,7 +433,7 @@ fn on_gesture(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             Task::none()
         }
         tv::TableMsg::OpenLightboxMenu(window) => {
-            open_table_popup(app, window, crate::layout_view::PopupState::TableLightboxMenu, None);
+            open_table_popup(app, window, crate::layout_view::PopupState::LightboxMenu { preview: false }, None);
             Task::none()
         }
         tv::TableMsg::OpenViewMenu(window) => {
@@ -2341,31 +2331,16 @@ fn on_lightbox_zoom(app: &mut App, pos: Point, view: Size, delta_y: f32) -> Task
         return Task::none();
     };
     let Some(lb) = s.view.lightbox.as_mut() else { return Task::none() };
-    let next = tv::lightbox_zoom_level(lb.zoom, delta_y);
-    if (next - lb.zoom).abs() < f32::EPSILON {
-        return Task::none();
-    }
-    lb.pan = tv::lightbox_zoom_pan(view, (w, h), lb.zoom, next, lb.pan, pos);
-    lb.zoom = next;
+    lb.view.zoom_at(view, (w, h), pos, delta_y);
     Task::none()
 }
 
 /// 图片按压：双击复位；放大后按住即进入拖动。
 fn on_lightbox_press(app: &mut App, pos: Point) -> Task<Message> {
-    let Some(s) = app.table.as_mut() else { return Task::none() };
-    let Some(lb) = s.view.lightbox.as_mut() else { return Task::none() };
-    let now = std::time::Instant::now();
-    let double = lb.last_press.take().is_some_and(|(t, p)| {
-        now.duration_since(t).as_millis() < crate::ui::timing::DOUBLE_CLICK_MS
-            && (p.x - pos.x).abs() < tv::LIGHTBOX_CLICK_SLOP
-            && (p.y - pos.y).abs() < tv::LIGHTBOX_CLICK_SLOP
-    });
-    if double {
-        lb.reset_view();
-    } else {
-        lb.last_press = Some((now, pos));
-        lb.drag = Some(pos);
-    }
+    let Some(lb) = app.table.as_mut().and_then(|s| s.view.lightbox.as_mut()) else {
+        return Task::none();
+    };
+    lb.view.press(pos);
     Task::none()
 }
 
@@ -2380,17 +2355,7 @@ fn on_lightbox_pan(app: &mut App, pos: Option<Point>, view: Size) -> Task<Messag
         .map(|c| c.size)
         .filter(|(w, h)| *w > 0.0 && *h > 0.0);
     let Some(lb) = s.view.lightbox.as_mut() else { return Task::none() };
-    match pos {
-        Some(p) => {
-            if let Some(last) = lb.drag {
-                if let Some(img) = img {
-                    lb.pan = tv::lightbox_clamp_pan(view, img, lb.zoom, lb.pan + (p - last));
-                }
-                lb.drag = Some(p);
-            }
-        }
-        None => lb.drag = None,
-    }
+    lb.view.drag_to(view, img, pos);
     Task::none()
 }
 
@@ -3292,43 +3257,23 @@ pub(crate) fn refresh_lightbox_after_data_change(app: &mut App) -> Task<Message>
     load_lightbox_original(app)
 }
 
+/// 灯箱右键菜单动作（表格与文件预览共用同一份菜单，落点按当前打开的灯箱分流）。
+pub(crate) fn lightbox_menu_action(app: &mut App, action: crate::lightbox::MenuAction) -> Task<Message> {
+    match action {
+        crate::lightbox::MenuAction::Download => download_lightbox_image(app),
+        crate::lightbox::MenuAction::Copy => copy_lightbox_image(app),
+    }
+}
+
 /// 下载灯箱当前图到系统 Downloads（文件名 = 附件名；重名自动加序号）。
 fn download_lightbox_image(app: &App) -> Task<Message> {
-    let Some(s) = app.table.as_ref() else { return Task::none() };
-    let Some(lb) = s.view.lightbox.clone() else { return Task::none() };
-    let Some(rel) = tv::lightbox_rel(s, &lb) else { return Task::none() };
-    // 空间模式：图片字节走服务端读取后落下载目录
-    if matches!(app.repo_kind, crate::RepoKind::Space(_)) {
-        let Some(session) = space_actions::session_of(app) else { return Task::none() };
-        let client = session.client;
-        let space_id = session.space_id;
-        return Task::perform(
-            async move {
-                let bytes = client.get_file_bytes(&space_id, &rel).await.map_err(|e| e.to_string())?;
-                let name = std::path::Path::new(&rel)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "图片.png".into());
-                vault::save_image_to_downloads(&name, &bytes)
-            },
-            |r| Message::Table(tv::TableMsg::Downloaded(r)),
-        );
-    }
-    let Some(root) = app.vault.root().ok() else { return Task::none() };
+    let Some((rel, repo)) = lightbox_media(app) else { return Task::none() };
     Task::perform(
         async move {
-            tokio::task::spawn_blocking(move || {
-                let path = vault::safe_join(&root, &rel.clone(), false)?;
-                let bytes = std::fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))?;
-                let name = std::path::Path::new(&rel)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "图片.png".into());
-                vault::save_image_to_downloads(&name, &bytes)
-            })
-            .await
-            .map_err(|e| e.to_string())
-            .and_then(|r| r)
+            let bytes = crate::lightbox::read_bytes(repo, rel.clone()).await?;
+            tokio::task::spawn_blocking(move || crate::lightbox::save_download(&rel, &bytes))
+                .await
+                .map_err(|e| e.to_string())?
         },
         |r| Message::Table(tv::TableMsg::Downloaded(r)),
     )
@@ -3336,61 +3281,24 @@ fn download_lightbox_image(app: &App) -> Task<Message> {
 
 /// 复制灯箱当前图到系统剪贴板（原图全分辨率；动图取首帧）。
 fn copy_lightbox_image(app: &App) -> Task<Message> {
-    let Some(s) = app.table.as_ref() else { return Task::none() };
-    let Some(lb) = s.view.lightbox.clone() else { return Task::none() };
-    let Some(rel) = tv::lightbox_rel(s, &lb) else { return Task::none() };
-    // 遗留内嵌 dataURL：解码即用
-    if rel.starts_with("data:") {
-        return Task::perform(
-            async move {
-                tokio::task::spawn_blocking(move || {
-                    let bytes = atelyx_core::table_xlsx::decode_data_url(&rel)
-                        .ok_or_else(|| "图片数据解码失败".to_string())?;
-                    copy_image_bytes(&bytes)
-                })
-                .await
-                .map_err(|e| e.to_string())?
-            },
-            |r| Message::Table(tv::TableMsg::Copied(r)),
-        );
-    }
-    // 空间模式：图片字节走服务端读取
-    if matches!(app.repo_kind, crate::RepoKind::Space(_)) {
-        let Some(session) = space_actions::session_of(app) else { return Task::none() };
-        let client = session.client;
-        let space_id = session.space_id;
-        return Task::perform(
-            async move {
-                let bytes = client
-                    .get_file_bytes(&space_id, &rel)
-                    .await
-                    .map_err(|e| e.to_string())?;
-                tokio::task::spawn_blocking(move || copy_image_bytes(&bytes))
-                    .await
-                    .map_err(|e| e.to_string())?
-            },
-            |r| Message::Table(tv::TableMsg::Copied(r)),
-        );
-    }
-    let Some(root) = app.vault.root().ok() else { return Task::none() };
+    let Some((rel, repo)) = lightbox_media(app) else { return Task::none() };
     Task::perform(
         async move {
-            tokio::task::spawn_blocking(move || {
-                let path = vault::safe_join(&root, &rel, false)?;
-                let bytes = std::fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))?;
-                copy_image_bytes(&bytes)
-            })
-            .await
-            .map_err(|e| e.to_string())?
+            let bytes = crate::lightbox::read_bytes(repo, rel).await?;
+            tokio::task::spawn_blocking(move || crate::lightbox::copy_to_clipboard(&bytes))
+                .await
+                .map_err(|e| e.to_string())?
         },
         |r| Message::Table(tv::TableMsg::Copied(r)),
     )
 }
 
-/// 解码为 RGBA 后写系统剪贴板（调用方在线程池上执行）。
-fn copy_image_bytes(bytes: &[u8]) -> Result<(), String> {
-    let pixels = image_thumb::decode_rgba(bytes)?;
-    crate::image_clipboard::write_image(pixels.width, pixels.height, pixels.rgba)
+/// 当前表格灯箱图与字节来源（无灯箱 = None）。
+fn lightbox_media(app: &App) -> Option<(String, crate::lightbox::Repo)> {
+    let s = app.table.as_ref()?;
+    let lb = s.view.lightbox.as_ref()?;
+    let rel = tv::lightbox_rel(s, lb)?;
+    Some((rel, crate::lightbox::repo_of(app)?))
 }
 
 /// 导出 xlsx（core 纯逻辑 + I/O；单图解析失败跳过不阻断）。空间模式图片在服务端，不传仓库根。

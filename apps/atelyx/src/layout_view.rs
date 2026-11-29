@@ -182,8 +182,8 @@ pub(crate) enum PopupState {
     },
     /// 表格：单选下拉（行 + 字段）。
     TableSelectMenu { row_id: String, field_id: String },
-    /// 表格：灯箱图片右键菜单（下载）。
-    TableLightboxMenu,
+    /// 灯箱图片右键菜单（表格 / 文件预览共用；preview 标记动作落点）。
+    LightboxMenu { preview: bool },
     /// 表格：工具条视图切换下拉（内置表格）。
     TableViewMenu,
     /// 设置-AI：话题命名模型下拉。
@@ -491,6 +491,11 @@ fn with_overlays<'a>(
 
     // 属性候选：贴编辑槽输入框弹出（不参与面板布局，属性多时不把正文挤到 0）
     if let Some(el) = crate::properties_view::suggest_overlay(app, window, viewport) {
+        root = root.push(el);
+    }
+
+    // 文件图片预览：整窗灯箱（模态，叠在内容与提示之上、弹层之下）
+    if let Some(el) = crate::image_preview::overlay(app, window) {
         root = root.push(el);
     }
 

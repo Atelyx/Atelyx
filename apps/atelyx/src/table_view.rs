@@ -87,14 +87,6 @@ const BAR_SWATCH_GAP: f32 = 3.0;
 const BAR_ERASER_ICON: f32 = 13.0;
 const BAR_DIVIDER_W: f32 = 1.0;
 const BAR_ITEM_GAP: f32 = 4.0;
-/// 灯箱图片四周遮罩边距（px；点击遮罩关闭的命中区）。
-const LIGHTBOX_MARGIN: f32 = 48.0;
-/// 灯箱缩放倍率上限（相对适应窗口）与滚轮指数系数（px → 倍率）。
-const LIGHTBOX_MAX_ZOOM: f32 = 8.0;
-const LIGHTBOX_ZOOM_RATE: f32 = 0.0035;
-/// 双击复位允许的按压位移（px）。
-pub const LIGHTBOX_CLICK_SLOP: f32 = 4.0;
-
 // 图片单元格
 const IMAGE_CAROUSEL_H: f32 = 96.0;
 const IMAGE_QUEUE_H: f32 = 36.0;
@@ -907,14 +899,8 @@ pub struct Lightbox {
     pub row_id: String,
     pub field_id: String,
     pub index: usize,
-    /// 缩放倍率（1 = 适应窗口）。
-    pub zoom: f32,
-    /// 图片中心相对可视区中心的平移（px，按显示尺寸夹紧）。
-    pub pan: Vector,
-    /// 拖动平移的上一光标点（None = 未拖动）。
-    pub drag: Option<Point>,
-    /// 上次按压（双击复位判定）。
-    pub last_press: Option<(Instant, Point)>,
+    /// 缩放 / 平移 / 拖动（与文件图片预览共用同一套手势）。
+    pub view: crate::lightbox::ViewState,
     /// 按需读取的原图句柄（打开 / 翻页时读取；关闭灯箱即释放）。
     pub original: Option<iced::widget::image::Handle>,
     /// 原图对应的仓库相对路径：数据变化后旧图不得盖在新缩略图上。
@@ -931,10 +917,7 @@ impl Lightbox {
             row_id,
             field_id,
             index,
-            zoom: 1.0,
-            pan: Vector::ZERO,
-            drag: None,
-            last_press: None,
+            view: crate::lightbox::ViewState::default(),
             original: None,
             original_rel: None,
             original_error: None,
@@ -944,10 +927,7 @@ impl Lightbox {
 
     /// 回到适应窗口（双击复位 / 翻页）。
     pub fn reset_view(&mut self) {
-        self.zoom = 1.0;
-        self.pan = Vector::ZERO;
-        self.drag = None;
-        self.last_press = None;
+        self.view.reset();
     }
 
     /// 换图 / 重开时清空重试记账（新图重新获得完整的重试次数）。
@@ -1068,9 +1048,6 @@ pub enum TableMsg {
     ImageDropFailed(String),
     LightboxClose,
     LightboxNav(i32),
-    LightboxDownload,
-    /// 灯箱：复制当前图到系统剪贴板。
-    LightboxCopy,
     /// 复制到系统剪贴板的结果。
     Copied(Result<(), String>),
     /// 剪切写入的回读结论：回读一致且选区仍是发起时那一处才删除原内容。
@@ -3751,18 +3728,7 @@ fn clear_btn() -> Element<'static, Message> {
         .into()
 }
 
-// ===== 灯箱几何与交互 =====
-
-/// 灯箱可视区（四周留遮罩边距）。
-fn lightbox_inner(view: Size) -> Rectangle {
-    Rectangle::new(
-        Point::new(LIGHTBOX_MARGIN, LIGHTBOX_MARGIN),
-        Size::new(
-            (view.width - 2.0 * LIGHTBOX_MARGIN).max(1.0),
-            (view.height - 2.0 * LIGHTBOX_MARGIN).max(1.0),
-        ),
-    )
-}
+// ===== 灯箱 =====
 
 /// 当前灯箱图片的缓存（索引越界或未加载 = None）。
 pub fn lightbox_image<'a>(session: &'a TableSession, lb: &Lightbox) -> Option<&'a CachedImage> {
@@ -3778,191 +3744,8 @@ pub fn lightbox_image<'a>(session: &'a TableSession, lb: &Lightbox) -> Option<&'
     session.view.images.get(images[index])
 }
 
-/// 适应可视区并乘以倍率后的显示尺寸。
-fn lightbox_display(view: Size, img: (f32, f32), zoom: f32) -> Size {
-    let inner = lightbox_inner(view);
-    let scale = (inner.width / img.0).min(inner.height / img.1) * zoom;
-    Size::new(img.0 * scale, img.1 * scale)
-}
-
-/// 平移量按显示尺寸夹紧：放得下的方向居中，放不下的方向不露白边。
-pub fn lightbox_clamp_pan(view: Size, img: (f32, f32), zoom: f32, pan: Vector) -> Vector {
-    let inner = lightbox_inner(view);
-    let d = lightbox_display(view, img, zoom);
-    let max_x = ((d.width - inner.width) / 2.0).max(0.0);
-    let max_y = ((d.height - inner.height) / 2.0).max(0.0);
-    Vector::new(pan.x.clamp(-max_x, max_x), pan.y.clamp(-max_y, max_y))
-}
-
-/// 图片显示矩形（可视区居中 + 夹紧后的平移）。
-fn lightbox_rect(view: Size, img: (f32, f32), zoom: f32, pan: Vector) -> Rectangle {
-    let inner = lightbox_inner(view);
-    let d = lightbox_display(view, img, zoom);
-    let pan = lightbox_clamp_pan(view, img, zoom, pan);
-    let c = inner.center();
-    Rectangle::new(Point::new(c.x + pan.x - d.width / 2.0, c.y + pan.y - d.height / 2.0), d)
-}
-
-/// 滚轮缩放后的倍率（指数曲线；winit 滚上为正 → 放大）。
-pub fn lightbox_zoom_level(zoom: f32, delta_y: f32) -> f32 {
-    (zoom * (delta_y * LIGHTBOX_ZOOM_RATE).exp()).clamp(1.0, LIGHTBOX_MAX_ZOOM)
-}
-
-/// 以光标为锚点缩放：缩放前后光标下的图片点保持不动（两端平移均夹紧）。
-pub fn lightbox_zoom_pan(view: Size, img: (f32, f32), zoom: f32, next: f32, pan: Vector, cursor: Point) -> Vector {
-    let c = lightbox_inner(view).center();
-    let cv = Vector::new(cursor.x - c.x, cursor.y - c.y);
-    let pan = lightbox_clamp_pan(view, img, zoom, pan);
-    lightbox_clamp_pan(view, img, next, cv - (cv - pan) * (next / zoom))
-}
-
-/// 灯箱交互画布：绘制当前图片，接管滚轮缩放、拖动平移、双击复位与遮罩点击关闭。
-/// 覆盖整个表格视图（含工具条），预览期间表格收不到鼠标事件。
-struct LightboxCanvas<'a> {
-    session: &'a TableSession,
-    lb: &'a Lightbox,
-    window: iced::window::Id,
-}
-
-impl LightboxCanvas<'_> {
-    fn image_rect(&self, view: Size) -> Option<Rectangle> {
-        let cached = lightbox_image(self.session, self.lb)?;
-        let (w, h) = cached.size;
-        (w > 0.0 && h > 0.0).then(|| lightbox_rect(view, (w, h), self.lb.zoom, self.lb.pan))
-    }
-}
-
-impl canvas::Program<Message> for LightboxCanvas<'_> {
-    type State = ();
-
-    fn update(
-        &self,
-        _state: &mut Self::State,
-        event: &canvas::Event,
-        bounds: Rectangle,
-        cursor: iced::mouse::Cursor,
-    ) -> Option<iced::widget::Action<Message>> {
-        use canvas::Event as Ev;
-        use iced::mouse::Event as MouseEv;
-        match event {
-            Ev::Mouse(MouseEv::WheelScrolled { delta }) => {
-                let pos = cursor.position_in(bounds)?;
-                let dy = match delta {
-                    iced::mouse::ScrollDelta::Lines { y, .. } => y * WHEEL_LINE_PX,
-                    iced::mouse::ScrollDelta::Pixels { y, .. } => *y,
-                };
-                Some(
-                    iced::widget::Action::publish(Message::Table(TableMsg::LightboxZoom {
-                        pos,
-                        view: bounds.size(),
-                        delta_y: dy,
-                    }))
-                    .and_capture(),
-                )
-            }
-            Ev::Mouse(MouseEv::ButtonPressed(iced::mouse::Button::Left)) => {
-                let pos = cursor.position_in(bounds)?;
-                let inside = self.image_rect(bounds.size()).is_some_and(|r| r.contains(pos));
-                let msg = if inside { TableMsg::LightboxPress(pos) } else { TableMsg::LightboxClose };
-                Some(iced::widget::Action::publish(Message::Table(msg)).and_capture())
-            }
-            Ev::Mouse(MouseEv::ButtonPressed(iced::mouse::Button::Right)) => {
-                let pos = cursor.position_in(bounds)?;
-                let inside = self.image_rect(bounds.size()).is_some_and(|r| r.contains(pos));
-                if inside {
-                    return Some(
-                        iced::widget::Action::publish(Message::Table(TableMsg::OpenLightboxMenu(self.window)))
-                            .and_capture(),
-                    );
-                }
-                Some(iced::widget::Action::capture())
-            }
-            // 预览为模态：中键同样不得穿透到下层表格（否则平移发生在预览背后）
-            Ev::Mouse(MouseEv::ButtonPressed(iced::mouse::Button::Middle)) => {
-                Some(iced::widget::Action::capture())
-            }
-            Ev::Mouse(MouseEv::CursorMoved { .. }) => {
-                let pos = cursor.position_in(bounds)?;
-                // 预览为模态：预览层内吞掉全部移动，下层工具条不产生悬停提示
-                if self.lb.drag.is_none() {
-                    return Some(iced::widget::Action::capture());
-                }
-                Some(
-                    iced::widget::Action::publish(Message::Table(TableMsg::LightboxPan {
-                        pos: Some(pos),
-                        view: bounds.size(),
-                    }))
-                    .and_capture(),
-                )
-            }
-            Ev::Mouse(MouseEv::ButtonReleased(iced::mouse::Button::Left)) => {
-                self.lb.drag?;
-                let msg = TableMsg::LightboxPan { pos: None, view: bounds.size() };
-                Some(iced::widget::Action::publish(Message::Table(msg)).and_capture())
-            }
-            _ => None,
-        }
-    }
-
-    fn draw(
-        &self,
-        _state: &Self::State,
-        renderer: &iced::Renderer,
-        _theme: &iced::Theme,
-        bounds: Rectangle,
-        _cursor: iced::mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        let Some(cached) = lightbox_image(self.session, self.lb) else { return Vec::new() };
-        let (w, h) = cached.size;
-        if w <= 0.0 || h <= 0.0 {
-            return Vec::new();
-        }
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let rect = lightbox_rect(bounds.size(), (w, h), self.lb.zoom, self.lb.pan);
-        // 缩略图先出图；原图按需读取就绪后覆盖其上（同一矩形，无需等待解码）。
-        // 只画与当前图同路径的原图：数据被替换后旧原图不得盖在新缩略图上。
-        cached.drawn.set(true);
-        frame.draw_image(rect, iced::advanced::image::Image::new(cached.thumb.clone()));
-        let current = lightbox_rel(self.session, self.lb);
-        if self.lb.original_rel.as_deref() == current.as_deref() {
-            if let Some(original) = &self.lb.original {
-                frame.draw_image(rect, iced::advanced::image::Image::new(original.clone()));
-            }
-        }
-        vec![frame.into_geometry()]
-    }
-
-    fn mouse_interaction(
-        &self,
-        _state: &Self::State,
-        bounds: Rectangle,
-        cursor: iced::mouse::Cursor,
-    ) -> iced::mouse::Interaction {
-        if self.lb.zoom <= 1.0 {
-            return iced::mouse::Interaction::default();
-        }
-        if self.lb.drag.is_some() {
-            return iced::mouse::Interaction::Grabbing;
-        }
-        let Some(pos) = cursor.position_in(bounds) else {
-            return iced::mouse::Interaction::default();
-        };
-        if self.image_rect(bounds.size()).is_some_and(|r| r.contains(pos)) {
-            iced::mouse::Interaction::Grab
-        } else {
-            iced::mouse::Interaction::default()
-        }
-    }
-}
-
-impl<'a> From<LightboxCanvas<'a>> for Element<'a, Message> {
-    fn from(w: LightboxCanvas<'a>) -> Element<'a, Message> {
-        Canvas::new(w).width(Length::Fill).height(Length::Fill).into()
-    }
-}
-
-/// 灯箱：画布接管滚轮缩放 / 拖动平移 / 双击复位；点击图片外关闭；右键图片弹下载菜单；
-/// 多图显示左右翻页与计数。
+/// 灯箱：共享灯箱层（缩放 / 平移 / 双击复位 / 点图片外关闭 / 右键菜单 / 多图翻页）。
+/// 当前图先出缩略图，高清原图就绪后叠加在同一矩形上。
 fn lightbox_overlay<'a>(
     session: &'a TableSession,
     lb: &'a Lightbox,
@@ -3978,104 +3761,38 @@ fn lightbox_overlay<'a>(
         .unwrap_or_default();
     let empty = images.is_empty();
     let index = lb.index.min(images.len().saturating_sub(1));
-    let multi = !empty && images.len() > 1;
-    let scrim = container(space())
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .style(|_t| iced::widget::container::Style {
-            background: Some(iced::Background::Color(pal::SCRIM_STRONG)),
-            ..Default::default()
-        });
-    let canvas: Element<'_, Message> = LightboxCanvas { session, lb, window }.into();
-    let mut stack = iced::widget::Stack::new().push(scrim).push(canvas);
-    // 图片未就绪时由文字层提示；文字层不吃事件，滚轮与按压仍由画布接管
-    if empty {
-        stack = stack.push(lightbox_placeholder("图片已清空"));
-    } else if lightbox_image(session, lb).is_none() {
-        let failed = lightbox_rel(session, lb)
-            .is_some_and(|rel| session.view.image_failed.contains_key(&rel));
-        stack = stack.push(lightbox_placeholder(if failed {
-            "图片加载失败，重试中"
-        } else {
-            "图片加载中"
-        }));
-    }
-    if let Some(error) = &lb.original_error {
-        // 原图按需读取失败：继续显示已就绪的缩略图，同时给出可读状态（不静默）
-        let badge = container(
-            text(format!("原图读取失败：{error}"))
-                .size(pal::fs_micro())
-                .color(pal::TEXT_SECONDARY),
-        )
-        .padding(iced::Padding::ZERO.horizontal(pal::VIEWPORT_GAP).vertical(pal::VIEWPORT_GAP))
-        .style(|_t| iced::widget::container::Style {
-            background: Some(pal::BG_OVERLAY.into()),
-            border: iced::border::rounded(pal::RADIUS_SM).color(pal::BORDER).width(1.0),
-            ..Default::default()
-        });
-        stack = stack.push(
-            container(badge)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_x(alignment::Horizontal::Left)
-                .align_y(alignment::Vertical::Top)
-                .padding(pal::VIEWPORT_GAP),
-        );
-    }
-    if multi {
-        let nav_btn = |name: &'static str, msg: Message| -> Element<'static, Message> {
-            iced::widget::button(circle_btn_element(name))
-                .padding(0.0)
-                .style(|_t, _s| iced::widget::button::Style::default())
-                .on_press(msg)
-                .into()
-        };
-        stack = stack.push(
-            container(nav_btn("chevron-left", Message::Table(TableMsg::LightboxNav(-1))))
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(alignment::Vertical::Center)
-                .align_x(alignment::Horizontal::Left)
-                .padding(8.0),
-        );
-        stack = stack.push(
-            container(nav_btn("chevron-right", Message::Table(TableMsg::LightboxNav(1))))
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(alignment::Vertical::Center)
-                .align_x(alignment::Horizontal::Right)
-                .padding(8.0),
-        );
-        stack = stack.push(
-            container(text(format!("{}/{}", index + 1, images.len())).size(pal::fs_caption()).color(pal::TEXT_PRIMARY))
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(alignment::Vertical::Bottom)
-                .align_x(alignment::Horizontal::Center)
-                .padding(8.0),
-        );
-    }
-    stack.width(Length::Fill).height(Length::Fill).into()
-}
-
-fn lightbox_placeholder(label: &'static str) -> Element<'static, Message> {
-    container(text(label).size(pal::fs_caption()).color(pal::TEXT_MUTED))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .center(iced::Length::Fill)
-        .into()
-}
-
-/// 灯箱翻页圆钮（组件库外自绘口径，与图片单元格 hover 圆钮同款）。
-fn circle_btn_element(name: &'static str) -> Element<'static, Message> {
-    container(crate::ui::icon::icon(name, 16.0, pal::TEXT_PRIMARY))
-        .padding(8.0)
-        .style(|_t| iced::widget::container::Style {
-            background: Some(iced::Background::Color(pal::SCRIM)),
-            border: iced::border::rounded(16.0),
-            ..Default::default()
+    let cached = lightbox_image(session, lb);
+    let current = lightbox_rel(session, lb);
+    let detail = lb
+        .original
+        .as_ref()
+        .filter(|_| lb.original_rel.as_deref() == current.as_deref());
+    let picture = cached.and_then(|c| {
+        (c.size.0 > 0.0 && c.size.1 > 0.0).then(|| crate::lightbox::Picture {
+            base: &c.thumb,
+            detail,
+            size: c.size,
+            drawn: Some(&c.drawn),
         })
-        .into()
+    });
+    let placeholder = if empty {
+        Some("图片已清空")
+    } else if picture.is_none() {
+        let failed = current
+            .as_deref()
+            .is_some_and(|rel| session.view.image_failed.contains_key(rel));
+        Some(if failed { "图片加载失败，重试中" } else { "图片加载中" })
+    } else {
+        None
+    };
+    crate::lightbox::overlay(crate::lightbox::Spec {
+        host: crate::lightbox::Host::Table(window),
+        view: lb.view,
+        picture,
+        placeholder,
+        error: lb.original_error.as_deref(),
+        nav: (!empty).then_some((index, images.len())),
+    })
 }
 
 impl TableSession {
@@ -4534,55 +4251,6 @@ mod tests {
         assert_eq!(layout.row_y[1], 32.0);
     }
 
-    /// 1× 时图片按可视区等比铺满并居中（四周遮罩边距不变）。
-    #[test]
-    fn lightbox_fit_is_centered_in_inner_area() {
-        let view = Size::new(1000.0, 800.0);
-        let rect = lightbox_rect(view, (4000.0, 2000.0), 1.0, Vector::ZERO);
-        let inner = lightbox_inner(view);
-        assert!((rect.width - inner.width).abs() < 0.01, "长边贴满可视区宽度");
-        assert!((rect.center().x - inner.center().x).abs() < 0.01);
-        assert!((rect.center().y - inner.center().y).abs() < 0.01);
-    }
-
-    /// 平移只在图片超出可视区的方向生效，且边缘不露白。
-    #[test]
-    fn lightbox_pan_clamps_to_visible_edges() {
-        let view = Size::new(1000.0, 800.0);
-        let img = (4000.0, 2000.0);
-        assert_eq!(lightbox_clamp_pan(view, img, 1.0, Vector::new(100.0, -100.0)), Vector::ZERO, "放得下时居中");
-        let d = lightbox_display(view, img, 2.0);
-        let inner = lightbox_inner(view);
-        let max_x = (d.width - inner.width) / 2.0;
-        let max_y = (d.height - inner.height) / 2.0;
-        let clamped = lightbox_clamp_pan(view, img, 2.0, Vector::new(1000.0, -1000.0));
-        assert!((clamped.x - max_x).abs() < 0.01);
-        assert!((clamped.y + max_y).abs() < 0.01);
-    }
-
-    /// 光标锚点缩放：光标下的图片点在缩放前后保持不动。
-    #[test]
-    fn lightbox_zoom_keeps_cursor_anchor() {
-        let view = Size::new(1000.0, 800.0);
-        let img = (4000.0, 2000.0);
-        let cursor = Point::new(700.0, 300.0);
-        let c = lightbox_inner(view).center();
-        let old_pan = Vector::new(10.0, -20.0);
-        let new_pan = lightbox_zoom_pan(view, img, 2.0, 3.0, old_pan, cursor);
-        let before = Vector::new(cursor.x - c.x, cursor.y - c.y) - old_pan;
-        let after = Vector::new(cursor.x - c.x, cursor.y - c.y) - new_pan;
-        assert!((before.x / 2.0 - after.x / 3.0).abs() < 0.01);
-        assert!((before.y / 2.0 - after.y / 3.0).abs() < 0.01);
-    }
-
-    /// 滚轮倍率夹紧在 [适应窗口, 上限]。
-    #[test]
-    fn lightbox_zoom_level_is_clamped() {
-        assert_eq!(lightbox_zoom_level(1.0, -100.0), 1.0);
-        assert_eq!(lightbox_zoom_level(8.0, 100.0), 8.0);
-        assert!(lightbox_zoom_level(1.0, 40.0) > 1.0);
-    }
-
     /// 选中首列某格的格式气泡会话（origin = 画布在窗口中的原点，None = 画布未收到过事件）。
     fn bar_session(window: iced::window::Id, origin: Option<Point>, row_id: &str) -> TableSession {
         let mut s = text_session(&["短", "短"]);
@@ -4671,10 +4339,7 @@ mod tests {
             row_id: "r0".to_string(),
             field_id: "f1".to_string(),
             index: 0,
-            zoom: 1.0,
-            pan: Vector::ZERO,
-            drag: None,
-            last_press: None,
+            view: crate::lightbox::ViewState::default(),
             original: None,
             original_rel: None,
             original_error: None,
