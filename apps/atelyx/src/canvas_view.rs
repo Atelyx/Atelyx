@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::ui::icon::{icon, polylines};
 use crate::ui::timing::{DOUBLE_CLICK_MS, DOUBLE_CLICK_SLOP};
 use crate::ui::{controls, palette as pal};
+use crate::ui::i18n;
 use crate::ui::scroll;
 use crate::ui::text;
 use crate::ui::text::{ellipsize_estimated, estimate_char_width, greedy_wrap};
@@ -2285,8 +2286,8 @@ pub fn canvas_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a> {
     let Some(session) = &app.canvas else {
         return controls::empty_state(
             "palette",
-            "打开画布",
-            "在文件面板或搜索面板单击一个 .atlx 画布文件",
+            i18n::t("打开画布"),
+            i18n::t("在文件面板或搜索面板单击一个 .atlx 画布文件"),
             None,
         );
     };
@@ -3226,8 +3227,8 @@ pub fn props_panel(app: &App) -> iced::Element<'static, Message> {
     let Some(session) = &app.canvas else {
         return controls::empty_state(
             "info",
-            "画布属性",
-            "打开一篇画布后在此查看其属性",
+            i18n::t("画布属性"),
+            i18n::t("打开一篇画布后在此查看其属性"),
             None,
         );
     };

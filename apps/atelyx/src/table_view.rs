@@ -14,6 +14,7 @@ use iced::{alignment, Color, Element, Length, Point, Rectangle, Size, Vector};
 use crate::table_text::{measure_live_lines, TextLine, WrapCache, LINE_FACTOR};
 use crate::ui::color_picker::parse_hex;
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::icon::polylines;
 use crate::ui::palette as pal;
 use crate::ui::popup;
@@ -3210,8 +3211,8 @@ pub fn table_view<'a>(app: &'a crate::App, window: iced::window::Id) -> Element<
     let Some(session) = &app.table else {
         return crate::ui::controls::empty_state(
             "table",
-            "打开表格",
-            "在文件面板或搜索面板单击一个 .atb 表格文件",
+            i18n::t("打开表格"),
+            i18n::t("在文件面板或搜索面板单击一个 .atb 表格文件"),
             None,
         );
     };

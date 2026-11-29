@@ -7,6 +7,7 @@ use iced::{border, Element, Length, Padding};
 use crate::commands::{self, Scope};
 use crate::settings_view::group_head;
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
@@ -17,7 +18,7 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     col = col.push(group_head("命令键位", "", false));
     col = col.push(
-        text("点击键串框录制新键位；冲突时先登记者生效")
+        text(i18n::t("点击键串框录制新键位；冲突时先登记者生效"))
             .size(pal::fs_micro())
             .color(pal::text_muted()),
     );
@@ -41,7 +42,7 @@ fn scope_group(
     resolved: &[(commands::CommandId, String)],
 ) -> Element<'static, Message> {
     let mut inner = column![
-        text(scope.label())
+        text(i18n::translated(scope.label()).unwrap_or(scope.label()))
             .size(pal::fs_caption())
             .color(pal::text_muted()),
     ]
@@ -64,7 +65,7 @@ fn command_row(
     let recording = app.shortcut_recording == Some(id);
     // 键串框呈表单输入形态：默认态描边 BORDER_STRONG，录制（= 聚焦）态金描边
     let (label, label_color) = if recording {
-        ("按下组合键，Esc 取消".to_string(), pal::accent())
+        (i18n::t("按下组合键，Esc 取消").to_string(), pal::accent())
     } else {
         (display_keys(binding), pal::text_primary())
     };
@@ -97,7 +98,7 @@ fn command_row(
     // 有覆盖才可恢复默认
     if app.global.command_shortcuts.contains_key(id.key()) {
         r = r.push(controls::btn(
-            "恢复默认",
+            i18n::t("恢复默认"),
             &controls::btn_sm(),
             controls::Variant::Ghost,
             Some(Message::ShortcutReset(id)),
@@ -105,7 +106,7 @@ fn command_row(
     }
     container(
         row![
-            text(id.label())
+            text(i18n::translated(id.label()).unwrap_or(id.label()))
                 .size(pal::fs_body())
                 .color(pal::text_primary())
                 .font(crate::ui::bold()),
@@ -130,12 +131,19 @@ fn conflict_mark(
     if others.is_empty() {
         return None;
     }
-    let names: Vec<String> = others.iter().map(|c| c.label().to_string()).collect();
-    let tip = format!("与 {} 冲突，按键时先登记的命令生效", names.join("、"));
+    let names: Vec<String> = others
+        .iter()
+        .map(|c| i18n::translated(c.label()).unwrap_or(c.label()).to_string())
+        .collect();
+    let separator = if i18n::language() == i18n::Lang::Zh { "、" } else { ", " };
+    let tip = i18n::fill(
+        i18n::t("与 {names} 冲突，按键时先登记的命令生效"),
+        &[("names", &names.join(separator))],
+    );
     let bg = if crate::now_secs().is_multiple_of(2) { pal::accent_soft() } else { pal::bg_tertiary() };
     Some(
         crate::hover_tip::with_tip(
-            mouse_area(controls::badge("冲突", bg, pal::warning())),
+            mouse_area(controls::badge(i18n::t("冲突"), bg, pal::warning())),
             window,
             tip,
             24.0,

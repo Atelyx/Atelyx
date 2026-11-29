@@ -18,6 +18,7 @@ use atelyx_core::layout::{self, AppUiState, LayoutNode, TabItem};
 
 use crate::hover_tip::with_tip;
 use crate::ui::controls::{self, Variant};
+use crate::ui::i18n;
 use crate::ui::icon::{icon, icon_stroke};
 use crate::ui::palette as pal;
 use crate::ui::{mono, text};
@@ -49,7 +50,8 @@ impl UiMetrics {
 /// 视图显示名（面板头标签）：注册表的一条查询——内置与插件条目同一条路径。
 /// 未在册（贡献随插件停用消失）回落到插件 id。
 pub fn view_label(app: &App, kind: &str) -> String {
-    app.registry.label(kind)
+    let label = app.registry.label(kind);
+    i18n::translated(&label).unwrap_or(&label).to_string()
 }
 
 /// 视图图标（壳内图标名）：注册表的一条查询；未在册回落拼图。
@@ -800,7 +802,7 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
     }
     let tabs = scrollable(container(row![tabs,
         controls::icon_button("plus", 13.0, 28.0, Variant::SubtleBg,
-            Some(Message::LayoutNew), Some((window, "新建布局".into()))),
+            Some(Message::LayoutNew), Some((window, i18n::t("新建布局").into()))),
     ]))
     .direction(scrollable::Direction::Horizontal(scroll::hidden()))
     .on_scroll(|v| Message::TabStripScrolled(None, v.absolute_offset().x))
@@ -836,7 +838,7 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
         controls::ICON_LG,
         if settings_active { Variant::AccentSoft } else { Variant::Ghost },
         Some(Message::SettingsToggle),
-        Some((window, "设置".into())),
+        Some((window, i18n::t("设置").into())),
     );
     let fullscreen_btn = controls::icon_button(
         "maximize",
@@ -844,7 +846,7 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
         controls::ICON_LG,
         Variant::Ghost,
         Some(Message::FullscreenToggle(window)),
-        Some((window, "全屏".into())),
+        Some((window, i18n::t("全屏").into())),
     );
 
     let brand = row![
@@ -928,7 +930,7 @@ fn layout_tab(
     let text_area: Element<'static, Message> = match draft {
         Some(value) => controls::inline_input(
             iced::widget::Id::new(controls::INLINE_RENAME_INPUT),
-            "新名称",
+            i18n::t("新名称"),
             value,
             layout_tab_edit_width(value) - 20.0,
             Message::LayoutRenameInput,
@@ -1041,7 +1043,7 @@ fn status_bar(app: &App) -> Element<'static, Message> {
     let (icon_name, name) = match (&app.vault_root, &app.repo_kind) {
         (None, crate::RepoKind::Space(s)) => ("cloud", format!("{} @ {}", s.name, s.server_url)),
         (Some(root), _) => ("hard-drive", atelyx_core::vault::vault_display_name(root)),
-        (None, crate::RepoKind::Local) => ("hard-drive", "未打开仓库".to_string()),
+        (None, crate::RepoKind::Local) => ("hard-drive", i18n::t("未打开仓库").to_string()),
     };
     // 组间 12px、组内 6px 两级间距；文件数统计在途不渲染占位
     let mut left = row![
@@ -1056,7 +1058,7 @@ fn status_bar(app: &App) -> Element<'static, Message> {
         left = left
             .push(controls::divider(true, pal::border(), Length::Fixed(12.0)))
             .push(
-                text(format!("{n} 文件"))
+                text(i18n::fill(i18n::t("{count} 文件"), &[("count", &n.to_string())]))
                     .size(pal::fs_micro())
                     .color(pal::text_muted())
                     .font(mono()),
@@ -1304,8 +1306,8 @@ fn panel_view<'a>(
         // 主要面板空集合 = 空态（没有打开的文件）；普通空面板 = 纯空白（右键唤起视图选择器）
         None if primary => controls::empty_state(
             "files",
-            "没有打开的文件",
-            "从文件面板打开笔记、表格或画布",
+            i18n::t("没有打开的文件"),
+            i18n::t("从文件面板打开笔记、表格或画布"),
             None,
         )
         .into(),
@@ -1349,9 +1351,14 @@ fn panel_view<'a>(
 /// 主要面板徽标文案（渲染与标签条命中几何共用一份）。
 const PRIMARY_BADGE_TEXT: &str = "主面板";
 
+/// 徽标文案（按当前界面语言取词）。
+fn primary_badge_text() -> &'static str {
+    i18n::t(PRIMARY_BADGE_TEXT)
+}
+
 /// 徽标占位宽：3 竖条 + 6 间距 + 文本 + 左右内边距（标签条起点右移这么多）。
 fn primary_badge_width() -> f32 {
-    estimate_width(PRIMARY_BADGE_TEXT, pal::fs_micro()) + 3.0 + 6.0 + 6.0 + 4.0
+    estimate_width(primary_badge_text(), pal::fs_micro()) + 3.0 + 6.0 + 6.0 + 4.0
 }
 
 fn primary_badge() -> Element<'static, Message> {
@@ -1365,7 +1372,7 @@ fn primary_badge() -> Element<'static, Message> {
                     border: border::rounded(1.0),
                     ..Style::default()
                 }),
-            text(PRIMARY_BADGE_TEXT).size(pal::fs_micro()).color(pal::text_muted()),
+            text(primary_badge_text()).size(pal::fs_micro()).color(pal::text_muted()),
         ]
         .spacing(6)
         .align_y(Vertical::Center),
@@ -1779,9 +1786,9 @@ pub(crate) fn collab_room_view(app: &App, _window: iced::window::Id) -> Element<
         crate::RepoKind::Local => {
             return controls::empty_state(
                 "users",
-                "未进入协作空间",
-                "登录并进入空间后在这里查看成员与在线设备",
-                Some(("协作空间".into(), Message::SpaceMenuOpen)),
+                i18n::t("未进入协作空间"),
+                i18n::t("登录并进入空间后在这里查看成员与在线设备"),
+                Some((i18n::t("协作空间").into(), Message::SpaceMenuOpen)),
             );
         }
     }
@@ -1965,15 +1972,15 @@ pub(crate) fn search_view(app: &App, window: iced::window::Id) -> Element<'_, Me
     let body: Element<'static, Message> = if app.note_files.is_empty() {
         controls::empty_state(
             "files",
-            "还没有可搜索的文件",
-            "在文件面板打开仓库后，在这里按名称检索文件",
+            i18n::t("还没有可搜索的文件"),
+            i18n::t("在文件面板打开仓库后，在这里按名称检索文件"),
             None,
         )
     } else if total == 0 {
         controls::empty_state(
             "search",
-            "无匹配文件",
-            "换个关键词，或输入所在文件夹的名字",
+            i18n::t("无匹配文件"),
+            i18n::t("换个关键词，或输入所在文件夹的名字"),
             None,
         )
     } else {
@@ -2130,8 +2137,8 @@ pub(crate) fn inspector_view<'a>(app: &'a App, window: iced::window::Id) -> Elem
     if app.ui.last_note_file.is_none() {
         return controls::empty_state(
             "info",
-            "笔记属性",
-            "打开一篇笔记后在此查看与编辑其属性",
+            i18n::t("笔记属性"),
+            i18n::t("打开一篇笔记后在此查看与编辑其属性"),
             None,
         );
     }
@@ -2348,7 +2355,11 @@ fn root_drop_zone(app: &App) -> Element<'static, Message> {
         .file_drag
         .as_ref()
         .is_some_and(|d| d.hover == Some(crate::FileDropKey::Bottom));
-    let label = if hovered { "松手移到根目录" } else { "移到根目录" };
+    let label = if hovered {
+        i18n::t("松手移到根目录")
+    } else {
+        i18n::t("移到根目录")
+    };
     let zone = container(
         text(label)
             .size(pal::fs_caption())
@@ -2383,21 +2394,21 @@ pub(crate) fn files_view(app: &App, _window: iced::window::Id) -> Element<'_, Me
 
     // 工具条（未开仓库也渲染：空态文案指向工具条的打开按钮）
     let (expand_icon, expand_label) = if app.expand_all {
-        ("chevrons-down-up", "收起全部文件夹")
+        ("chevrons-down-up", i18n::t("收起全部文件夹"))
     } else {
-        ("chevrons-up-down", "展开全部文件夹")
+        ("chevrons-up-down", i18n::t("展开全部文件夹"))
     };
     let toolbar = container(
         row![
             controls::icon_button("folder-open", 15.0, controls::ICON_MD, Variant::Ghost,
-                Some(Message::PickVault), Some((window, "打开文件夹为仓库".into()))),
+                Some(Message::PickVault), Some((window, i18n::t("打开文件夹为仓库").into()))),
             controls::icon_button("cloud", 15.0, controls::ICON_MD, Variant::Ghost,
-                Some(Message::SpaceMenuOpen), Some((window, "协作空间".into()))),
+                Some(Message::SpaceMenuOpen), Some((window, i18n::t("协作空间").into()))),
             controls::icon_button("arrow-up-down", 14.0, controls::ICON_MD, Variant::Ghost,
-                Some(btn_popup(window, cursor, PopupState::SortMenu)), Some((window, "排序方式".into()))),
+                Some(btn_popup(window, cursor, PopupState::SortMenu)), Some((window, i18n::t("排序方式").into()))),
             space().width(Length::Fill),
             controls::icon_button("refresh", 14.0, controls::ICON_MD, Variant::Ghost,
-                in_repo.then_some(Message::FileTreeRefresh), Some((window, "重新读取文件树".into()))),
+                in_repo.then_some(Message::FileTreeRefresh), Some((window, i18n::t("重新读取文件树").into()))),
             controls::icon_button(expand_icon, 14.0, controls::ICON_MD, Variant::Ghost,
                 Some(Message::ExpandAllToggle), Some((window, expand_label.into()))),
         ]
@@ -2420,9 +2431,9 @@ pub(crate) fn files_view(app: &App, _window: iced::window::Id) -> Element<'_, Me
             controls::h_divider_subtle(),
             controls::empty_state(
                 "folder-open",
-                "还没有仓库",
-                "打开一个文件夹作为仓库，或经工具条云钮登录协作空间。",
-                Some(("打开文件夹".into(), Message::PickVault)),
+                i18n::t("还没有仓库"),
+                i18n::t("打开一个文件夹作为仓库，或经工具条云钮登录协作空间。"),
+                Some((i18n::t("打开文件夹").into(), Message::PickVault)),
             ),
         ]
         .width(Length::Fill)
@@ -3215,8 +3226,8 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
     if app.ui.last_note_file.is_none() {
         return controls::empty_state(
             "sticky-note",
-            "打开笔记",
-            "在文件面板或搜索面板单击一个 .md 笔记开始编辑",
+            i18n::t("打开笔记"),
+            i18n::t("在文件面板或搜索面板单击一个 .md 笔记开始编辑"),
             None,
         );
     }

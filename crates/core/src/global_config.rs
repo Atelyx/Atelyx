@@ -19,6 +19,8 @@ pub const MAX_SPACE_SERVERS: usize = 10;
 const DEFAULT_FONT_SIZE: u32 = 16;
 /// 界面主题档缺省（`dark`）。
 const DEFAULT_THEME: &str = "dark";
+/// 界面语言档缺省（`auto` = 跟随系统语言）。
+const DEFAULT_LANGUAGE: &str = "auto";
 /// 正文行宽缺省（px；0 = 不限）。
 const DEFAULT_CONTENT_WIDTH: u32 = 780;
 
@@ -95,6 +97,8 @@ pub struct GlobalConfig {
     pub font_family: Option<String>,
     /// 界面主题档（`dark` / `light`；未知值按深色）。
     pub theme: String,
+    /// 界面语言档（`auto` / `zh` / `en`；未知值按跟随系统）。
+    pub language: String,
     /// 启动恢复上次打开的文件。
     pub auto_restore: bool,
     /// 自动检查更新（启动与运行期轮询）。
@@ -123,6 +127,7 @@ impl Default for GlobalConfig {
             font_size: DEFAULT_FONT_SIZE,
             font_family: None,
             theme: DEFAULT_THEME.to_string(),
+            language: DEFAULT_LANGUAGE.to_string(),
             auto_restore: true,
             auto_update: false,
             soft_wrap: true,
@@ -285,6 +290,7 @@ mod tests {
         assert_eq!(cfg.theme, "dark");
         assert_eq!(cfg.font_size, 16);
         assert_eq!(cfg.font_family, None);
+        assert_eq!(cfg.language, "auto");
         assert!(cfg.auto_restore);
         assert!(!cfg.auto_update);
         assert!(cfg.soft_wrap);
@@ -300,6 +306,16 @@ mod tests {
         assert!(out.contains(r#""fontFamily":"Microsoft YaHei""#));
         let back: GlobalConfig = serde_json::from_str(&out).unwrap();
         assert_eq!(back.font_family, cfg.font_family);
+    }
+
+    #[test]
+    fn 界面语言档按驼峰键往返() {
+        let cfg: GlobalConfig = serde_json::from_str(r#"{"language":"en"}"#).unwrap();
+        assert_eq!(cfg.language, "en");
+        let out = serde_json::to_string(&cfg).unwrap();
+        assert!(out.contains(r#""language":"en""#));
+        let back: GlobalConfig = serde_json::from_str(&out).unwrap();
+        assert_eq!(back.language, cfg.language);
     }
 
     #[test]

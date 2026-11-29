@@ -4,6 +4,7 @@ use iced::widget::column;
 use iced::{Length, Padding};
 
 use crate::layout_view::PopupState;
+use crate::ui::i18n;
 use crate::ui::menu::MenuEntry;
 use crate::ui::palette as pal;
 use crate::ui::text;
@@ -24,12 +25,12 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                     (
                         0,
                         MenuEntry::Action {
-                            label: (*label).to_string(),
+                            label: i18n::t(label).to_string(),
                             icon: None,
                             danger: false,
                             disabled: false,
                             on_press: Some(Message::SetSort((*key).to_string())),
-                            note: (app.file_sort == *key).then_some("当前"),
+                            note: (app.file_sort == *key).then_some(i18n::t("当前")),
                             hint: None,
                         },
                     )
@@ -65,32 +66,32 @@ fn vault_menu_entries(app: &App, root: &str) -> Vec<(usize, MenuEntry<'static, M
         == Some(root);
     let mut entries: Vec<(usize, MenuEntry<Message>)> = vec![
         (0, MenuEntry::action_icon(
-            "在文件管理器中打开",
+            i18n::t("在文件管理器中打开"),
             "folder-open",
             Message::RevealVaultAt(root.to_string()),
         )),
         (0, MenuEntry::Divider),
         (0, MenuEntry::Action {
-            label: "从列表移除".to_string(),
+            label: i18n::t("从列表移除").to_string(),
             icon: Some("unlink".into()),
             danger: true,
             disabled: active,
             on_press: (!active).then(|| Message::RemoveVaultAsk(root.to_string())),
-            note: active.then_some("当前仓库"),
+            note: active.then_some(i18n::t("当前仓库")),
             hint: None,
         }),
     ];
     if app.remove_vault_confirm.as_deref() == Some(root) {
-        let pane = column![text("只从列表移除，不影响磁盘文件")
+        let pane = column![text(i18n::t("只从列表移除，不影响磁盘文件"))
             .size(pal::fs_caption())
             .color(pal::text_muted())];
         entries.push((1, MenuEntry::Custom(pane.into(), 12.0 + 16.0 + 4.0)));
         entries.push((1, MenuEntry::action_icon(
-            "确认移除",
+            i18n::t("确认移除"),
             "unlink",
             Message::RemoveVaultConfirm(root.to_string()),
         )));
-        entries.push((1, MenuEntry::action("取消", Message::RemoveVaultCancel)));
+        entries.push((1, MenuEntry::action(i18n::t("取消"), Message::RemoveVaultCancel)));
     }
     entries
 }
@@ -111,7 +112,7 @@ fn path_menu_entries(
     let mut out = vec![(
         0,
         MenuEntry::action_icon(
-            "复制绝对路径",
+            i18n::t("复制绝对路径"),
             "link",
             Message::CopyEntryPath { rel: rel.to_string(), absolute: true },
         ),
@@ -120,7 +121,7 @@ fn path_menu_entries(
         out.push((
             0,
             MenuEntry::action_icon(
-                "复制相对路径",
+                i18n::t("复制相对路径"),
                 "link",
                 Message::CopyEntryPath { rel: rel.to_string(), absolute: false },
             ),
@@ -129,7 +130,7 @@ fn path_menu_entries(
     out.push((
         0,
         MenuEntry::action_icon(
-            "在文件管理器中显示",
+            i18n::t("在文件管理器中显示"),
             "folder-open",
             Message::RevealEntry { rel: rel.to_string(), is_dir },
         ),
@@ -146,14 +147,14 @@ fn file_menu_entries(
 ) -> Vec<(usize, MenuEntry<'static, Message>)> {
     let mut entries: Vec<(usize, MenuEntry<Message>)> = Vec::new();
     if is_dir {
-        entries.push((0, MenuEntry::action_icon("新建画布", "palette", Message::DraftStart(rel.to_string(), crate::DraftKind::Canvas))));
-        entries.push((0, MenuEntry::action_icon("新建笔记", "sticky-note",
+        entries.push((0, MenuEntry::action_icon(i18n::t("新建画布"), "palette", Message::DraftStart(rel.to_string(), crate::DraftKind::Canvas))));
+        entries.push((0, MenuEntry::action_icon(i18n::t("新建笔记"), "sticky-note",
             Message::DraftStart(rel.to_string(), DraftKind::Note))));
-        entries.push((0, MenuEntry::action_icon("新建表格", "table", Message::DraftStart(rel.to_string(), crate::DraftKind::Table))));
+        entries.push((0, MenuEntry::action_icon(i18n::t("新建表格"), "table", Message::DraftStart(rel.to_string(), crate::DraftKind::Table))));
         // 插件领域文档类型的新建入口（扩展名 / 标签 / 图标取自插件注册）
         for info in app.registry.doc_types() {
             let extension = info.registration.extension.clone();
-            let label = format!("新建{}", info.registration.label);
+            let label = i18n::fill(i18n::t("新建{name}"), &[("name", &info.registration.label)]);
             entries.push((
                 0,
                 MenuEntry::action_icon(
@@ -169,12 +170,12 @@ fn file_menu_entries(
                 ),
             ));
         }
-        entries.push((0, MenuEntry::action_icon("新建文件夹", "folder-plus",
+        entries.push((0, MenuEntry::action_icon(i18n::t("新建文件夹"), "folder-plus",
             Message::DraftStart(rel.to_string(), DraftKind::Folder))));
         if !is_root {
             entries.push((0, MenuEntry::Divider));
             entries.push((0, MenuEntry::action_icon(
-                "图标颜色",
+                i18n::t("图标颜色"),
                 "palette",
                 Message::ColorPicker(crate::color_picker_actions::ColorPickerMsg::OpenFolder {
                     window,
@@ -182,7 +183,7 @@ fn file_menu_entries(
                 }),
             )));
             entries.push((0, MenuEntry::Divider));
-            entries.push((0, MenuEntry::action_icon("创建副本", "copy",
+            entries.push((0, MenuEntry::action_icon(i18n::t("创建副本"), "copy",
                 Message::DuplicateEntry(rel.to_string(), true))));
             entries.push((0, MenuEntry::Divider));
             let path_entries = path_menu_entries(app, rel, true);
@@ -190,9 +191,9 @@ fn file_menu_entries(
                 entries.extend(path_entries);
                 entries.push((0, MenuEntry::Divider));
             }
-            entries.push((0, MenuEntry::action_icon("重命名", "pencil",
+            entries.push((0, MenuEntry::action_icon(i18n::t("重命名"), "pencil",
                 Message::RenameStartFolder(rel.to_string()))));
-            entries.push((0, MenuEntry::danger("删除", "bin",
+            entries.push((0, MenuEntry::danger(i18n::t("删除"), "bin",
                 Message::FolderDeleteAsk(rel.to_string()))));
         } else {
             // 根行没有条目本身：只给本机路径类（相对路径无意义，由 helper 略去）
@@ -205,7 +206,7 @@ fn file_menu_entries(
     } else {
         let lower = rel.to_lowercase();
         if lower.ends_with(".canvas") {
-            entries.push((0, MenuEntry::action_icon("转换为画布", "file-output", Message::NotImplemented("画布转换"))));
+            entries.push((0, MenuEntry::action_icon(i18n::t("转换为画布"), "file-output", Message::NotImplemented(i18n::t("画布转换")))));
             entries.push((0, MenuEntry::Divider));
         }
         if lower.ends_with(".md") {
@@ -216,17 +217,17 @@ fn file_menu_entries(
             );
             let marked = app.prompt_notes.iter().any(|n| n == rel);
             entries.push((0, MenuEntry::Action {
-                label: if marked { "注销提示词" } else { "注册为提示词" }.into(),
+                label: if marked { i18n::t("注销提示词") } else { i18n::t("注册为提示词") }.into(),
                 icon: Some(if marked { "bookmark-minus" } else { "bookmark-plus" }.into()),
                 danger: false,
                 disabled: viewer,
                 on_press: (!viewer).then(|| Message::PromptToggle(rel.to_string())),
                 note: None,
-                hint: viewer.then(|| "当前角色为只读，无法修改提示词".to_string()),
+                hint: viewer.then(|| i18n::t("当前角色为只读，无法修改提示词").to_string()),
             }));
             entries.push((0, MenuEntry::Divider));
         }
-        entries.push((0, MenuEntry::action_icon("创建副本", "copy",
+        entries.push((0, MenuEntry::action_icon(i18n::t("创建副本"), "copy",
             Message::DuplicateEntry(rel.to_string(), false))));
         entries.push((0, MenuEntry::Divider));
         let path_entries = path_menu_entries(app, rel, false);
@@ -234,9 +235,9 @@ fn file_menu_entries(
             entries.extend(path_entries);
             entries.push((0, MenuEntry::Divider));
         }
-        entries.push((0, MenuEntry::action_icon("重命名", "pencil",
+        entries.push((0, MenuEntry::action_icon(i18n::t("重命名"), "pencil",
             Message::RenameStartFile(rel.to_string()))));
-        entries.push((0, MenuEntry::danger("删除", "bin",
+        entries.push((0, MenuEntry::danger(i18n::t("删除"), "bin",
             Message::DeleteAsk(rel.to_string()))));
     }
 
@@ -252,21 +253,24 @@ fn file_menu_entries(
             let mut pane_col = column![].spacing(2).padding(Padding::ZERO.vertical(6.0)).width(Length::Fill);
             if let Some(n) = count {
                 pane_col = pane_col.push(
-                    text(format!("文件夹包含 {n} 个文件/文件夹"))
-                        .size(pal::fs_caption())
-                        .color(pal::text_secondary()),
+                    text(i18n::fill(
+                        i18n::t("文件夹包含 {count} 个文件/文件夹"),
+                        &[("count", &n.to_string())],
+                    ))
+                    .size(pal::fs_caption())
+                    .color(pal::text_secondary()),
                 );
                 height += 16.0;
             }
             pane_col = pane_col.push(
-                text("删除后不可恢复")
+                text(i18n::t("删除后不可恢复"))
                     .size(pal::fs_caption())
                     .color(pal::text_muted()),
             );
             entries.push((1, MenuEntry::Custom(pane_col.into(), height)));
-            entries.push((1, MenuEntry::danger("确认删除", "bin",
+            entries.push((1, MenuEntry::danger(i18n::t("确认删除"), "bin",
                 Message::DeleteEntry(r.to_string(), *dir))));
-            entries.push((1, MenuEntry::action("取消", Message::DeleteCancel)));
+            entries.push((1, MenuEntry::action(i18n::t("取消"), Message::DeleteCancel)));
         }
     }
     entries

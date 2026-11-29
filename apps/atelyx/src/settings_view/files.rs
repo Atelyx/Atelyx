@@ -5,6 +5,7 @@ use iced::{Element, Length, Padding};
 
 use crate::settings_view::{group_head, setting_row};
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
@@ -15,8 +16,8 @@ pub fn view(app: &App) -> Element<'static, Message> {
     if !app.container_ready() {
         return container(controls::empty_state(
             "folder-tree",
-            "未打开仓库",
-            "打开仓库后配置",
+            i18n::t("未打开仓库"),
+            i18n::t("打开仓库后配置"),
             None,
         ))
         .width(Length::Fill)
@@ -34,7 +35,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
     let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     if space_mode {
         col = col.push(
-            text("协作空间的文件与路径设置由服务端管理")
+            text(i18n::t("协作空间的文件与路径设置由服务端管理"))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
         );
@@ -44,10 +45,10 @@ pub fn view(app: &App) -> Element<'static, Message> {
         "排除文件夹",
         "逗号分隔；同名文件夹不在文件树显示（重开仓库生效）",
         if space_mode {
-            controls::form_input_static("如：草稿, 归档", &exclude_draft, 200.0)
+            controls::form_input_static(i18n::t("如：草稿, 归档"), &exclude_draft, 200.0)
         } else {
             controls::form_input(
-                "如：草稿, 归档",
+                i18n::t("如：草稿, 归档"),
                 &exclude_draft,
                 200.0,
                 Message::ExcludeFoldersInput,

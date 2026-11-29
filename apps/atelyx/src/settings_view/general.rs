@@ -1,4 +1,4 @@
-//! 设置-通用：界面字体 / 界面字号 / 自动恢复 / 自动更新 / 开机自启（应用级）。
+//! 设置-通用：界面主题 / 界面语言 / 界面字体 / 界面字号 / 自动恢复 / 自动更新 / 开机自启（应用级）。
 
 use iced::widget::{column, container};
 use iced::{Element, Length, Padding};
@@ -6,6 +6,7 @@ use iced::{Element, Length, Padding};
 use crate::layout_view::{open_popup, PopupState};
 use crate::settings_view::{group_head, setting_row};
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::{App, Message};
@@ -26,9 +27,22 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
         "界面主题",
         "深色适配暗处；浅色为暖纸底",
         controls::segmented_tabs(
-            &[("dark", "深色"), ("light", "浅色")],
+            &[("dark", i18n::t("深色")), ("light", i18n::t("浅色"))],
             pal::theme_mode().key(),
             |id| Message::ThemeSet(pal::ThemeMode::parse(id)),
+        ),
+    ));
+    col = col.push(setting_row(
+        "界面语言",
+        "界面文字的显示语言；跟随系统按系统语言自动选择",
+        controls::segmented_tabs(
+            &[
+                ("auto", i18n::LanguagePreference::Auto.label()),
+                ("zh", i18n::LanguagePreference::Zh.label()),
+                ("en", i18n::LanguagePreference::En.label()),
+            ],
+            i18n::preference().key(),
+            |id| Message::LanguageSet(i18n::LanguagePreference::parse(id)),
         ),
     ));
     col = col.push(setting_row(
@@ -71,8 +85,8 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
 /// 界面字体行标签：跨机搬来的旧值在本机没装时如实标注。
 fn interface_font_label(name: Option<&str>) -> String {
     match name {
-        None => "跟随系统".to_string(),
+        None => i18n::t("跟随系统").to_string(),
         Some(n) if crate::ui::font::is_installed(n) => n.to_string(),
-        Some(n) => format!("{n}（未安装）"),
+        Some(n) => i18n::fill(i18n::t("{name}（未安装）"), &[("name", n)]),
     }
 }

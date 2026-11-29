@@ -12,6 +12,7 @@ use atelyx_core::plugin_runtime::{
 use atelyx_core::space_client::HistoryAggregate;
 
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::notify::Level as NoticeLevel;
 use crate::ui::palette as pal;
@@ -285,22 +286,22 @@ pub fn repohistory_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
     if !app.container_ready() {
         return controls::empty_state(
             "history",
-            "打开仓库",
-            "打开仓库后在这里查看各文件的版本记录",
+            i18n::t("打开仓库"),
+            i18n::t("打开仓库后在这里查看各文件的版本记录"),
             None,
         );
     }
     let body: Element<'_, Message> = match &app.repo_history {
         Some(Err(e)) => controls::empty_state(
             "alert",
-            "历史聚合失败",
+            i18n::t("历史聚合失败"),
             e.clone(),
-            Some(("重试".into(), Message::RepoHistoryRefresh)),
+            Some((i18n::t("重试").into(), Message::RepoHistoryRefresh)),
         ),
         Some(Ok(history)) if history.groups.is_empty() => controls::empty_state(
             "history",
-            "暂无历史记录",
-            "编辑并保存文件后，版本会出现在这里",
+            i18n::t("暂无历史记录"),
+            i18n::t("编辑并保存文件后，版本会出现在这里"),
             None,
         ),
         Some(Ok(history)) => group_list(&history.groups, window),

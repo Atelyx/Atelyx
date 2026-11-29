@@ -6,6 +6,7 @@ use iced::{Element, Length, Padding};
 use crate::layout_view::{open_popup, PopupState};
 use crate::settings_view::{group_head, setting_row};
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
@@ -16,8 +17,8 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     if !app.container_ready() {
         return container(controls::empty_state(
             "panel-layout",
-            "未打开仓库",
-            "打开仓库后配置",
+            i18n::t("未打开仓库"),
+            i18n::t("打开仓库后配置"),
             None,
         ))
         .width(Length::Fill)
@@ -35,7 +36,7 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
                 .map(|s| s.name.clone())
                 .unwrap_or(id)
         })
-        .unwrap_or_else(|| "跟随当前".into());
+        .unwrap_or_else(|| i18n::t("跟随当前").into());
     let trigger = controls::dropdown_trigger(
         &current,
         160.0,
@@ -44,7 +45,7 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     if space_mode {
         col = col.push(
-            text("协作空间下由服务端管理")
+            text(i18n::t("协作空间下由服务端管理"))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
         );

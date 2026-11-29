@@ -13,7 +13,7 @@ use crate::ui::controls;
 use crate::ui::icon::{icon, icon_stroke};
 use crate::ui::palette as pal;
 use crate::ui::scroll;
-use crate::ui::{bold, mono, text};
+use crate::ui::{bold, i18n, mono, text};
 use crate::{App, Message};
 
 mod about;
@@ -62,6 +62,7 @@ fn settings_item(item: &SettingsItem, active_tab: &str) -> Element<'static, Mess
 /// 动态导航项（插件设置 tab：id/label 取自贡献，icon 为内置名或自备图形限定名）。
 fn settings_item_dyn(id: &str, label: &str, icon_name: &str, active_tab: &str) -> Element<'static, Message> {
     let active = id == active_tab;
+    let label = i18n::translated(label).unwrap_or(label);
     button(
         row![
             icon_stroke(icon_name, 14.0, if active { pal::accent() } else { pal::text_secondary() }, 2.0),
@@ -140,7 +141,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
         .into()
     } else {
         row![
-            text("设置").size(pal::fs_body()).color(pal::text_primary()).font(bold()),
+            text(i18n::t("设置")).size(pal::fs_body()).color(pal::text_primary()).font(bold()),
             space().width(Length::Fill),
             button(icon("x", 14.0, pal::text_secondary()))
                 .padding(4.0)
@@ -170,7 +171,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     let collapse_label: Element<'static, Message> = if collapsed {
         space().width(Length::Fixed(0.0)).into()
     } else {
-        text("折叠".to_string()).size(pal::fs_caption()).color(pal::text_secondary()).into()
+        text(i18n::t("折叠").to_string()).size(pal::fs_caption()).color(pal::text_secondary()).into()
     };
     let collapse_btn = button(
         row![
@@ -200,7 +201,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     // 页头：标题 + 作用域徽标 + 描述（含仓库名）
     let (title, scope_vault, desc) = tab_meta(active, app);
     let scope_pill = controls::badge(
-        if scope_vault { "仓库级" } else { "应用级" },
+        if scope_vault { i18n::t("仓库级") } else { i18n::t("应用级") },
         if scope_vault { pal::accent_soft() } else { pal::bg_tertiary() },
         if scope_vault { pal::accent() } else { pal::text_primary() },
     );
@@ -255,7 +256,12 @@ fn settings_tab_body<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
         tab if crate::plugin_actions::parse_view_kind(tab).is_some() => {
             crate::plugin_view::settings_view(app, window, tab)
         }
-        _ => controls::empty_state("puzzle", "暂无设置项", "该分组暂无可配置项", None),
+        _ => controls::empty_state(
+            "puzzle",
+            i18n::t("暂无设置项"),
+            i18n::t("该分组暂无可配置项"),
+            None,
+        ),
     }
 }
 
@@ -265,6 +271,9 @@ pub fn setting_row(
     desc: &str,
     control: Element<'static, Message>,
 ) -> Element<'static, Message> {
+    // 设置行文案统一在此取词：调用方写字面原文即可，缺译按原文显示
+    let title = i18n::translated(title).unwrap_or(title);
+    let desc = i18n::translated(desc).unwrap_or(desc);
     controls::card(
         row![
             column![
@@ -309,8 +318,8 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
         None => {
             return container(controls::empty_state(
                 "users",
-                "未登录",
-                "登录后管理账号与设备会话",
+                i18n::t("未登录"),
+                i18n::t("登录后管理账号与设备会话"),
                 None,
             ))
             .width(Length::Fill)
@@ -331,7 +340,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                         .color(pal::text_muted()),
                     space().width(Length::Fill),
                     controls::btn(
-                        "退出登录",
+                        i18n::t("退出登录"),
                         &controls::btn_sm(),
                         controls::Variant::Ghost,
                         Some(Message::Space(crate::SpaceMsg::Logout)),
@@ -342,7 +351,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                 Padding::ZERO.horizontal(12.0).vertical(10.0),
             ));
             // 协作展示色（取色器选色；远端光标 / 名单同源）
-            col = col.push(group_head("协作展示色", "远端光标 / 名单", false));
+            col = col.push(group_head("协作展示色", i18n::t("远端光标 / 名单"), false));
             let color_swatch = app
                 .global
                 .collab_color
@@ -351,12 +360,12 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                 .unwrap_or(pal::text_muted());
             let swatch_row = row![
                 controls::dot(color_swatch, 12.0),
-                text(app.global.collab_color.clone().unwrap_or_else(|| "未指派".into()))
+                text(app.global.collab_color.clone().unwrap_or_else(|| i18n::t("未指派").into()))
                     .size(pal::fs_caption())
                     .color(pal::text_secondary())
                     .font(mono()),
                 space().width(Length::Fill),
-                text("选色").size(pal::fs_micro()).color(pal::accent()),
+                text(i18n::t("选色")).size(pal::fs_micro()).color(pal::accent()),
             ]
             .spacing(8)
             .align_y(iced::alignment::Vertical::Center);
@@ -371,13 +380,17 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                 Padding::ZERO.horizontal(12.0).vertical(10.0),
             ));
             // 设备会话
-            col = col.push(group_head("设备会话", &format!("{} 台在线记录", app.space_devices.len()), false));
+            col = col.push(group_head(
+                "设备会话",
+                &i18n::fill(i18n::t("{count} 台在线记录"), &[("count", &app.space_devices.len().to_string())]),
+                false,
+            ));
             for d in &app.space_devices {
                 let badge: Element<'static, Message> = if d.current {
-                    text("本机").size(pal::fs_micro()).color(pal::text_muted()).into()
+                    text(i18n::t("本机")).size(pal::fs_micro()).color(pal::text_muted()).into()
                 } else {
                     controls::btn(
-                        "吊销",
+                        i18n::t("吊销"),
                         &controls::btn_sm(),
                         controls::Variant::Ghost,
                         Some(Message::Space(crate::SpaceMsg::RevokeDevice(d.id.clone()))),
@@ -395,7 +408,13 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                             .size(pal::fs_body())
                             .color(pal::text_primary())
                             .font(bold()),
-                        text(format!("最近活跃 {}", atelyx_core::date::format_minutes(d.last_seen_at * 1000)))
+                        text(i18n::fill(
+                            i18n::t("最近活跃 {time}"),
+                            &[(
+                                "time",
+                                &atelyx_core::date::format_minutes(d.last_seen_at * 1000),
+                            )],
+                        ))
                             .size(pal::fs_caption())
                             .color(pal::text_muted()),
                         space().width(Length::Fill),
@@ -408,7 +427,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
             }
             if app.space_devices.is_empty() {
                 col = col.push(container(
-                    text("暂无设备记录").size(pal::fs_micro()).color(pal::text_muted()),
+                    text(i18n::t("暂无设备记录")).size(pal::fs_micro()).color(pal::text_muted()),
                 ));
             }
         }
@@ -421,6 +440,9 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
 
 /// 分组头：竖条 + 标题 + 右对齐 hint（hint 空串 = 不展示）。
 pub fn group_head(label: &str, hint: &str, repo_level: bool) -> Element<'static, Message> {
+    // 分组标题同理：标签 / 提示都可能是服务端地址或仓库名，未收录时原样显示
+    let label = i18n::translated(label).unwrap_or(label);
+    let hint = i18n::translated(hint).unwrap_or(hint);
     let bar_color = if repo_level { pal::accent() } else { pal::border_strong() };
     let text_color = if repo_level { pal::accent() } else { pal::text_muted() };
     let mut head = row![
@@ -452,26 +474,27 @@ pub fn group_head(label: &str, hint: &str, repo_level: bool) -> Element<'static,
 /// 页面标题 / 作用域 / 描述（仓库级描述含仓库名）。
 fn tab_meta(tab: &str, app: &App) -> (String, bool, String) {
     let vault_name = repo_display_name(app).unwrap_or_default();
-    let app_desc = "全局共享配置".to_string();
-    let vault_desc = format!("作用于当前仓库（{vault_name}）");
+    let app_desc = i18n::t("全局共享配置").to_string();
+    let vault_desc = i18n::fill(i18n::t("作用于当前仓库（{vault}）"), &[("vault", &vault_name)]);
     // 插件设置 tab：标题取贡献 label
     if let Some((plugin_id, contribution_id)) = crate::plugin_actions::parse_view_kind(tab) {
         let title = crate::plugin_actions::contribution(app, plugin_id, contribution_id)
             .map(|c| c.label.clone())
-            .unwrap_or_else(|| "插件设置".to_string());
-        return (title, false, "由插件提供".to_string());
+            .unwrap_or_else(|| i18n::t("插件设置").to_string());
+        return (title, false, i18n::t("由插件提供").to_string());
     }
-    match tab {
-        "general" => ("通用".to_string(), false, app_desc),
-        "collab" => ("多人协作".to_string(), false, app_desc),
-        "editorPrefs" => ("编辑器".to_string(), false, app_desc),
-        "shortcuts" => ("快捷键".to_string(), false, app_desc),
-        "plugins" => ("插件".to_string(), false, app_desc),
-        "ai" => ("AI 设置".to_string(), true, vault_desc),
-        "files" => ("文件与路径".to_string(), true, vault_desc),
-        "workspace" => ("工作区".to_string(), true, vault_desc),
-        "editor" => ("编辑器".to_string(), true, vault_desc),
-        "about" => ("关于".to_string(), false, "版本 · 检查更新 · 项目主页".to_string()),
-        _ => ("设置".to_string(), false, String::new()),
-    }
+    let (title, repo_level, desc) = match tab {
+        "general" => ("通用", false, app_desc),
+        "collab" => ("多人协作", false, app_desc),
+        "editorPrefs" => ("编辑器", false, app_desc),
+        "shortcuts" => ("快捷键", false, app_desc),
+        "plugins" => ("插件", false, app_desc),
+        "ai" => ("AI 设置", true, vault_desc),
+        "files" => ("文件与路径", true, vault_desc),
+        "workspace" => ("工作区", true, vault_desc),
+        "editor" => ("编辑器", true, vault_desc),
+        "about" => ("关于", false, i18n::t("版本 · 检查更新 · 项目主页").to_string()),
+        _ => ("设置", false, String::new()),
+    };
+    (i18n::t(title).to_string(), repo_level, desc)
 }

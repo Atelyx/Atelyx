@@ -11,6 +11,7 @@ use crate::calendar_day;
 use crate::calendar_heat;
 use crate::calendar_month;
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
@@ -22,8 +23,8 @@ pub fn calendar_view(app: &App, window: iced::window::Id) -> Element<'_, Message
     if !app.container_ready() {
         return controls::empty_state(
             "calendar-days",
-            "打开仓库",
-            "打开仓库后在这里查看活动与日程",
+            i18n::t("打开仓库"),
+            i18n::t("打开仓库后在这里查看活动与日程"),
             None,
         );
     }

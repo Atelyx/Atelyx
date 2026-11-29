@@ -1358,6 +1358,8 @@ enum Message {
     InterfaceFontSet(Option<String>),
     /// 设置-通用：界面主题档切换（深色 / 浅色）。
     ThemeSet(ui::palette::ThemeMode),
+    /// 设置-通用：界面语言档切换（跟随系统 / 中文 / 英文）。
+    LanguageSet(ui::i18n::LanguagePreference),
     /// 设置-通用：自动恢复上次打开文件开关。
     AutoRestoreToggle,
     /// 设置-通用：自动检查更新开关（启动与运行期轮询的开关源）。
@@ -2392,6 +2394,8 @@ impl App {
         ui::palette::set_ui_base(global.font_size.clamp(12, 20));
         // 界面主题档随配置（未知值回落深色）
         ui::palette::set_theme_mode(ui::palette::ThemeMode::parse(&global.theme));
+        // 界面语言档随配置（未知值按跟随系统；auto 按系统语言判定）
+        ui::i18n::set_preference(ui::i18n::LanguagePreference::parse(&global.language));
         // 界面字体族随配置（未安装或空值 = 跟随系统 UI 字体）
         ui::set_family(global.font_family.as_deref());
         // 启动自动进入：最后激活身份优先，缺省回落最近仓库首位（路径失效则停留未激活态）
@@ -3082,6 +3086,7 @@ impl App {
             | Message::FontPickerQuery(..)
             | Message::InterfaceFontSet(..)
             | Message::ThemeSet(..)
+            | Message::LanguageSet(..)
             | Message::AutoRestoreToggle
             | Message::AutoUpdateToggle
             | Message::AutostartToggle
@@ -5532,6 +5537,16 @@ impl App {
                 for c in self.canvases.values_mut() {
                     c.theme_changed();
                 }
+                self.save_global_now();
+                Task::none()
+            }
+            Message::LanguageSet(pref) => {
+                if pref == ui::i18n::preference() {
+                    return Task::none();
+                }
+                // 语言是进程单例：界面每帧按当前语言取词，换档即整面刷新
+                ui::i18n::set_preference(pref);
+                self.global.language = pref.key().to_string();
                 self.save_global_now();
                 Task::none()
             }

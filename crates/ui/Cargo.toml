@@ -12,6 +12,6 @@ readme = "../README.md"
 # 组件基元的渲染实现；与宿主使用同一 iced 版本（工作区统一解析）
 iced = { version = "0.14", features = ["advanced", "canvas"] }
 
-# 系统 UI 字体族枚举（Windows 消息字体度量）
+# 系统 UI 字体族枚举（Windows 消息字体度量）+ 系统界面语言探测（Globalization）
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }

@@ -7,6 +7,7 @@ use iced::{Element, Length, Padding};
 use atelyx_core::markdown::LinkForm;
 
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::palette as pal;
 use crate::ui::text;
@@ -27,20 +28,20 @@ pub fn view(app: &App) -> Element<'static, Message> {
     let mut cards = column![].spacing(8);
     cards = cards.push(info_card(
         "refresh",
-        "检查更新",
+        i18n::t("检查更新"),
         update_subline(app, version),
         update_button(app),
     ));
     cards = cards.push(info_card(
         "globe",
-        "项目主页",
+        i18n::t("项目主页"),
         row![text("github.com/Atelyx/Atelyx")
             .size(pal::fs_micro())
             .color(pal::text_secondary())
             .font(crate::ui::mono())]
             .into(),
         controls::btn(
-            "前往",
+            i18n::t("前往"),
             &controls::btn_pill(),
             controls::Variant::Outline,
             Some(Message::OpenLink(
@@ -79,7 +80,7 @@ fn brand_block(version: &str) -> Element<'static, Message> {
             .spacing(10)
             .align_y(Vertical::Center),
             // 换行文本默认占满整行宽，须容器居中而非依赖列的 align_x
-            container(text("AI时代下的可无限拓展桌面工作台")
+            container(text(i18n::t("AI时代下的可无限拓展桌面工作台"))
                     .size(pal::fs_caption())
                     .color(pal::text_secondary()))
                 .center_x(Length::Fill),
@@ -132,13 +133,18 @@ fn info_card(
 /// 检查更新行的说明文案（随流程态变化）。
 fn update_subline(app: &App, version: &str) -> Element<'static, Message> {
     let label = match &app.update {
-        update::UpdateState::Idle => format!("当前版本 {version}"),
-        update::UpdateState::Checking => "检查中…".to_string(),
-        update::UpdateState::Available { version: v, .. } => format!("发现新版本 {v}"),
-        update::UpdateState::Downloading { received, total, .. } => {
-            format!("下载中 {}/{} MB", mb(*received), mb(*total))
+        update::UpdateState::Idle => i18n::fill(i18n::t("当前版本 {version}"), &[("version", version)]),
+        update::UpdateState::Checking => i18n::t("检查中…").to_string(),
+        update::UpdateState::Available { version: v, .. } => {
+            i18n::fill(i18n::t("发现新版本 {version}"), &[("version", v)])
         }
-        update::UpdateState::Ready { version: v, .. } => format!("{v} 已就绪，重启安装生效"),
+        update::UpdateState::Downloading { received, total, .. } => i18n::fill(
+            i18n::t("下载中 {done}/{total} MB"),
+            &[("done", &mb(*received)), ("total", &mb(*total))],
+        ),
+        update::UpdateState::Ready { version: v, .. } => {
+            i18n::fill(i18n::t("{version} 已就绪，重启安装生效"), &[("version", v)])
+        }
     };
     text(label).size(pal::fs_micro()).color(pal::text_secondary()).into()
 }
@@ -147,15 +153,17 @@ fn update_subline(app: &App, version: &str) -> Element<'static, Message> {
 fn update_button(app: &App) -> Element<'static, Message> {
     let (label, action) = match &app.update {
         update::UpdateState::Idle => (
-            "检查更新",
+            i18n::t("检查更新"),
             Some(Message::Update(update::UpdateMsg::Check { manual: true })),
         ),
-        update::UpdateState::Checking | update::UpdateState::Downloading { .. } => ("检查更新", None),
+        update::UpdateState::Checking | update::UpdateState::Downloading { .. } => {
+            (i18n::t("检查更新"), None)
+        }
         update::UpdateState::Available { .. } => {
-            ("下载", Some(Message::Update(update::UpdateMsg::Download)))
+            (i18n::t("下载"), Some(Message::Update(update::UpdateMsg::Download)))
         }
         update::UpdateState::Ready { .. } => {
-            ("立即安装", Some(Message::Update(update::UpdateMsg::Install)))
+            (i18n::t("立即安装"), Some(Message::Update(update::UpdateMsg::Install)))
         }
     };
     controls::btn(label, &controls::btn_pill(), controls::Variant::Primary, action).into()

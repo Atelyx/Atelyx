@@ -8,6 +8,7 @@ use iced::{Length, Padding};
 use serde_json::{json, Value};
 
 use crate::chat_actions::ChatMsg;
+use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::{controls, palette as pal};
 use crate::ui::scroll;
@@ -496,8 +497,8 @@ fn message_flow(app: &App, window: iced::window::Id) -> iced::Element<'_, Messag
 fn empty_flow() -> iced::Element<'static, Message> {
     controls::empty_state(
         "message-square",
-        "开始新的 AI 对话",
-        "在下方输入消息，Enter 发送",
+        i18n::t("开始新的 AI 对话"),
+        i18n::t("在下方输入消息，Enter 发送"),
         None,
     )
 }

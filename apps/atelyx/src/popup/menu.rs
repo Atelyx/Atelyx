@@ -7,6 +7,7 @@ use atelyx_core::layout::{self, LayoutNode};
 
 use crate::layout_view::{available_view_kinds, file_label, panel_tab_ids_in, view_label, view_icon, PopupState, RenameTarget};
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::menu::MenuEntry;
 use crate::ui::palette as pal;
@@ -24,10 +25,10 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
             let id = layout_id.clone();
             let mut entries = vec![(
                 0usize,
-                MenuEntry::action("重命名", Message::LayoutRenameStart(id.clone())),
+                MenuEntry::action(i18n::t("重命名"), Message::LayoutRenameStart(id.clone())),
             )];
             if deletable {
-                entries.push((0, MenuEntry::danger("删除", "bin", Message::LayoutDelete(id))));
+                entries.push((0, MenuEntry::danger(i18n::t("删除"), "bin", Message::LayoutDelete(id))));
             }
             entries
         }
@@ -57,10 +58,10 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
             vec![
                 (
                     0,
-                    MenuEntry::action(if locked { "解锁" } else { "锁定" },
+                    MenuEntry::action(if locked { i18n::t("解锁") } else { i18n::t("锁定") },
                         Message::DetachedTabLock(wid.clone())),
                 ),
-                (0, MenuEntry::action("拖回主窗", Message::DetachedDockBack(wid))),
+                (0, MenuEntry::action(i18n::t("拖回主窗"), Message::DetachedDockBack(wid))),
             ]
         }
         PopupState::DetachedTabContext { window_id, tab_id } => {
@@ -76,19 +77,19 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 (
                     0,
                     MenuEntry::Action {
-                        label: "关闭该标签".into(),
+                        label: i18n::t("关闭该标签").into(),
                         icon: Some("x".into()),
                         danger: false,
                         disabled: locked,
                         on_press: (!locked).then(|| Message::DetachedTabClose(wid.clone(), tid.clone())),
                         note: None,
-                        hint: locked.then(|| "已锁定，需先解锁".to_string()),
+                        hint: locked.then(|| i18n::t("已锁定，需先解锁").to_string()),
                     },
                 ),
                 (
                     0,
                     MenuEntry::Submenu {
-                        label: "切换标签视图".into(),
+                        label: i18n::t("切换标签视图").into(),
                         icon: None,
                         disabled: locked,
                         pane: 1,
@@ -105,14 +106,14 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState) -> Vec<(usize, MenuE
                 .map(|t| t.view.clone());
             for kind in available_view_kinds(app) {
                 let entry = if current_view.as_deref() == Some(kind.as_str()) {
-                    MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "当前", true, None)
+                    MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("当前"), true, None)
                 } else if layout::is_builtin_doc_view(&kind) {
                     // 撕裂窗口按活动会话渲染：文档标签会显示成另一个文件，只接工具视图
-                    MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "主窗口", true, None)
-                        .hinted("文档只在主窗口内显示")
+                    MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("主窗口"), true, None)
+                        .hinted(i18n::t("文档只在主窗口内显示"))
                 } else if view_occupied(app, &kind, None) {
-                    MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "已占用", true, None)
-                        .hinted("该视图已在其他位置（全局唯一）")
+                    MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("已占用"), true, None)
+                        .hinted(i18n::t("该视图已在其他位置（全局唯一）"))
                 } else {
                     MenuEntry::action_icon(
                         view_label(app, &kind),
@@ -169,7 +170,8 @@ fn view_occupied(app: &App, kind: &str, except_tab: Option<&str>) -> bool {
 
 /// 场景选择器：根面板（场景行 + 新建）与删除确认面板。
 fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, MenuEntry<'static, Message>)> {
-    let mut root: Vec<(usize, MenuEntry<'static, Message>)> = vec![(0, MenuEntry::Group("场景".into()))];
+    let mut root: Vec<(usize, MenuEntry<'static, Message>)> =
+        vec![(0, MenuEntry::Group(i18n::t("场景").into()))];
     let active_id = app.ui.active_scene_id.clone();
     for s in &app.ui.scenes {
         let is_active = active_id.as_deref() == Some(s.id.as_str());
@@ -184,7 +186,7 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
         let name_area: Element<'static, Message> = if renaming {
             controls::inline_input(
                 iced::widget::Id::new(controls::INLINE_RENAME_INPUT),
-                "新名称",
+                i18n::t("新名称"),
                 &app.rename.as_ref().map(|r| r.value.clone()).unwrap_or_default(),
                 96.0,
                 Message::SceneRenameInput,
@@ -246,7 +248,7 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
             34.0,
         )));
     }
-    root.push((0, MenuEntry::action_icon("新建场景", "plus", Message::SceneNew)));
+    root.push((0, MenuEntry::action_icon(i18n::t("新建场景"), "plus", Message::SceneNew)));
 
     // 确认面板：标题用强调字重，按钮区与文案间距 12
     let confirm_entries: Vec<(usize, MenuEntry<'static, Message>)> = if let Some(id) = confirm {
@@ -254,15 +256,15 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
         let name = scene.map(|s| s.name.clone()).unwrap_or_default();
         let count = scene.map(|s| s.layouts.len()).unwrap_or(0);
         let pane = column![
-            text(format!("删除场景「{name}」？"))
+            text(i18n::fill(i18n::t("删除场景「{name}」？"), &[("name", &name)]))
                 .size(pal::fs_caption())
                 .color(pal::text_primary())
                 .font(crate::ui::bold()),
-            text(format!("其下 {count} 套布局将一并删除。"))
+            text(i18n::fill(i18n::t("其下 {count} 套布局将一并删除。"), &[("count", &count.to_string())]))
                 .size(pal::fs_caption())
                 .color(pal::text_muted()),
             row![
-                container(button(text("取消"))
+                container(button(text(i18n::t("取消")))
                     .padding(Padding::ZERO.horizontal(10.0).vertical(4.0))
                     .style(|_t, _s| button::Style {
                         text_color: pal::text_secondary(),
@@ -271,7 +273,7 @@ fn scene_selector_entries(app: &App, confirm: &Option<String>) -> Vec<(usize, Me
                     })
                     .on_press(Message::Ui(crate::ui::UiMsg::PopupPane(0))))
                 .align_x(Horizontal::Right),
-                button(text("删除"))
+                button(text(i18n::t("删除")))
                     .padding(Padding::ZERO.horizontal(10.0).vertical(4.0))
                     .style(|_t, _s| button::Style {
                         text_color: pal::danger(),
@@ -316,7 +318,7 @@ fn panel_menu_entries(app: &App, panel_id: &str) -> Vec<(usize, MenuEntry<'stati
         entries.push((
             0,
             MenuEntry::action_icon(
-                "取消主面板",
+                i18n::t("取消主面板"),
                 "files",
                 Message::PrimaryPanelClear(pid.clone()),
             ),
@@ -325,13 +327,13 @@ fn panel_menu_entries(app: &App, panel_id: &str) -> Vec<(usize, MenuEntry<'stati
         entries.push((
             0,
             MenuEntry::Action {
-                label: "设为主面板".into(),
+                label: i18n::t("设为主面板").into(),
                 icon: Some("files".into()),
                 danger: false,
                 disabled: has_tool,
                 on_press: (!has_tool).then(|| Message::PrimaryPanelSet(pid.clone())),
                 note: None,
-                hint: has_tool.then(|| "先把工具视图移出面板".to_string()),
+                hint: has_tool.then(|| i18n::t("先把工具视图移出面板").to_string()),
             },
         ));
     }
@@ -340,7 +342,7 @@ fn panel_menu_entries(app: &App, panel_id: &str) -> Vec<(usize, MenuEntry<'stati
         entries.push((
             0,
             MenuEntry::action_icon(
-                if locked { "解锁" } else { "锁定" },
+                if locked { i18n::t("解锁") } else { i18n::t("锁定") },
                 if locked { "lock-open" } else { "lock" },
                 Message::PanelTabLock(pid.clone()),
             ),
@@ -351,24 +353,24 @@ fn panel_menu_entries(app: &App, panel_id: &str) -> Vec<(usize, MenuEntry<'stati
         entries.push((
             0,
             MenuEntry::Action {
-                label: "删除面板".into(),
+                label: i18n::t("删除面板").into(),
                 icon: None,
                 danger: true,
                 disabled: cannot_delete,
                 on_press: (!cannot_delete).then(|| Message::PanelClose(pid.clone())),
                 note: None,
                 hint: if primary_here {
-                    Some("主面板不可删除".to_string())
+                    Some(i18n::t("主面板不可删除").to_string())
                 } else if panel_count <= 1 {
-                    Some("最后一个面板不可删除".to_string())
+                    Some(i18n::t("最后一个面板不可删除").to_string())
                 } else {
                     None
                 },
             },
         ));
         entries.push((0, MenuEntry::Divider));
-        entries.push((0, MenuEntry::action("左右分割", Message::PanelSplit(pid.clone(), "horizontal".into()))));
-        entries.push((0, MenuEntry::action("上下分割", Message::PanelSplit(pid, "vertical".into()))));
+        entries.push((0, MenuEntry::action(i18n::t("左右分割"), Message::PanelSplit(pid.clone(), "horizontal".into()))));
+        entries.push((0, MenuEntry::action(i18n::t("上下分割"), Message::PanelSplit(pid, "vertical".into()))));
     }
     entries
 }
@@ -416,11 +418,11 @@ fn tab_context_entries(
             if siblings.len() > 1 && !locked {
                 entries.push((
                     0,
-                    MenuEntry::Submenu { label: "切换显示的文件".into(), icon: None, disabled: false, pane: 2 },
+                    MenuEntry::Submenu { label: i18n::t("切换显示的文件").into(), icon: None, disabled: false, pane: 2 },
                 ));
                 for path in siblings {
                     let entry = if current.as_deref() == Some(path.as_str()) {
-                        MenuEntry::noted(file_label(&path), view_icon(app, &view), "当前", true, None)
+                        MenuEntry::noted(file_label(&path), view_icon(app, &view), i18n::t("当前"), true, None)
                     } else {
                         MenuEntry::action_icon(
                             file_label(&path),
@@ -441,7 +443,7 @@ fn tab_context_entries(
         (
             0,
             MenuEntry::Action {
-                label: "关闭文件".into(),
+                label: i18n::t("关闭文件").into(),
                 icon: Some("x".into()),
                 danger: false,
                 disabled: slot_tab.as_ref().is_none_or(|t| !crate::open_route::tab_has_file(app, t)),
@@ -453,19 +455,19 @@ fn tab_context_entries(
         (
             0,
             MenuEntry::Action {
-                label: "关闭该标签".into(),
+                label: i18n::t("关闭该标签").into(),
                 icon: Some("x".into()),
                 danger: false,
                 disabled: locked,
                 on_press: (!locked).then(|| Message::PanelTabClose(pid.clone(), tid.clone())),
                 note: None,
-                hint: locked.then(|| "已锁定，需先解锁".to_string()),
+                hint: locked.then(|| i18n::t("已锁定，需先解锁").to_string()),
             },
         ),
         (
             0,
             MenuEntry::Submenu {
-                label: "切换标签视图".into(),
+                label: i18n::t("切换标签视图").into(),
                 icon: None,
                 disabled: locked,
                 pane: 1,
@@ -474,13 +476,13 @@ fn tab_context_entries(
     ]);
     for kind in available_view_kinds(app) {
         let entry = if current_view.as_deref() == Some(kind.as_str()) {
-            MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "当前", true, None)
+            MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("当前"), true, None)
         } else if let Some(hint) = doc_view_blocked(app, &kind) {
-            MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "主要", true, None)
+            MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("主要"), true, None)
                 .hinted(hint)
         } else if view_occupied(app, &kind, Some(tab_id)) {
-            MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "已占用", true, None)
-                .hinted("该视图已在其他位置（全局唯一）")
+            MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("已占用"), true, None)
+                .hinted(i18n::t("该视图已在其他位置（全局唯一）"))
         } else {
             MenuEntry::action_icon(
                 view_label(app, &kind),
@@ -500,16 +502,16 @@ fn primary_tab_entries(app: &App, instance_id: &str) -> Vec<(usize, MenuEntry<'s
     vec![
         (
             0,
-            MenuEntry::action_icon("关闭", "x", Message::DocInstanceClose(id)),
+            MenuEntry::action_icon(i18n::t("关闭"), "x", Message::DocInstanceClose(id)),
         ),
         (
             0,
-            MenuEntry::action_icon("在文件面板定位", "files", Message::LocateInFiles(path.clone())),
+            MenuEntry::action_icon(i18n::t("在文件面板定位"), "files", Message::LocateInFiles(path.clone())),
         ),
         (
             0,
             MenuEntry::action_icon(
-                "复制相对路径",
+                i18n::t("复制相对路径"),
                 "link",
                 Message::CopyEntryPath { rel: path, absolute: false },
             ),
@@ -539,16 +541,16 @@ fn view_picker_entries(app: &App, panel_id: &str) -> Vec<(usize, MenuEntry<'stat
                 MenuEntry::noted(
                     view_label(app, &kind),
                     view_icon(app, &kind),
-                    "本组",
+                    i18n::t("本组"),
                     false,
                     Some(Message::PanelTab(pid.clone(), tab_id)),
                 )
             } else if let Some(hint) = doc_view_blocked(app, &kind) {
-                MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "主要", true, None)
+                MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("主要"), true, None)
                     .hinted(hint)
             } else if view_occupied(app, &kind, None) {
-                MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), "已占用", true, None)
-                    .hinted("该视图已在其他位置（全局唯一）")
+                MenuEntry::noted(view_label(app, &kind), view_icon(app, &kind), i18n::t("已占用"), true, None)
+                    .hinted(i18n::t("该视图已在其他位置（全局唯一）"))
             } else {
                 MenuEntry::action_icon(
                     view_label(app, &kind),
@@ -564,7 +566,7 @@ fn view_picker_entries(app: &App, panel_id: &str) -> Vec<(usize, MenuEntry<'stat
 /// 布局已有主要面板时文档视图被接管：选择器里停用并说明（文档只在主要面板显示）。
 fn doc_view_blocked(app: &App, kind: &str) -> Option<&'static str> {
     (layout::primary_panel_of_active(&app.ui).is_some() && layout::is_builtin_doc_view(kind))
-        .then_some("文档只在主面板中显示")
+        .then_some(i18n::t("文档只在主面板中显示"))
 }
 
 /// 面板内持有该视图的标签 id。

@@ -14,6 +14,7 @@ use atelyx_core::layout::{AppUiState, MAX_RECENT_FILES};
 use atelyx_core::vault;
 
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
@@ -176,8 +177,8 @@ pub fn recent_view(app: &App, _window: iced::window::Id) -> Element<'_, Message>
     let Some(key) = app.container_key() else {
         return controls::empty_state(
             "clock",
-            "打开仓库",
-            "打开仓库后在这里查看最近打开的文件",
+            i18n::t("打开仓库"),
+            i18n::t("打开仓库后在这里查看最近打开的文件"),
             None,
         );
     };
@@ -185,8 +186,8 @@ pub fn recent_view(app: &App, _window: iced::window::Id) -> Element<'_, Message>
     if items.is_empty() {
         return controls::empty_state(
             "clock",
-            "暂无最近打开",
-            "打开文件后在这里列出最近访问的条目",
+            i18n::t("暂无最近打开"),
+            i18n::t("打开文件后在这里列出最近访问的条目"),
             None,
         );
     }

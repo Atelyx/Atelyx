@@ -5,6 +5,7 @@ use iced::{Element, Length, Padding};
 
 use crate::settings_view::{group_head, setting_row};
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
@@ -22,7 +23,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
             Message::ContentWidthInput,
             Message::ContentWidthCommit,
         ),
-        text("0 = 不限").size(pal::fs_micro()).color(pal::text_muted()),
+        text(i18n::t("0 = 不限")).size(pal::fs_micro()).color(pal::text_muted()),
     ]
     .spacing(6)
     .align_y(iced::alignment::Vertical::Center);

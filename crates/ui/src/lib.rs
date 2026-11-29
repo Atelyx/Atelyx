@@ -6,6 +6,7 @@
 pub mod color_picker;
 pub mod controls;
 pub mod font;
+pub mod i18n;
 pub mod icon;
 mod icons;
 pub mod menu;

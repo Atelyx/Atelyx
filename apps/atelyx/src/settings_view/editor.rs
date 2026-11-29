@@ -7,6 +7,7 @@ use atelyx_core::rebuild_links;
 
 use crate::settings_view::group_head;
 use crate::ui::controls;
+use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::notify::Level as NoticeLevel;
 use crate::ui::palette as pal;
@@ -108,7 +109,10 @@ fn on_done(app: &mut App, gen: u64, result: Result<RebuildReport, String>) -> Ta
     match result {
         Err(e) => {
             app.rebuild_links = RebuildLinksState::Idle;
-            app.notify(NoticeLevel::Error, format!("重建失败：{e}"));
+            app.notify(
+                NoticeLevel::Error,
+                i18n::fill(i18n::t("重建失败：{error}"), &[("error", &e)]),
+            );
             Task::none()
         }
         Ok(report) => {
@@ -120,10 +124,23 @@ fn on_done(app: &mut App, gen: u64, result: Result<RebuildReport, String>) -> Ta
             };
             app.notify(
                 NoticeLevel::Success,
-                format!("已扫描 {} 个文件，更新 {} 个文件、{} 处链接", report.scanned, report.written, report.links),
+                i18n::fill(
+                    i18n::t("已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接"),
+                    &[
+                        ("scanned", &report.scanned.to_string()),
+                        ("written", &report.written.to_string()),
+                        ("links", &report.links.to_string()),
+                    ],
+                ),
             );
             if !report.errors.is_empty() {
-                app.notify(NoticeLevel::Error, format!("{} 个文件写入失败", report.errors.len()));
+                app.notify(
+                    NoticeLevel::Error,
+                    i18n::fill(
+                        i18n::t("{failed} 个文件写入失败"),
+                        &[("failed", &report.errors.len().to_string())],
+                    ),
+                );
             }
             // 打开中笔记被改写 → 重读正文对齐磁盘；有未保存编辑时不回读
             // （内存输入更新于重建基线，回读会丢用户输入）
@@ -154,11 +171,11 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
     let space_mode = matches!(app.repo_kind, RepoKind::Space(_));
     let action: Element<'static, Message> = if space_mode {
         // 空间模式（含只读 viewer）：服务端无批量重建端点，统一禁用
-        controls::btn("开始重建", &controls::btn_sm(), controls::Variant::Danger, None).into()
+        controls::btn(i18n::t("开始重建"), &controls::btn_sm(), controls::Variant::Danger, None).into()
     } else {
         match &app.rebuild_links {
             RebuildLinksState::Idle | RebuildLinksState::Done { .. } => controls::btn(
-                "开始重建",
+                i18n::t("开始重建"),
                 &controls::btn_sm(),
                 controls::Variant::Danger,
                 Some(Message::RebuildLinks(RebuildLinksMsg::Ask)),
@@ -166,13 +183,13 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
             .into(),
             RebuildLinksState::Confirm => row![
                 controls::btn(
-                    "确认重建",
+                    i18n::t("确认重建"),
                     &controls::btn_sm(),
                     controls::Variant::Danger,
                     Some(Message::RebuildLinks(RebuildLinksMsg::Run)),
                 ),
                 controls::btn(
-                    "取消",
+                    i18n::t("取消"),
                     &controls::btn_sm(),
                     controls::Variant::Ghost,
                     Some(Message::RebuildLinks(RebuildLinksMsg::Cancel)),
@@ -180,18 +197,22 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
             ]
             .spacing(8)
             .into(),
-            RebuildLinksState::Running => {
-                controls::btn("重建中…", &controls::btn_sm(), controls::Variant::Secondary, None).into()
-            }
+            RebuildLinksState::Running => controls::btn(
+                i18n::t("重建中…"),
+                &controls::btn_sm(),
+                controls::Variant::Secondary,
+                None,
+            )
+            .into(),
         }
     };
     let mut card = column![
         row![
             column![
-                row![icon("alert", 13.0, pal::danger()), text("重建内部链接").size(pal::fs_body()).color(pal::text_primary()).font(bold())]
+                row![icon("alert", 13.0, pal::danger()), text(i18n::t("重建内部链接")).size(pal::fs_body()).color(pal::text_primary()).font(bold())]
                     .spacing(6)
                     .align_y(Vertical::Center),
-                text("把全库 .md 链接统一改写为标准 Markdown 链接，不可撤销")
+                text(i18n::t("把全库 .md 链接统一改写为标准 Markdown 链接，不可撤销"))
                     .size(pal::fs_caption())
                     .color(pal::text_muted()),
             ]
@@ -205,13 +226,20 @@ fn rebuild_card(app: &App) -> Element<'static, Message> {
     .spacing(8);
     if space_mode {
         card = card.push(
-            text("协作空间不支持批量重建").size(pal::fs_micro()).color(pal::text_muted()),
+            text(i18n::t("协作空间不支持批量重建")).size(pal::fs_micro()).color(pal::text_muted()),
         );
     }
     if let RebuildLinksState::Done { scanned, links, written, failed } = &app.rebuild_links {
-        let mut line = text(format!("已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接"))
-            .size(pal::fs_micro())
-            .color(pal::text_secondary());
+        let mut line = text(i18n::fill(
+            i18n::t("已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接"),
+            &[
+                ("scanned", &scanned.to_string()),
+                ("written", &written.to_string()),
+                ("links", &links.to_string()),
+            ],
+        ))
+        .size(pal::fs_micro())
+        .color(pal::text_secondary());
         if *failed > 0 {
             line = line.color(pal::danger());
         }

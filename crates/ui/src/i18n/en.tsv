@@ -1,0 +1,259 @@
+# 界面英文词条：原文<TAB>译文。原文 = 界面书写的中文文案；未收录的文案在英文界面下按原文显示。
+# 占位符与原文同名（{name} 形态），由 i18n::fill 替换。
+
+# ---- 设置页骨架 ----
+应用级	App-wide
+全局共享	Shared
+仓库级	Vault
+插件设置	Plugin settings
+由插件提供	Provided by plugins
+设置	Settings
+折叠	Collapse
+关于	About
+通用	General
+多人协作	Collaboration
+编辑器	Editor
+快捷键	Shortcuts
+插件	Plugins
+AI 设置	AI settings
+文件与路径	Files & paths
+工作区	Workspace
+全局共享配置	App-wide preferences
+作用于当前仓库（{vault}）	Applies to the current vault ({vault})
+版本 · 检查更新 · 项目主页	Version · updates · project home
+暂无设置项	Nothing to configure
+该分组暂无可配置项	This group has no settings yet.
+未登录	Not signed in
+登录后管理账号与设备会话	Sign in to manage your account and device sessions.
+登录身份	Account
+退出登录	Sign out
+协作展示色	Presence color
+远端光标 / 名单	Remote cursors and roster
+未指派	Not assigned
+选色	Pick color
+设备会话	Device sessions
+{count} 台在线记录	{count} active sign-ins
+本机	This device
+吊销	Revoke
+最近活跃 {time}	Last active {time}
+暂无设备记录	No device records.
+
+# ---- 设置-通用 ----
+界面	Interface
+界面主题	Theme
+深色适配暗处；浅色为暖纸底	Dark suits low light; light is a warm paper tone.
+深色	Dark
+浅色	Light
+界面字体	Interface font
+界面文字的字体族，默认跟随系统	Font family for interface text; follows the system by default.
+界面字号	Base font size
+界面文字的基准字号（12–20）	Base size for interface text (12–20).
+界面语言	Language
+界面文字的显示语言；跟随系统按系统语言自动选择	Language for interface text. Follow system picks automatically.
+跟随系统	Follow system
+{name}（未安装）	{name} (not installed)
+启动	Startup
+自动恢复	Restore session
+启动时恢复上次打开的文件	Reopen the files from your last session.
+自动检查更新	Check for updates
+启动时与运行期间静默检查新版本	Look for new versions quietly at startup and while running.
+系统	System
+开机自启	Launch at login
+登录系统时自动启动	Start automatically when you sign in.
+
+# ---- 设置-关于 ----
+检查更新	Check for updates
+项目主页	Project home
+前往	Open
+AI时代下的可无限拓展桌面工作台	An infinitely extensible desktop workbench for the AI era
+当前版本 {version}	Version {version}
+检查中…	Checking…
+发现新版本 {version}	Version {version} is available
+下载中 {done}/{total} MB	Downloading {done}/{total} MB
+{version} 已就绪，重启安装生效	{version} is ready; restart to install
+下载	Download
+立即安装	Install now
+
+# ---- 设置-编辑器（应用级阅读偏好） ----
+阅读	Reading
+宽松换行	Soft wrap
+单个换行渲染为换行；关闭按 Markdown 标准需空行换行	Treat single line breaks as line breaks; when off, Markdown requires a blank line.
+页面内标题	In-page title
+正文顶部显示文件名，点击可重命名	Show the file name at the top of the body; click to rename.
+正文	Body
+正文行宽	Body width
+正文区最大宽度（px）	Maximum width of the body area (px).
+0 = 不限	0 = unlimited
+
+# ---- 设置-文件与路径 ----
+未打开仓库	No vault open
+打开仓库后配置	Open a vault to configure this.
+协作空间的文件与路径设置由服务端管理	File and path settings in collaboration spaces are managed by the server.
+文件面板	Files panel
+排除文件夹	Excluded folders
+逗号分隔；同名文件夹不在文件树显示（重开仓库生效）	Comma-separated; matching folders are hidden from the tree (takes effect after reopening the vault).
+如：草稿, 归档	e.g. drafts, archive
+附件	Attachments
+附件文件夹	Attachment folder
+导入附件的默认目录（相对仓库根，可含子路径）	Default folder for imported attachments, relative to the vault root (subpaths allowed).
+
+# ---- 设置-工作区 ----
+协作空间下由服务端管理	Managed by the server in collaboration spaces.
+跟随当前	Follow current
+启动时切换场景	Scene on launch
+进入仓库时切到指定场景（跟随当前 = 保持上次界面）	Switch to a scene when the vault opens (Follow current keeps the last interface).
+
+# ---- 设置-编辑器（仓库级批量操作） ----
+批量操作	Batch actions
+开始重建	Rebuild
+确认重建	Confirm
+取消	Cancel
+重建中…	Rebuilding…
+重建内部链接	Rebuild internal links
+把全库 .md 链接统一改写为标准 Markdown 链接，不可撤销	Rewrite every .md link in the vault as a standard Markdown link. This cannot be undone.
+协作空间不支持批量重建	Collaboration spaces do not support batch rebuilds.
+已扫描 {scanned} 个文件，更新 {written} 个文件、{links} 处链接	Scanned {scanned} files, updated {written} files and {links} links
+重建失败：{error}	Rebuild failed: {error}
+{failed} 个文件写入失败	{failed} files failed to write
+
+# ---- 设置-快捷键 ----
+命令键位	Command keys
+点击键串框录制新键位；冲突时先登记者生效	Click a key box to record a new shortcut; on conflicts the first registered wins.
+按下组合键，Esc 取消	Press a shortcut; Esc cancels
+恢复默认	Reset to default
+冲突	Conflict
+与 {names} 冲突，按键时先登记的命令生效	Conflicts with {names}; the command registered first wins.
+撤销	Undo
+重做	Redo
+复制	Copy
+剪切	Cut
+粘贴	Paste
+清空选区	Clear selection
+全选	Select all
+删除选中	Delete selected
+
+# ---- 标题栏 / 状态栏 / 面板骨架 ----
+全屏	Full screen
+新建布局	New layout
+新名称	New name
+{count} 文件	{count} files
+主面板	Main
+没有打开的文件	No file open
+从文件面板打开笔记、表格或画布	Open a note, table, or canvas from the Files panel.
+
+# ---- 文件面板 ----
+收起全部文件夹	Collapse all folders
+展开全部文件夹	Expand all folders
+打开文件夹为仓库	Open folder as vault
+协作空间	Collaboration space
+排序方式	Sort
+重新读取文件树	Reload file tree
+还没有仓库	No vaults yet
+打开一个文件夹作为仓库，或经工具条云钮登录协作空间。	Open a folder as a vault, or use the cloud button above to sign in to a collaboration space.
+打开文件夹	Open folder
+打开仓库	Open a vault
+移到根目录	Move to root
+松手移到根目录	Release to move to root
+在文件面板打开仓库后，在这里按名称检索文件	Open a vault in the Files panel, then search files by name here.
+在文件面板或搜索面板单击一个 .md 笔记开始编辑	Click a .md note in the Files or Search panel to start editing.
+打开仓库后在这里查看最近打开的文件	Open a vault to see recently opened files here.
+打开仓库后在这里查看各文件的版本记录	Open a vault to browse version history per file.
+打开仓库后在这里查看活动与日程	Open a vault to see activity and events here.
+开始新的 AI 对话	Start a new AI chat
+在下方输入消息，Enter 发送	Type a message below and press Enter to send.
+打开画布	Open a canvas
+在文件面板或搜索面板单击一个 .atlx 画布文件	Click an .atlx canvas file in the Files or Search panel.
+打开表格	Open a table
+在文件面板或搜索面板单击一个 .atb 表格文件	Click an .atb table file in the Files or Search panel.
+打开笔记	Open a note
+笔记属性	Note properties
+打开一篇笔记后在此查看与编辑其属性	Open a note to view and edit its properties here.
+画布属性	Canvas properties
+打开一篇画布后在此查看其属性	Open a canvas to view its properties here.
+未进入协作空间	Not in a collaboration space
+登录并进入空间后在这里查看成员与在线设备	Sign in and enter a space to see members and online devices here.
+还没有可搜索的文件	No searchable files yet
+无匹配文件	No matching files
+换个关键词，或输入所在文件夹的名字	Try another keyword, or the name of the folder it is in.
+暂无最近打开	Nothing opened yet
+打开文件后在这里列出最近访问的条目	Recently visited files will appear here.
+历史聚合失败	Failed to load history
+暂无历史记录	No history yet
+编辑并保存文件后，版本会出现在这里	Versions appear here after you edit and save a file.
+重试	Retry
+
+# ---- 文件 / 仓库 / 排序菜单 ----
+名称 (A-Z)	Name (A–Z)
+名称 (Z-A)	Name (Z–A)
+编辑时间 (从新到旧)	Edited (newest first)
+编辑时间 (从旧到新)	Edited (oldest first)
+当前	Current
+在文件管理器中打开	Reveal in file manager
+从列表移除	Remove from list
+当前仓库	Current vault
+只从列表移除，不影响磁盘文件	Removes it from this list only; files on disk stay.
+确认移除	Remove
+新建画布	New canvas
+新建笔记	New note
+新建表格	New table
+新建文件夹	New folder
+新建{name}	New {name}
+图标颜色	Icon color
+创建副本	Duplicate
+重命名	Rename
+删除	Delete
+复制绝对路径	Copy absolute path
+复制相对路径	Copy relative path
+在文件管理器中显示	Show in file manager
+注册为提示词	Register as prompt
+注销提示词	Unregister prompt
+当前角色为只读，无法修改提示词	Read-only role cannot change prompts.
+文件夹包含 {count} 个文件/文件夹	Folder contains {count} items
+删除后不可恢复	This cannot be undone.
+确认删除	Delete
+转换为画布	Convert to canvas
+画布转换	Canvas conversion
+
+# ---- 场景 / 布局 / 面板 / 标签菜单 ----
+场景	Scenes
+新建场景	New scene
+删除场景「{name}」？	Delete the scene “{name}”?
+其下 {count} 套布局将一并删除。	Its {count} layouts will be deleted too.
+取消主面板	Unset main panel
+设为主面板	Set as main panel
+先把工具视图移出面板	Move tool views out of this panel first
+删除面板	Delete panel
+主面板不可删除	The main panel cannot be deleted.
+最后一个面板不可删除	The last panel cannot be deleted.
+左右分割	Split horizontally
+上下分割	Split vertically
+解锁	Unlock
+锁定	Lock
+拖回主窗	Dock back to main window
+关闭该标签	Close this tab
+已锁定，需先解锁	Locked; unlock it first.
+切换标签视图	Switch tab view
+主窗口	Main window
+文档只在主窗口内显示	Documents open in the main window only.
+已占用	In use
+该视图已在其他位置（全局唯一）	This view is already shown elsewhere (one per app).
+切换显示的文件	Switch shown file
+关闭文件	Close file
+关闭	Close
+在文件面板定位	Show in Files panel
+本组	This panel
+主要	Main
+文档只在主面板中显示	Documents open in the main panel only.
+
+# ---- 内置视图名 ----
+画布	Canvas
+笔记	Notes
+表格	Tables
+文件	Files
+搜索	Search
+属性	Properties
+AI 对话	AI chat
+协作房间	Collaboration room
+仓库历史	Vault history
+最近打开	Recent
+日历	Calendar
