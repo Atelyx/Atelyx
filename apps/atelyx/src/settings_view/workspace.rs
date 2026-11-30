@@ -4,11 +4,10 @@ use iced::widget::{column, container};
 use iced::{Element, Length, Padding};
 
 use crate::layout_view::{open_popup, PopupState};
-use crate::settings_view::{group_head, setting_row};
+use crate::settings_view::{group_head, setting_group, setting_row, settings_page};
 use crate::ui::controls;
 use crate::ui::i18n;
 use crate::ui::palette as pal;
-use crate::ui::scroll;
 use crate::ui::text;
 use crate::{App, Message, RepoKind};
 
@@ -51,13 +50,10 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
         );
     }
     col = col.push(group_head("启动", "", true));
-    col = col.push(setting_row(
+    col = col.push(setting_group(vec![setting_row(
         "启动时切换场景",
         "进入仓库时切到指定场景（跟随当前 = 保持上次界面）",
         trigger,
-    ));
-    scroll::v(container(col).padding(Padding::ZERO.top(4.0).bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    )]));
+    settings_page(col)
 }

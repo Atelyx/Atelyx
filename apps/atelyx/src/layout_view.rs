@@ -41,6 +41,8 @@ impl UiMetrics {
     pub const HEADER_INSET: f32 = 6.0;
     /// 标签文字最大宽度（超出省略号截断）。
     pub const TAB_TEXT_MAX_W: f32 = 120.0;
+    /// 标签条视口上限：给新建布局、场景选择器与窗口拖拽留出固定位置。
+    pub const TAB_STRIP_MAX_W: f32 = 560.0;
     /// 窗口边缘缩放命中带厚度（四边）。
     pub const RESIZE_EDGE: f32 = 5.0;
     /// 窗口边缘缩放命中区边长（四角，叠在四边命中带之上）。
@@ -802,14 +804,17 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
     if insert_at == Some(entries.len()) {
         tabs = tabs.push(titlebar_insert_marker());
     }
-    let tabs = scrollable(container(row![tabs,
-        controls::icon_button("plus", 13.0, 28.0, Variant::SubtleBg,
-            Some(Message::LayoutNew), Some((window, i18n::t("新建布局").into()))),
-    ]))
-    .direction(scrollable::Direction::Horizontal(scroll::hidden()))
-    .on_scroll(|v| Message::TabStripScrolled(None, v.absolute_offset().x))
-    .width(Length::Shrink)
-    .height(Length::Shrink);
+    let tabs = container(
+        scrollable(container(tabs))
+            .direction(scrollable::Direction::Horizontal(scroll::hidden()))
+            .on_scroll(|v| Message::TabStripScrolled(None, v.absolute_offset().x))
+            .width(Length::Shrink)
+            .height(Length::Shrink),
+    )
+    .max_width(UiMetrics::TAB_STRIP_MAX_W);
+    // 「新建布局」钉在滚动条外：布局再多也不随标签一起滚走
+    let new_layout_btn = controls::icon_button("plus", 13.0, 28.0, Variant::SubtleBg,
+        Some(Message::LayoutNew), Some((window, i18n::t("新建布局").into())));
 
     // 场景选择器
     let scene_name = app.active_scene().map(|s| s.name.clone()).unwrap_or_default();
@@ -889,6 +894,7 @@ fn titlebar<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> 
         row![
             brand,
             tabs,
+            new_layout_btn,
             drag_spring,
             selector,
             settings_btn,
@@ -1237,7 +1243,7 @@ fn panel_view<'a>(
     }
     right = right.push(
         mouse_area(
-            button(icon("menu", 13.0, pal::text_muted()))
+            button(icon("ellipsis", 13.0, pal::text_muted()))
                 .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                 .style(|_t, status| button::Style {
                     background: None,
@@ -2138,7 +2144,7 @@ pub(crate) fn inspector_view<'a>(app: &'a App, window: iced::window::Id) -> Elem
     }
     if app.ui.last_note_file.is_none() {
         return controls::empty_state(
-            "info",
+            "list",
             i18n::t("笔记属性"),
             i18n::t("打开一篇笔记后在此查看与编辑其属性"),
             None,
@@ -2221,7 +2227,7 @@ pub fn detached_view<'a>(
     let mut right = row![].spacing(4).padding(Padding::ZERO.right(6.0));
     right = right.push(
         mouse_area(
-            button(icon("menu", 13.0, pal::text_muted()))
+            button(icon("ellipsis", 13.0, pal::text_muted()))
                 .padding(Padding::ZERO.horizontal(6.0).vertical(2.0))
                 .style(|_t, status| button::Style {
                     background: None,

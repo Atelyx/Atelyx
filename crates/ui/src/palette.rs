@@ -182,13 +182,13 @@ const LIGHT: Tokens = Tokens {
     scrim_strong: rgba(26, 21, 15, 0.82),
     text_primary: rgb(0x2b, 0x27, 0x21),
     text_secondary: rgb(0x5f, 0x58, 0x4c),
-    text_muted: rgb(0x7d, 0x73, 0x62),
+    text_muted: rgb(0x71, 0x67, 0x54),
     border_subtle: rgb(0xe4, 0xde, 0xd0),
     border: rgb(0xd5, 0xcd, 0xbb),
     border_strong: rgb(0xbd, 0xb2, 0x9c),
     hover: rgba(43, 39, 33, 0.075),
     hover_lift: rgba(43, 39, 33, 0.05),
-    input_placeholder: rgb(0x7d, 0x73, 0x62),
+    input_placeholder: rgb(0x71, 0x67, 0x54),
     accent: rgb(0x8f, 0x62, 0x18),
     accent_hover: rgb(0x7a, 0x53, 0x12),
     accent_fg: rgb(0xff, 0xf7, 0xe8),
@@ -618,6 +618,9 @@ mod tests {
         }
         assert!(contrast(t.text_primary, t.bg_primary) >= 10.0);
         assert!(contrast(t.text_secondary, t.bg_primary) >= 5.0);
+        // 弱化文字承载说明与元数据（12px 小字），纸底与卡片底都要过 AA 小字线
+        assert!(contrast(t.text_muted, t.bg_primary) >= 4.5);
+        assert!(contrast(t.text_muted, t.bg_tertiary) >= 4.5);
         assert!(contrast(t.accent, t.bg_primary) >= 4.5);
         assert!(contrast(t.accent_fg, t.accent) >= 4.5);
     }

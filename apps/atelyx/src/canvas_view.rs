@@ -2285,7 +2285,7 @@ fn draw_icon_glyph(frame: &mut Frame, name: &str, x: f32, y: f32, size: f32, col
 pub fn canvas_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a> {
     let Some(session) = &app.canvas else {
         return controls::empty_state(
-            "palette",
+            "canvas",
             i18n::t("打开画布"),
             i18n::t("在文件面板或搜索面板单击一个 .atlx 画布文件"),
             None,
@@ -2393,7 +2393,7 @@ fn toolbar<'a>(
         save_state,
         ai_pills,
         open_in_panel,
-        controls::icon_button("maximize", 13.0, 24.0, controls::Variant::Ghost,
+        controls::icon_button("expand", 13.0, 24.0, controls::Variant::Ghost,
             Some(Message::Canvas(CanvasMsg::FitView)), Some((window, i18n::t("适应视图").into()))),
         controls::icon_button("zoom-in", 13.0, 24.0, controls::Variant::Ghost,
             Some(zoom_msg(ZOOM_STEP)), Some((window, i18n::t("放大").into()))),
@@ -3226,7 +3226,7 @@ fn props_row(label: &str, value: String) -> iced::Element<'static, Message> {
 pub fn props_panel(app: &App) -> iced::Element<'static, Message> {
     let Some(session) = &app.canvas else {
         return controls::empty_state(
-            "info",
+            "canvas",
             i18n::t("画布属性"),
             i18n::t("打开一篇画布后在此查看其属性"),
             None,

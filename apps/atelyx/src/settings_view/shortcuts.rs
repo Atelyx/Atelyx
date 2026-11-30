@@ -5,11 +5,10 @@ use iced::widget::{column, container, mouse_area, row, space};
 use iced::{border, Element, Length, Padding};
 
 use crate::commands::{self, Scope};
-use crate::settings_view::group_head;
+use crate::settings_view::{group_head, settings_page};
 use crate::ui::controls;
 use crate::ui::i18n;
 use crate::ui::palette as pal;
-use crate::ui::scroll;
 use crate::ui::text;
 use crate::{App, Message};
 
@@ -28,10 +27,7 @@ pub fn view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
             col = col.push(scope_group(app, window, scope, &resolved));
         }
     }
-    scroll::v(container(col).padding(Padding::ZERO.top(4.0).bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    settings_page(col)
 }
 
 /// 领域分组卡片：组标题行 + 组内命令行（归属由分组标题承载，行内不再标领域）。

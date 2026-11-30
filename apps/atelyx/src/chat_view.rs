@@ -300,7 +300,7 @@ fn top_bar(app: &App, window: iced::window::Id) -> iced::Element<'_, Message> {
     left = left.push(Space::new().width(Length::Fill));
     let mut right = row![
         controls::icon_button(
-            "file-plus",
+            "plus",
             13.0,
             24.0,
             controls::Variant::Ghost,

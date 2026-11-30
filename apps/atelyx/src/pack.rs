@@ -12,12 +12,12 @@ type ViewProvider = for<'a> fn(&'a App, window::Id) -> Element<'a, Message>;
 
 /// 壳内原生视图：顺序即选择器里视图的出现序。
 pub(crate) const NATIVE_VIEWS: &[NativeView] = &[
-    NativeView { id: "canvas", label: "画布", icon: "palette" },
+    NativeView { id: "canvas", label: "画布", icon: "canvas" },
     NativeView { id: "note", label: "笔记", icon: "file-text" },
     NativeView { id: "table", label: "表格", icon: "table" },
-    NativeView { id: "files", label: "文件", icon: "files" },
+    NativeView { id: "files", label: "文件", icon: "folder-tree" },
     NativeView { id: "search", label: "搜索", icon: "search" },
-    NativeView { id: "inspector", label: "属性", icon: "info" },
+    NativeView { id: "inspector", label: "属性", icon: "list" },
     NativeView { id: "aichat", label: "AI 对话", icon: "sparkles" },
     NativeView { id: "collabroom", label: "协作房间", icon: "users" },
     NativeView { id: "repohistory", label: "仓库历史", icon: "history" },

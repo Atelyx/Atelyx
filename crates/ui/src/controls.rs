@@ -665,11 +665,25 @@ pub fn number_input<M: UiHost>(
 /// 列表行按钮样式：透明底、悬停/按下 HOVER 底、`selected` = ACCENT_SOFT 底。
 /// 内容文字色由文字部件自带，样式层只兜底主文字色。
 pub fn row_style(selected: bool, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    row_style_on(selected, radius, pal::hover())
+}
+
+/// 卡片内列表行的悬停样式：卡片已占 `bg_tertiary`，深色档 `hover()` 与其同色会看不见，
+/// 改用叠白（`hover_lift`）。
+pub fn card_row_style(selected: bool, radius: f32) -> impl Fn(&Theme, button::Status) -> button::Style {
+    row_style_on(selected, radius, pal::hover_lift())
+}
+
+fn row_style_on(
+    selected: bool,
+    radius: f32,
+    hover: Color,
+) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_t, status| button::Style {
         background: if selected {
             Some(pal::accent_soft().into())
         } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
-            Some(pal::hover().into())
+            Some(hover.into())
         } else {
             None
         },

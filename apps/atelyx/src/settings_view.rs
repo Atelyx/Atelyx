@@ -44,7 +44,7 @@ struct SettingsItem {
 const APP_SETTINGS: &[SettingsItem] = &[
     SettingsItem { id: "general", label: "通用", icon: "settings" },
     SettingsItem { id: "collab", label: "多人协作", icon: "users" },
-    SettingsItem { id: "editorPrefs", label: "编辑器", icon: "pen-line" },
+    SettingsItem { id: "editorPrefs", label: "阅读", icon: "file-text" },
     SettingsItem { id: "shortcuts", label: "快捷键", icon: "keyboard" },
     SettingsItem { id: "plugins", label: "插件", icon: "puzzle" },
 ];
@@ -53,7 +53,7 @@ const REPO_SETTINGS: &[SettingsItem] = &[
     SettingsItem { id: "ai", label: "AI 设置", icon: "bot" },
     SettingsItem { id: "files", label: "文件与路径", icon: "folder-tree" },
     SettingsItem { id: "workspace", label: "工作区", icon: "panel-layout" },
-    SettingsItem { id: "editor", label: "编辑器", icon: "pen-line" },
+    SettingsItem { id: "editor", label: "维护", icon: "wrench" },
 ];
 
 fn settings_item(item: &SettingsItem, active_tab: &str) -> Element<'static, Message> {
@@ -219,6 +219,7 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
             .spacing(2),
         )
         .width(Length::Fill)
+        .max_width(CONTENT_MAX_W)
         .padding(Padding::ZERO.horizontal(20.0).vertical(12.0)),
         controls::h_divider_subtle(),
         settings_body(app, window),
@@ -266,7 +267,26 @@ fn settings_tab_body<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     }
 }
 
-/// 设置行卡片：左标题与描述，右控件（垂直居中）。
+/// 设置正文最大宽度：宽屏下标题与控件不被推到天边，短行表单保持可扫读的行长。
+pub(crate) const CONTENT_MAX_W: f32 = 820.0;
+
+/// 设置分区正文：左对齐 + 限宽 + 分区滚动（各分区共用同一内边距与滚动形态）。
+pub fn settings_page<'a>(col: iced::widget::Column<'a, Message>) -> Element<'a, Message> {
+    let content = container(col)
+        .width(Length::Fill)
+        .max_width(CONTENT_MAX_W)
+        .align_x(iced::Alignment::Start);
+    scroll::v(
+        container(content)
+            .width(Length::Fill)
+            .padding(Padding::ZERO.top(4.0).bottom(24.0)),
+    )
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
+}
+
+/// 设置行：左标题与描述，右控件（垂直居中）；行本身透明，由 [`setting_group`] 统一承载卡片。
 pub fn setting_row(
     title: &str,
     desc: &str,
@@ -275,7 +295,7 @@ pub fn setting_row(
     // 设置行文案统一在此取词：调用方写字面原文即可，缺译按原文显示
     let title = i18n::translated(title).unwrap_or(title);
     let desc = i18n::translated(desc).unwrap_or(desc);
-    controls::card(
+    container(
         row![
             column![
                 text(title.to_string())
@@ -290,8 +310,28 @@ pub fn setting_row(
         ]
         .spacing(12)
         .align_y(iced::alignment::Vertical::Center),
-        Padding::ZERO.horizontal(12.0).vertical(10.0),
     )
+    .width(Length::Fill)
+    .padding(Padding::ZERO.horizontal(12.0).vertical(10.0))
+    .into()
+}
+
+/// 一组设置行：同一张卡片 + 行间 1px 分隔线（行内衬 12，线两端内缩对齐文字）。
+pub fn setting_group<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
+    let mut col = iced::widget::Column::<Message>::new()
+        .spacing(0)
+        .width(Length::Fill);
+    for (i, row) in rows.into_iter().enumerate() {
+        if i > 0 {
+            col = col.push(
+                container(controls::divider(false, pal::border(), Length::Fill))
+                    .width(Length::Fill)
+                    .padding(Padding::ZERO.horizontal(12.0)),
+            );
+        }
+        col = col.push(row);
+    }
+    controls::card(col, Padding::ZERO)
 }
 
 /// 一组导航：分组头 + 条目（条目间距 4）。
@@ -374,7 +414,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
                 row![button(swatch_row)
                     .width(Length::Fill)
                     .padding(0.0)
-                    .style(controls::row_style(false, pal::RADIUS_SM))
+                    .style(controls::card_row_style(false, pal::RADIUS_SM))
                     .on_press(Message::ColorPicker(
                         crate::color_picker_actions::ColorPickerMsg::OpenCollab { window },
                     ))],
@@ -433,10 +473,7 @@ fn collab_settings_view(app: &App, window: iced::window::Id) -> Element<'static,
             }
         }
     }
-    scroll::v(container(col).padding(Padding::ZERO.top(4.0).bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    settings_page(col)
 }
 
 /// 分组头：竖条 + 标题 + 右对齐 hint（hint 空串 = 不展示）。
@@ -487,13 +524,13 @@ fn tab_meta(tab: &str, app: &App) -> (String, bool, String) {
     let (title, repo_level, desc) = match tab {
         "general" => (i18n::t("通用"), false, app_desc),
         "collab" => (i18n::t("多人协作"), false, app_desc),
-        "editorPrefs" => (i18n::t("编辑器"), false, app_desc),
+        "editorPrefs" => (i18n::t("阅读"), false, app_desc),
         "shortcuts" => (i18n::t("快捷键"), false, app_desc),
         "plugins" => (i18n::t("插件"), false, app_desc),
         "ai" => (i18n::t("AI 设置"), true, vault_desc),
         "files" => (i18n::t("文件与路径"), true, vault_desc),
         "workspace" => (i18n::t("工作区"), true, vault_desc),
-        "editor" => (i18n::t("编辑器"), true, vault_desc),
+        "editor" => (i18n::t("维护"), true, vault_desc),
         "about" => (i18n::t("关于"), false, i18n::t("版本 · 检查更新 · 项目主页").to_string()),
         _ => (i18n::t("设置"), false, String::new()),
     };

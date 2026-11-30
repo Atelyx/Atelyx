@@ -856,3 +856,4 @@ API key 迁移密钥链失败，已取消保存：{err}	API key 迁移金鑰圈�
 API key 随仓库保存	API key 随仓庫儲存
 API key 写入密钥链失败，已取消保存：{e}	API key 寫入金鑰圈失敗，已取消儲存：{e}
 YAML 格式错误，属性面板暂不可编辑	YAML 格式錯誤，屬性面板暫不可編輯
+维护	維護

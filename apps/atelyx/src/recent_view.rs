@@ -228,7 +228,7 @@ pub fn recent_view(app: &App, _window: iced::window::Id) -> Element<'_, Message>
                 )
                 .width(Length::Fill)
                 .padding(0.0)
-                .style(controls::row_style(false, pal::RADIUS_MD))
+                .style(controls::card_row_style(false, pal::RADIUS_MD))
                 .on_press(Message::OpenFile(e.file.clone())),
                 Padding::ZERO.horizontal(10.0).vertical(8.0),
             ),

@@ -1051,7 +1051,7 @@ enum Message {
     History(history_browser::HistoryBrowserMsg),
     /// 画布回滚写盘回执（gen 守卫；失败提示不阻塞）。
     CanvasHistoryRestored(u64, String, Result<(), String>),
-    /// 重建内部链接（设置-编辑器：二段确认 / 队列执行 / 回执）。
+    /// 重建内部链接（设置-维护：二段确认 / 队列执行 / 回执）。
     RebuildLinks(settings_view::editor::RebuildLinksMsg),
     /// 历史记录/回滚落盘完成 → 重读版本列表。
     HistoryRecorded(u64, Option<String>),
@@ -1360,13 +1360,13 @@ enum Message {
     AutoUpdateToggle,
     /// 设置-通用：开机自启开关（写系统启动项；失败提示并回读真实状态）。
     AutostartToggle,
-    /// 设置-编辑器：宽松换行开关。
+    /// 设置-阅读：宽松换行开关。
     SoftWrapToggle,
-    /// 设置-编辑器：页面内标题开关。
+    /// 设置-阅读：页面内标题开关。
     InPageTitleToggle,
-    /// 设置-编辑器：正文行宽草稿输入（数字过滤）。
+    /// 设置-阅读：正文行宽草稿输入（数字过滤）。
     ContentWidthInput(String),
-    /// 设置-编辑器：正文行宽提交（0 = 不限；越界非法值忽略）。
+    /// 设置-阅读：正文行宽提交（0 = 不限；越界非法值忽略）。
     ContentWidthCommit,
     /// 设置-文件：排除文件夹草稿输入（逗号分隔）。
     ExcludeFoldersInput(String),
@@ -2240,7 +2240,7 @@ pub struct App {
     pub repo_history_loading: bool,
     /// 最近打开条目存在性校验的上次发起时刻（视图展示期节流）。
     recent_checked_at: Option<Instant>,
-    /// 设置-编辑器：重建内部链接会话态。
+    /// 设置-维护：重建内部链接会话态。
     pub rebuild_links: settings_view::editor::RebuildLinksState,
     /// 文件面板排序（仓库 config 的 fileExplorerSort；缺省编辑时间从新到旧）。
     pub file_sort: String,

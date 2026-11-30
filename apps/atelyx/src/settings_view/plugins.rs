@@ -23,7 +23,7 @@ use atelyx_core::plugin_runtime::{
 use atelyx_core::space_client::SpaceError;
 
 
-use crate::settings_view::group_head;
+use crate::settings_view::{group_head, settings_page};
 use crate::ui::controls;
 use crate::ui::icon::icon;
 use crate::ui::notify::Level as NoticeLevel;
@@ -2424,10 +2424,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
         .padding(Padding::ZERO.horizontal(20.0))
         .push(tabs)
         .push(body);
-    scroll::v(container(col).padding(Padding::ZERO.top(4.0).bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    settings_page(col)
 }
 
 /// 已安装页：安装入口 + 已装列表（卡片含启停 / 详情 / 卸载 / 重试）。

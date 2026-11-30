@@ -856,3 +856,4 @@ API key 迁移密钥链失败，已取消保存：{err}	Failed to migrate the AP
 API key 随仓库保存	Save the API key with the vault
 API key 写入密钥链失败，已取消保存：{e}	Failed to write the API key to the keychain; save cancelled: {e}
 YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the properties panel is read-only for now.
+维护	メンテナンス

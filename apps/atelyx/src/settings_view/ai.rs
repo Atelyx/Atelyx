@@ -1450,14 +1450,19 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
         .into()
     };
 
-    column![
+    let page = column![
         body,
         controls::h_divider_subtle(),
-        container(bottom).width(Length::Fill).padding(Padding::new(20.0).vertical(8.0)),
+        container(bottom).width(Length::Fill).padding(Padding::ZERO.vertical(8.0)),
     ]
     .width(Length::Fill)
-    .height(Length::Fill)
-    .into()
+    .height(Length::Fill);
+    container(page)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .max_width(super::CONTENT_MAX_W)
+        .padding(Padding::ZERO.horizontal(20.0))
+        .into()
 }
 
 fn is_space(app: &App) -> bool {
@@ -1748,7 +1753,7 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
 fn models_view(app: &App, window: iced::window::Id) -> Element<'static, Message> {
     let ro = readonly(app);
     let model_count = app.repo_config.providers.iter().flatten().map(|p| p.models.len()).sum::<usize>();
-    let mut col = column![].spacing(8);
+    let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     if model_count == 0 {
         col = col.push(container(controls::empty_state("sparkles", i18n::t("还没有可用的模型"), i18n::t("模型清单来自供应商；先去「供应商」添加并填入模型清单"),
             (!ro).then(|| (
@@ -1765,11 +1770,11 @@ fn models_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         FORM_W,
         (!ro && model_count > 0).then(|| open_popup(app, window, PopupState::AiDefaultModelMenu)),
     );
-    col = col.push(super::setting_row(
+    col = col.push(super::setting_group(vec![super::setting_row(
         "选择模型",
         "画布对话卡与表格 AI 字段未指定模型时使用；未设置时相关功能会提示先选择",
         default_trigger,
-    ));
+    )]));
     col = col.push(super::group_head("话题自动命名", "", true));
     let mode = naming_mode(app);
     let mode_trigger = controls::dropdown_trigger(
@@ -1777,28 +1782,34 @@ fn models_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         FORM_W,
         (!ro).then(|| open_popup(app, window, PopupState::AiNamingMenu)),
     );
-    col = col.push(super::setting_row("自动命名", "新话题首条消息后自动起标题", mode_trigger));
+    let mut naming_rows = vec![super::setting_row(
+        "自动命名",
+        "新话题首条消息后自动起标题",
+        mode_trigger,
+    )];
     if mode == NamingMode::Custom {
         let model_trigger = controls::dropdown_trigger(
             &naming_model_label(app),
             FORM_W,
             (!ro && model_count > 0).then(|| open_popup(app, window, PopupState::AiModelMenu)),
         );
-        col = col.push(super::setting_row("命名模型", "一般用小模型；跟随当前模型 = 用对话时的模型", model_trigger));
+        naming_rows.push(super::setting_row(
+            "命名模型",
+            "一般用小模型；跟随当前模型 = 用对话时的模型",
+            model_trigger,
+        ));
     }
+    col = col.push(super::setting_group(naming_rows));
     col = col.push(super::group_head("画布", "", true));
-    col = col.push(super::setting_row(
+    col = col.push(super::setting_group(vec![super::setting_row(
         "对话产出自动落卡",
         "回复正文不落卡（答复留在对话卡）；Agent 写出的文件在对话卡旁生成卡片并连线，读取的文件补引用卡",
         controls::toggle(
             app.repo_config.canvas_auto_materialize.unwrap_or(true),
             (!ro).then(|| Message::Ai(AiMsg::CanvasMaterializeToggle)),
         ),
-    ));
-    scroll::v(container(col).padding(Padding::ZERO.bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    )]));
+    super::settings_page(col)
 }
 
 /// 默认模型显示名：区分未设置 / 配置不完整 / 已失效；已失效时不展示旧值。
@@ -2018,14 +2029,16 @@ fn agent_form(app: &App, a: &vault::AgentConfig, window: iced::window::Id) -> El
         controls::dropdown_trigger(&prompt_label, FORM_W, Some(open_popup(app, window, PopupState::AiAgentPromptMenu)))
     };
 
-    let mut col = column![].spacing(8);
+    let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     col = col.push(super::group_head("Agent", &a.id, true));
-    col = col.push(super::setting_row("名称", "对话入口处的显示名", name_control));
-    col = col.push(super::setting_row(
-        "系统提示词",
-        "选一篇已注册为提示词的笔记，作为每次生成的 system 提示词",
-        prompt_control,
-    ));
+    col = col.push(super::setting_group(vec![
+        super::setting_row("名称", "对话入口处的显示名", name_control),
+        super::setting_row(
+            "系统提示词",
+            "选一篇已注册为提示词的笔记，作为每次生成的 system 提示词",
+            prompt_control,
+        ),
+    ]));
 
     col = col.push(super::group_head("工具", "勾选后该 Agent 的对话可调用", true));
     for (ci, cat) in ToolCategory::ALL.iter().enumerate() {
@@ -2224,9 +2237,13 @@ fn search_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
         controls::dropdown_trigger(provider_label, FORM_W, Some(open_popup(app, window, PopupState::AiSearchProviderMenu)))
     };
 
-    let mut col = column![].spacing(8);
+    let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     col = col.push(super::group_head("搜索源", "", true));
-    col = col.push(super::setting_row("搜索提供方", "AI 联网搜索工具使用的后端", provider_control));
+    let mut search_rows = vec![super::setting_row(
+        "搜索提供方",
+        "AI 联网搜索工具使用的后端",
+        provider_control,
+    )];
     if provider == "searxng" {
         let url_control = if ro {
             value_text(&searxng_url)
@@ -2235,7 +2252,7 @@ fn search_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
                 Message::Ai(AiMsg::SearchSearxUrl(v))
             }, Message::Ai(AiMsg::SearchSave))
         };
-        col = col.push(super::setting_row(
+        search_rows.push(super::setting_row(
             "SearXNG 实例 URL",
             "自建实例地址（需在实例 settings.yml 的 search.formats 加入 json）",
             url_control,
@@ -2269,12 +2286,10 @@ fn search_view(app: &App, window: iced::window::Id) -> Element<'static, Message>
             )
             .into()
         };
-        col = col.push(super::setting_row("Tavily API Key", "请求鉴权凭据", key_control));
+        search_rows.push(super::setting_row("Tavily API Key", "请求鉴权凭据", key_control));
     }
-    scroll::v(container(col).padding(Padding::ZERO.bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    col = col.push(super::setting_group(search_rows));
+    super::settings_page(col)
 }
 
 #[cfg(test)]

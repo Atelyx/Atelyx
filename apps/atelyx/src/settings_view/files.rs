@@ -3,11 +3,10 @@
 use iced::widget::{column, container};
 use iced::{Element, Length, Padding};
 
-use crate::settings_view::{group_head, setting_row};
+use crate::settings_view::{group_head, setting_group, setting_row, settings_page};
 use crate::ui::controls;
 use crate::ui::i18n;
 use crate::ui::palette as pal;
-use crate::ui::scroll;
 use crate::ui::text;
 use crate::{App, Message, RepoKind};
 
@@ -41,7 +40,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
         );
     }
     col = col.push(group_head("文件面板", "", true));
-    col = col.push(setting_row(
+    col = col.push(setting_group(vec![setting_row(
         "排除文件夹",
         "逗号分隔；同名文件夹不在文件树显示（重开仓库生效）",
         if space_mode {
@@ -55,9 +54,9 @@ pub fn view(app: &App) -> Element<'static, Message> {
                 Message::ExcludeFoldersCommit,
             )
         },
-    ));
+    )]));
     col = col.push(group_head("附件", "", true));
-    col = col.push(setting_row(
+    col = col.push(setting_group(vec![setting_row(
         "附件文件夹",
         "导入附件的默认目录（相对仓库根，可含子路径）",
         if space_mode {
@@ -71,9 +70,6 @@ pub fn view(app: &App) -> Element<'static, Message> {
                 Message::AttachmentFolderCommit,
             )
         },
-    ));
-    scroll::v(container(col).padding(Padding::ZERO.top(4.0).bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    )]));
+    settings_page(col)
 }

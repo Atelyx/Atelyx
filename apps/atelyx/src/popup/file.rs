@@ -147,7 +147,7 @@ fn file_menu_entries(
 ) -> Vec<(usize, MenuEntry<'static, Message>)> {
     let mut entries: Vec<(usize, MenuEntry<Message>)> = Vec::new();
     if is_dir {
-        entries.push((0, MenuEntry::action_icon(i18n::t("新建画布"), "palette", Message::DraftStart(rel.to_string(), crate::DraftKind::Canvas))));
+        entries.push((0, MenuEntry::action_icon(i18n::t("新建画布"), "canvas", Message::DraftStart(rel.to_string(), crate::DraftKind::Canvas))));
         entries.push((0, MenuEntry::action_icon(i18n::t("新建笔记"), "sticky-note",
             Message::DraftStart(rel.to_string(), DraftKind::Note))));
         entries.push((0, MenuEntry::action_icon(i18n::t("新建表格"), "table", Message::DraftStart(rel.to_string(), crate::DraftKind::Table))));

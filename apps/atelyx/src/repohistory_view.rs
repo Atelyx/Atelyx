@@ -359,7 +359,7 @@ fn group_card(g: &RepoHistoryGroup, window: iced::window::Id) -> Element<'static
         )
         .width(Length::Fill)
         .padding(0.0)
-        .style(controls::row_style(false, pal::RADIUS_MD))
+        .style(controls::card_row_style(false, pal::RADIUS_MD))
         .on_press(Message::History(crate::history_browser::HistoryBrowserMsg::Open {
             window,
             kind: g.kind,

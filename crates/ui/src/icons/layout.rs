@@ -84,6 +84,15 @@ const LINK: &[Shape] = &[
     Shape::circle(14.4, 9.6, 3.7),
 ];
 
+/// 画布：左列两张卡经一条折线接到右侧卡片（节点 + 连线）。
+const CANVAS: &[Shape] = &[
+    Shape::rect(3.0, 4.0, 7.0, 6.0, 1.5),
+    Shape::rect(3.0, 15.0, 7.0, 6.0, 1.5),
+    Shape::rect(14.0, 9.5, 7.0, 6.0, 1.5),
+    Shape::line(6.5, 10.0, 6.5, 15.0),
+    Shape::line(6.5, 12.5, 14.0, 12.5),
+];
+
 const LAYERS: &[Shape] = &[
     Shape::area(&[[12.0, 3.5], [20.0, 8.0], [12.0, 12.5], [4.0, 8.0]]),
     Shape::poly(&[[4.0, 12.0], [12.0, 16.5], [20.0, 12.0]]),
@@ -145,6 +154,7 @@ pub(super) const ICONS: &[(&str, &[Shape])] = &[
     ("zoom-out", ZOOM_OUT),
     ("unlink", UNLINK),
     ("link", LINK),
+    ("canvas", CANVAS),
     ("layers", LAYERS),
     ("box", BOX),
     ("square", SQUARE),

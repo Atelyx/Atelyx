@@ -1,22 +1,21 @@
-//! 设置-编辑器（仓库级）：批量重建内部链接（危险操作卡，二段确认 + 写盘队列执行）。
+//! 设置-维护（仓库级）：批量重建内部链接（危险操作卡，二段确认 + 写盘队列执行）。
 
 use iced::alignment::Vertical;
 use iced::widget::{column, container, row};
 use iced::{Element, Length, Padding, Task, border, widget::container::Style};
 use atelyx_core::rebuild_links;
 
-use crate::settings_view::group_head;
+use crate::settings_view::{group_head, settings_page};
 use crate::ui::controls;
 use crate::ui::i18n;
 use crate::ui::icon::icon;
 use crate::ui::notify::Level as NoticeLevel;
 use crate::ui::palette as pal;
-use crate::ui::scroll;
 use crate::ui::text;
 use crate::ui::bold;
 use crate::{App, Message, RepoKind};
 
-/// 重建链接会话态（设置-编辑器；随容器切换清空）。
+/// 重建链接会话态（设置-维护；随容器切换清空）。
 #[derive(Debug, Clone, PartialEq)]
 pub enum RebuildLinksState {
     Idle,
@@ -160,10 +159,7 @@ pub fn view(app: &App) -> Element<'static, Message> {
     let mut col = column![].spacing(8).padding(Padding::ZERO.horizontal(20.0));
     col = col.push(group_head("批量操作", "", true));
     col = col.push(rebuild_card(app));
-    scroll::v(container(col).padding(Padding::ZERO.top(4.0).bottom(24.0)))
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into()
+    settings_page(col)
 }
 
 /// 重建内部链接卡（危险形态：红调边框 + danger 按钮）。

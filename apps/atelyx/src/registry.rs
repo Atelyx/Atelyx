@@ -16,8 +16,8 @@ pub fn doc_icon(ext: &str) -> &'static str {
     match ext.trim_start_matches('.').to_ascii_lowercase().as_str() {
         "md" => "sticky-note",
         "atb" => "table",
-        "atlx" => "palette",
-        "canvas" => "layout-dashboard",
+        "atlx" => "canvas",
+        "canvas" => "canvas",
         _ => "paperclip",
     }
 }
