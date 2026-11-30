@@ -320,20 +320,6 @@ fn item_button<M: UiHost>(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn check_marks_selected_entry() {
-        assert!(matches!(MenuEntry::check("甲", true, 1u8), MenuEntry::Checked { .. }));
-        assert!(matches!(
-            MenuEntry::check("甲", false, 1u8),
-            MenuEntry::Action { disabled: false, danger: false, .. }
-        ));
-    }
-}
-
 /// 分隔线：上下 4px 留白 + 1px 通栏线。
 fn divider<M: 'static>() -> Element<'static, M> {
     container(
@@ -348,4 +334,18 @@ fn divider<M: 'static>() -> Element<'static, M> {
     .padding(Padding::ZERO.vertical(4.0))
     .width(Length::Fill)
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_marks_selected_entry() {
+        assert!(matches!(MenuEntry::check("甲", true, 1u8), MenuEntry::Checked { .. }));
+        assert!(matches!(
+            MenuEntry::check("甲", false, 1u8),
+            MenuEntry::Action { disabled: false, danger: false, .. }
+        ));
+    }
 }

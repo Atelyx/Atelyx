@@ -749,8 +749,6 @@ impl SpaceClient {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct WriteAck {
-            #[allow(dead_code)]
-            updated_at: i64,
             /// 缺省 false：对端未返回该字段时按覆盖写处理。
             #[serde(default)]
             created: bool,
@@ -1163,12 +1161,13 @@ mod tests {
     /// 写文件回执按服务端真实形状（camelCase）解码：字段名不匹配会把落盘成功当失败上报。
     #[tokio::test]
     async fn 写文件回执按服务端键名解码() {
-        let (base, server) = spawn_json_server(r#"{"updatedAt": 123}"#);
+        let (base, server) = spawn_json_server(r#"{"created": true}"#);
         let client = SpaceClient::new(&base, "tok".to_string()).expect("回环放行");
-        client
+        let created = client
             .put_file_text("s1", "notes/a.md", "正文")
             .await
             .expect("camelCase 回执应可解码");
+        assert!(created);
         server.join().expect("服务端线程不 panic");
     }
 

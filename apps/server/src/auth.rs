@@ -279,7 +279,7 @@ pub async fn revoke_device(
     user: AuthUser,
     Path(session_id): Path<String>,
 ) -> ApiResult<Json<serde_json::Value>> {
-    let removed = state.mutate(|p| {
+    state.mutate(|p| {
         let before = p.sessions.len();
         p.sessions.retain(|s| !(s.user_id == user.user_id && s.id == session_id));
         if p.sessions.len() == before {
@@ -287,7 +287,6 @@ pub async fn revoke_device(
         }
         Ok(())
     }).await?;
-    let _ = removed;
     Ok(Json(json!({})))
 }
 

@@ -3020,8 +3020,8 @@ fn rewrite_note_links(text: &str, old_rel: &str, new_rel: &str) -> Option<String
             return span.to_string();
         };
         changed = true;
-        // 只换 target，label 原样（span 形如 `[..](..)`，取首个 `](` 前的标签段）
-        let label_end = span.find("](").unwrap_or(span.len() - 1);
+        // 只换 target，label 原样；上方 markdown_link_path 已确认跨度含 `](`
+        let label_end = span.find("](").expect("链接跨度含 ](");
         format!("{}]({new_target})", &span[..label_end])
     });
     changed.then_some(out)
