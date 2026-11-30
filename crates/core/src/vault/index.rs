@@ -159,6 +159,11 @@ fn file_stamp(path: &Path) -> Option<FileStamp> {
 }
 
 //
+// 跨侧契约：本文件与 `links.rs` 的标签 / 代码块扫描纯函数（聚合计数、frontmatter 标签解析、
+// 缩进推导、块列表、流式数组、行内标签起点、围栏与反引号闭合）与服务端
+// `apps/server/src/index.rs` 逐份同口径复制；任一侧语义改动必须同步另一侧，
+// 由 `fixtures/index_contract/conformance.json` 两侧对拍锁定。
+//
 // 设计要点：
 // - 正文任意处 `#标签` 与 frontmatter `tags` 共同构成仓库标签词汇表（属性区 tags 候选建议的数据源）；
 // - 与反链索引同一套指纹增量刷新（mtime+size diff，只重读变化 .md，缺失剔除，外部编辑自愈）；
@@ -399,6 +404,67 @@ fn tag_at(body: &str, i: usize) -> Option<String> {
         return None;
     }
     Some(body[i + 1..i + 1 + end].to_string())
+}
+
+/// 跨侧对拍专用入口：把标签索引纯函数以普通类型暴露给 `crates/core/tests/` 对拍测试；
+/// 与服务端 `index::tag_conformance` 同名包装一一对应，两侧读同一份
+/// `fixtures/index_contract/conformance.json` 断言。生产功能不经此入口。
+pub mod tag_conformance {
+    use super::*;
+
+    /// 提取一篇笔记的全部标签，返回排序数组（顺序无关）。
+    pub fn note_tags(content: &str) -> Vec<String> {
+        let mut tags: Vec<String> = super::extract_note_tags(content).into_iter().collect();
+        tags.sort();
+        tags
+    }
+
+    /// 聚合多份标签集合，返回 `(标签, 含该标签的笔记数)`，按 count 降序、名称升序。
+    pub fn aggregate(sets: &[Vec<String>]) -> Vec<(String, u32)> {
+        let mut index = TagIndex::default();
+        for (i, set) in sets.iter().enumerate() {
+            index
+                .tags
+                .insert(format!("f{i}.md"), set.iter().cloned().collect::<HashSet<_>>());
+        }
+        super::aggregate_tag_counts(&index)
+            .into_iter()
+            .map(|row| (row.tag, row.count))
+            .collect()
+    }
+
+    /// 解析 frontmatter 块顶层 `tags` 键，返回收集到的标签（排序）。
+    pub fn parse_fm_tags(fm: &str) -> Vec<String> {
+        let mut tags = HashSet::new();
+        super::parse_fm_tags(fm, &mut tags);
+        let mut out: Vec<String> = tags.into_iter().collect();
+        out.sort();
+        out
+    }
+
+    /// 顶层键缩进：非空、非注释、非分隔行的最小前导空格数。
+    pub fn root_indent(fm: &str) -> usize {
+        super::root_indent(fm)
+    }
+
+    /// 块列表：`tags:` 之后连续的 `- 项` 行，返回收集到的标签（排序）。
+    pub fn block_list(lines: &[&str]) -> Vec<String> {
+        let mut tags = HashSet::new();
+        super::collect_block_list(&mut lines.iter().copied(), &mut tags);
+        let mut out: Vec<String> = tags.into_iter().collect();
+        out.sort();
+        out
+    }
+
+    /// 流式数组：首行 `[` 之后到闭合 `]` 之前（可跨行）；未闭合返回 None。
+    pub fn flow(first: &str, lines: &[&str]) -> Option<String> {
+        super::collect_flow(first, &mut lines.iter().copied())
+    }
+
+    /// `i` 处若为合法标签起点，返回标签名（不含 `#`）。
+    pub fn tag_at(body: &str, i: usize) -> Option<String> {
+        super::tag_at(body, i)
+    }
 }
 
 #[cfg(test)]

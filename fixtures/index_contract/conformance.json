@@ -1,0 +1,527 @@
+{
+  "description": "索引纯函数跨侧对拍夹具：核心库 `vault::index` / `vault::links` 与服务端 `index` 各自读本文件断言。两侧实现是同口径复制（标签聚合、frontmatter 标签解析、缩进推导、块列表、流式数组、行内标签起点、围栏闭合、行内代码反引号闭合），任一侧语义漂移都会变红。groups = aggregate（聚合计数）、tags（整篇标签提取端到端）、rootIndent（顶层键缩进）、parseFmTags（frontmatter tags 解析）、blockList（块列表收集）、flow（流式数组收集）、tagAt（行内标签起点）、fenceClose（围栏闭合位置）、backtickClose（行内代码反引号闭合位置）。",
+  "aggregate": {
+    "cases": [
+      {
+        "name": "dup_tag_across_files",
+        "description": "同一标签出现在多篇笔记按篇计数；不同标签各自计数",
+        "files": [["a", "b"], ["a"], ["a", "c"]],
+        "rows": [["a", 3], ["b", 1], ["c", 1]]
+      },
+      {
+        "name": "case_sensitive_distinct",
+        "description": "标签名大小写敏感：Work / work / WORK 是三个标签，同频按名称升序",
+        "files": [["Work"], ["work"], ["WORK"]],
+        "rows": [["WORK", 1], ["Work", 1], ["work", 1]]
+      },
+      {
+        "name": "tie_break_name_asc",
+        "description": "同频按标签名称升序，不保留输入顺序",
+        "files": [["b"], ["a"], ["c"]],
+        "rows": [["a", 1], ["b", 1], ["c", 1]]
+      },
+      {
+        "name": "empty_index",
+        "description": "空索引返回空清单",
+        "files": [],
+        "rows": []
+      }
+    ]
+  },
+  "tags": {
+    "cases": [
+      {
+        "name": "fm_flow_inline_and_body",
+        "description": "frontmatter 流式数组与正文内联标签合并去重",
+        "content": "---\ntags: [甲, 乙]\n---\n正文 #丙\n",
+        "tags": ["丙", "甲", "乙"]
+      },
+      {
+        "name": "fm_block_list",
+        "description": "frontmatter 块列表写法",
+        "content": "---\ntags:\n  - x\n  - y\n---\n",
+        "tags": ["x", "y"]
+      },
+      {
+        "name": "fm_block_list_blank_lines",
+        "description": "块列表项之间的空行跳过",
+        "content": "---\ntags:\n  - a\n\n  - b\n---\n",
+        "tags": ["a", "b"]
+      },
+      {
+        "name": "fm_block_list_stops_at_non_list",
+        "description": "首个非列表行结束块列表，后续 - 项不收",
+        "content": "---\ntags:\n  - a\nnote: b\n  - c\n---\n",
+        "tags": ["a"]
+      },
+      {
+        "name": "fm_flow_multiline",
+        "description": "跨行流式数组 + 行内注释剥离",
+        "content": "---\ntags: [\n  甲, # 一\n  乙\n]\n---\n",
+        "tags": ["甲", "乙"]
+      },
+      {
+        "name": "fm_flow_unclosed",
+        "description": "未闭合流式数组整体忽略，不造半截标签",
+        "content": "---\ntags: [a, b\n---\n",
+        "tags": []
+      },
+      {
+        "name": "fm_root_indent_uniform",
+        "description": "整块映射统一缩进时顶层 tags 仍识别",
+        "content": "---\n  tags: [a]\n---\n",
+        "tags": ["a"]
+      },
+      {
+        "name": "fm_nested_deeper_ignored",
+        "description": "嵌套更深的 tags 键不算顶层键",
+        "content": "---\nmeta:\n  tags: [x]\n---\n",
+        "tags": []
+      },
+      {
+        "name": "fm_scalar",
+        "description": "标量写法 tags: foo",
+        "content": "---\ntags: 标签\n---\n",
+        "tags": ["标签"]
+      },
+      {
+        "name": "fm_comment_then_block_list",
+        "description": "值位只有注释时后续 - 项仍按块列表收集",
+        "content": "---\ntags: # 备注\n  - a\n  - b\n---\n",
+        "tags": ["a", "b"]
+      },
+      {
+        "name": "fm_quoted_items",
+        "description": "单双引号包裹的标签剥引号",
+        "content": "---\ntags: ['单', \"双\"]\n---\n",
+        "tags": ["单", "双"]
+      },
+      {
+        "name": "tag_at_alnum_prefix",
+        "description": "前缀字母的 foo#bar 不算标签",
+        "content": "foo#bar\n",
+        "tags": []
+      },
+      {
+        "name": "tag_at_hash_prefix",
+        "description": "##tag 的 # 前是 #，不算标签",
+        "content": "##tag\n",
+        "tags": []
+      },
+      {
+        "name": "tag_at_slash_prefix",
+        "description": "URL 片段 #faq 的 # 前是 /，不算标签",
+        "content": "见 https://x.com/#faq\n",
+        "tags": []
+      },
+      {
+        "name": "tag_at_charset",
+        "description": "连字符 / 下划线 / 斜杠 / 尾随数字都算标签字符",
+        "content": "#kebab_case/123\n",
+        "tags": ["kebab_case/123"]
+      },
+      {
+        "name": "tag_at_pure_number",
+        "description": "纯数字不算标签；字母数字混合算",
+        "content": "#123 与 #abc123\n",
+        "tags": ["abc123"]
+      },
+      {
+        "name": "tag_at_cjk_punct_ends",
+        "description": "中文逗号结束标签，# 后紧跟标点为空标签",
+        "content": "#重要，另一个#不是。\n#。空\n",
+        "tags": ["重要"]
+      },
+      {
+        "name": "tag_at_double_hash_tail",
+        "description": "#a#b 只取 a，尾部 # 前是 # 不再续接",
+        "content": "#a#b\n",
+        "tags": ["a"]
+      },
+      {
+        "name": "fence_backtick_closed",
+        "description": "``` 围栏内标签跳过，围栏前后标签保留",
+        "content": "#before\n```\n#inside\n```\n#after\n",
+        "tags": ["after", "before"]
+      },
+      {
+        "name": "fence_tilde_closed",
+        "description": "~~~ 围栏同样跳过",
+        "content": "~~~\n#inside\n~~~\n#after\n",
+        "tags": ["after"]
+      },
+      {
+        "name": "fence_longer_opener",
+        "description": "四个反引号开启的围栏由等长（或更长）反引号闭合",
+        "content": "#before\n````\n#inside\n````\n#after\n",
+        "tags": ["after", "before"]
+      },
+      {
+        "name": "fence_close_three_spaces",
+        "description": "闭合围栏 ≤3 空格缩进仍算闭合（嵌套列表里的围栏）",
+        "content": "  ~~~js\n  #inside\n  ~~~\n#after\n",
+        "tags": ["after"]
+      },
+      {
+        "name": "fence_close_four_spaces_not_closed",
+        "description": "闭合围栏 ≥4 空格缩进不算围栏闭合；开启段随后被行内代码反引号路径消费到该 run，#after 保留",
+        "content": "#before\n```\n#inside\n    ```\n#after\n",
+        "tags": ["after", "before"]
+      },
+      {
+        "name": "fence_unclosed_does_not_swallows_rest",
+        "description": "未闭合围栏现状：回退逐字节扫描，围栏内与其后标签仍被提取（两侧同口径，原始函数 fence_close_end 返回 None 由 primitive 组锁定）",
+        "content": "#before\n```\n#inside\n#after-no-close\n",
+        "tags": ["after-no-close", "before", "inside"]
+      },
+      {
+        "name": "fence_mismatch_char",
+        "description": "反引号开启、波浪线闭合不算围栏闭合；现状回退逐字节扫描，标签仍被提取（两侧同口径）",
+        "content": "#before\n```\n#inside\n~~~\n#after\n",
+        "tags": ["after", "before", "inside"]
+      },
+      {
+        "name": "inline_code_single",
+        "description": "单反引号行内代码里的标签跳过",
+        "content": "`#x` #after\n",
+        "tags": ["after"]
+      },
+      {
+        "name": "inline_code_double",
+        "description": "双反引号行内代码由双反引号闭合",
+        "content": "``#x`` #after\n",
+        "tags": ["after"]
+      },
+      {
+        "name": "inline_code_unclosed_leaks",
+        "description": "未闭合行内代码现状：回退逐字节扫描，代码内标签仍被提取（两侧同口径；原始函数 backtick_close 返回 None 由 primitive 组锁定）",
+        "content": "`#x #after\n",
+        "tags": ["after", "x"]
+      },
+      {
+        "name": "inline_code_longer_run_closes",
+        "description": "单反引号开启后，更长反引号 run 也算闭合",
+        "content": "`x`` #after\n",
+        "tags": ["after"]
+      }
+    ]
+  },
+  "rootIndent": {
+    "cases": [
+      {
+        "name": "empty",
+        "description": "空文本缩进为 0",
+        "fm": "",
+        "expect": 0
+      },
+      {
+        "name": "uniform_two_spaces",
+        "description": "整块映射统一两空格缩进，顶层缩进为 2",
+        "fm": "  tags: [a]\n  meta: b\n",
+        "expect": 2
+      },
+      {
+        "name": "separator_and_comment_excluded",
+        "description": "--- 分隔行与 # 注释行不参与最小缩进计算",
+        "fm": "---\n# comment\n  tags: a\n",
+        "expect": 2
+      },
+      {
+        "name": "bom_opener_excluded",
+        "description": "带 BOM 的开场 --- 行不参与缩进计算",
+        "fm": "\uFEFF---\n  tags: a\n",
+        "expect": 2
+      },
+      {
+        "name": "nested_deeper_does_not_lower",
+        "description": "顶层键在列首，嵌套更深的行不把最小缩进压到 0 以下口径外",
+        "fm": "meta:\n  tags: x\n",
+        "expect": 0
+      }
+    ]
+  },
+  "parseFmTags": {
+    "cases": [
+      {
+        "name": "flow_inline",
+        "description": "流式数组内联写法",
+        "fm": "tags: [a, \"b\"]\n",
+        "tags": ["a", "b"]
+      },
+      {
+        "name": "block_list",
+        "description": "块列表写法",
+        "fm": "tags:\n  - x\n  - y\n",
+        "tags": ["x", "y"]
+      },
+      {
+        "name": "scalar",
+        "description": "标量写法",
+        "fm": "tags: foo\n",
+        "tags": ["foo"]
+      },
+      {
+        "name": "nested_key_ignored",
+        "description": "嵌套键里的 tags 不算顶层键",
+        "fm": "meta:\n  tags: [x]\n",
+        "tags": []
+      },
+      {
+        "name": "unclosed_flow_ignored",
+        "description": "未闭合流式数组整体忽略",
+        "fm": "tags: [a, b\n",
+        "tags": []
+      },
+      {
+        "name": "comment_only_value",
+        "description": "值位只有注释不收标签",
+        "fm": "tags: # 备注\n",
+        "tags": []
+      }
+    ]
+  },
+  "blockList": {
+    "cases": [
+      {
+        "name": "items",
+        "description": "连续 - 项全部收集",
+        "lines": ["- a", "- b"],
+        "tags": ["a", "b"]
+      },
+      {
+        "name": "blank_lines_skipped",
+        "description": "空行跳过不终止列表",
+        "lines": ["", "- a", "", "- b"],
+        "tags": ["a", "b"]
+      },
+      {
+        "name": "stops_at_non_list",
+        "description": "首个非列表行终止收集",
+        "lines": ["- a", "note: b", "- c"],
+        "tags": ["a"]
+      },
+      {
+        "name": "dash_without_space_breaks",
+        "description": "- 后无空格 / 制表符不识别为列表项",
+        "lines": ["-a"],
+        "tags": []
+      },
+      {
+        "name": "closer_not_item",
+        "description": "--- 结束符不是列表项",
+        "lines": ["- a", "---"],
+        "tags": ["a"]
+      }
+    ]
+  },
+  "flow": {
+    "cases": [
+      {
+        "name": "inline_closed",
+        "description": "首行内闭合，返回 ] 之前的原文",
+        "first": "a, b]",
+        "lines": [],
+        "value": "a, b"
+      },
+      {
+        "name": "multiline_closed",
+        "description": "跨行闭合：首行无 ] 时下一行补入，行间补逗号",
+        "first": "a,",
+        "lines": ["b]"],
+        "value": "a,,b"
+      },
+      {
+        "name": "comment_on_closed_line_kept",
+        "description": "首行即闭合，] 之前原文照收（注释剥离只发生在跨行续接路径）",
+        "first": "a # note]",
+        "lines": [],
+        "value": "a # note"
+      },
+      {
+        "name": "unclosed",
+        "description": "无闭合 ] 返回 None",
+        "first": "a, b",
+        "lines": [],
+        "value": null
+      }
+    ]
+  },
+  "tagAt": {
+    "cases": [
+      {
+        "name": "start_of_body",
+        "description": "正文起点的 # 后接标签字符，返回标签名",
+        "body": "#abc",
+        "at": 0,
+        "tag": "abc"
+      },
+      {
+        "name": "prev_alnum",
+        "description": "前一字符是字母数字，不算标签起点",
+        "body": "x#abc",
+        "at": 1,
+        "tag": null
+      },
+      {
+        "name": "prev_hash",
+        "description": "前一字符是 #，不算标签起点",
+        "body": "##abc",
+        "at": 1,
+        "tag": null
+      },
+      {
+        "name": "prev_slash",
+        "description": "前一字符是 /（URL 片段），不算标签起点",
+        "body": "/#abc",
+        "at": 1,
+        "tag": null
+      },
+      {
+        "name": "prev_underscore",
+        "description": "前一字符是 _，不算标签起点",
+        "body": "_#abc",
+        "at": 1,
+        "tag": null
+      },
+      {
+        "name": "pure_number",
+        "description": "纯数字标签不含字母，拒绝",
+        "body": "#123",
+        "at": 0,
+        "tag": null
+      },
+      {
+        "name": "mixed_digits",
+        "description": "字母数字混合通过",
+        "body": "#a123",
+        "at": 0,
+        "tag": "a123"
+      },
+      {
+        "name": "charset_kebab_slash",
+        "description": "连字符 / 下划线 / 斜杠续接标签名",
+        "body": "#a/b-c_d",
+        "at": 0,
+        "tag": "a/b-c_d"
+      },
+      {
+        "name": "space_ends_tag",
+        "description": "空白结束标签名",
+        "body": "#abc def",
+        "at": 0,
+        "tag": "abc"
+      },
+      {
+        "name": "empty_after_hash",
+        "description": "# 后紧跟空白，空标签拒绝",
+        "body": "# ",
+        "at": 0,
+        "tag": null
+      }
+    ]
+  },
+  "fenceClose": {
+    "cases": [
+      {
+        "name": "backtick_closed",
+        "description": "反引号围栏闭合，返回闭合行结束字节位置（含换行）",
+        "rest": "code\n```\n",
+        "openChar": "`",
+        "openLen": 3,
+        "end": 9
+      },
+      {
+        "name": "tilde_closed",
+        "description": "波浪线围栏闭合",
+        "rest": "x\n~~~\n",
+        "openChar": "~",
+        "openLen": 3,
+        "end": 6
+      },
+      {
+        "name": "longer_opener_needs_same_len",
+        "description": "开启长度 4，闭合仅 3 个同字符不算闭合",
+        "rest": "x\n```\n",
+        "openChar": "`",
+        "openLen": 4,
+        "end": null
+      },
+      {
+        "name": "close_with_three_spaces",
+        "description": "闭合围栏 3 空格缩进仍闭合",
+        "rest": "x\n   ```\n",
+        "openChar": "`",
+        "openLen": 3,
+        "end": 9
+      },
+      {
+        "name": "close_four_spaces_not_closed",
+        "description": "闭合围栏 4 空格缩进不算闭合",
+        "rest": "x\n    ```\n",
+        "openChar": "`",
+        "openLen": 3,
+        "end": null
+      },
+      {
+        "name": "mismatch_char_not_closed",
+        "description": "开启反引号、闭合波浪线不算闭合",
+        "rest": "x\n~~~\n",
+        "openChar": "`",
+        "openLen": 3,
+        "end": null
+      },
+      {
+        "name": "close_without_trailing_newline",
+        "description": "闭合行无尾换行，位置落在行末",
+        "rest": "x\n```",
+        "openChar": "`",
+        "openLen": 3,
+        "end": 5
+      }
+    ]
+  },
+  "backtickClose": {
+    "cases": [
+      {
+        "name": "single_closed",
+        "description": "单反引号由等长 run 闭合，返回闭合 run 之后的位置",
+        "content": "`#x` tail",
+        "from": 1,
+        "n": 1,
+        "end": 4
+      },
+      {
+        "name": "double_closed",
+        "description": "双反引号由双反引号 run 闭合",
+        "content": "``#x``",
+        "from": 2,
+        "n": 2,
+        "end": 6
+      },
+      {
+        "name": "longer_run_closes",
+        "description": "单反引号开启后，更长 run 也算闭合",
+        "content": "`x``",
+        "from": 1,
+        "n": 1,
+        "end": 4
+      },
+      {
+        "name": "shorter_run_not_closed",
+        "description": "双反引号开启，单反引号 run 不够长，不闭合",
+        "content": "``x`",
+        "from": 2,
+        "n": 2,
+        "end": null
+      },
+      {
+        "name": "unclosed",
+        "description": "无闭合 run 返回 None",
+        "content": "`x y",
+        "from": 1,
+        "n": 1,
+        "end": null
+      }
+    ]
+  }
+}

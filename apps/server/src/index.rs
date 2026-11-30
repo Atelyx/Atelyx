@@ -134,6 +134,10 @@ fn file_stamp(path: &FsPath) -> Option<FileStamp> {
     Some(FileStamp { mtime_ms, size: meta.len() })
 }
 
+// 跨侧契约：本文件的标签 / 代码块扫描纯函数与核心库
+// `crates/core/src/vault/{index,links}.rs` 逐份同口径复制；任一侧语义改动必须同步另一侧，
+// 由 `fixtures/index_contract/conformance.json` 两侧对拍锁定。
+
 // ===== 标签索引 =====
 
 /// 标签行：标签名 + 全空间出现次数。
@@ -507,6 +511,81 @@ fn backtick_close(content: &str, from: usize, n: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// 跨侧对拍专用入口：把标签索引纯函数以普通类型暴露给 `apps/server/tests/` 对拍测试；
+/// 与核心库 `vault::tag_conformance` 同名包装一一对应，两侧读同一份
+/// `fixtures/index_contract/conformance.json` 断言。生产功能不经此入口。
+pub mod tag_conformance {
+    use super::*;
+
+    /// 提取一篇笔记的全部标签，返回排序数组（顺序无关）。
+    pub fn note_tags(content: &str) -> Vec<String> {
+        let mut tags: Vec<String> = super::extract_note_tags(content).into_iter().collect();
+        tags.sort();
+        tags
+    }
+
+    /// 聚合多份标签集合，返回 `(标签, 含该标签的笔记数)`，按 count 降序、名称升序。
+    pub fn aggregate(sets: &[Vec<String>]) -> Vec<(String, u32)> {
+        let mut index = TagIndex::default();
+        for (i, set) in sets.iter().enumerate() {
+            index
+                .tags
+                .insert(format!("f{i}.md"), set.iter().cloned().collect::<HashSet<_>>());
+        }
+        super::aggregate_tag_counts(&index)
+            .into_iter()
+            .map(|row| (row.tag, row.count))
+            .collect()
+    }
+
+    /// 解析 frontmatter 块顶层 `tags` 键，返回收集到的标签（排序）。
+    pub fn parse_fm_tags(fm: &str) -> Vec<String> {
+        let mut tags = HashSet::new();
+        super::parse_fm_tags(fm, &mut tags);
+        let mut out: Vec<String> = tags.into_iter().collect();
+        out.sort();
+        out
+    }
+
+    /// 顶层键缩进：非空、非注释、非分隔行的最小前导空格数。
+    pub fn root_indent(fm: &str) -> usize {
+        super::root_indent(fm)
+    }
+
+    /// 块列表：`tags:` 之后连续的 `- 项` 行，返回收集到的标签（排序）。
+    pub fn block_list(lines: &[&str]) -> Vec<String> {
+        let mut tags = HashSet::new();
+        super::collect_block_list(&mut lines.iter().copied(), &mut tags);
+        let mut out: Vec<String> = tags.into_iter().collect();
+        out.sort();
+        out
+    }
+
+    /// 流式数组：首行 `[` 之后到闭合 `]` 之前（可跨行）；未闭合返回 None。
+    pub fn flow(first: &str, lines: &[&str]) -> Option<String> {
+        super::collect_flow(first, &mut lines.iter().copied())
+    }
+
+    /// `i` 处若为合法标签起点，返回标签名（不含 `#`）。
+    pub fn tag_at(body: &str, i: usize) -> Option<String> {
+        super::tag_at(body, i)
+    }
+}
+
+/// 跨侧对拍专用入口：围栏 / 反引号闭合纯函数，与核心库 `vault::span_conformance` 对应。
+pub mod span_conformance {
+    /// 在 `rest`（围栏开启后的剩余内容）中找行首同字符闭合围栏，返回闭合行结束字节位置；
+    /// 无闭合返回 None。
+    pub fn fence_close_end(rest: &str, open_char: char, open_len: usize) -> Option<usize> {
+        super::fence_close_end(rest, open_char, open_len)
+    }
+
+    /// 从 `from` 起找 ≥n 个连续反引号的闭合位置；无闭合返回 None。
+    pub fn backtick_close(content: &str, from: usize, n: usize) -> Option<usize> {
+        super::backtick_close(content, from, n)
+    }
 }
 
 // ===== glob / grep =====

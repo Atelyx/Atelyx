@@ -68,6 +68,21 @@ pub(super) fn backtick_close(content: &str, from: usize, n: usize) -> Option<usi
     None
 }
 
+/// 跨侧对拍专用入口：把围栏 / 反引号闭合纯函数暴露给 `crates/core/tests/` 对拍测试；
+/// 与服务端 `index::span_conformance` 同名包装一一对应。生产功能不经此入口。
+pub mod span_conformance {
+    /// 在 `rest`（围栏开启后的剩余内容）中找行首同字符闭合围栏，返回闭合行结束字节位置；
+    /// 无闭合返回 None。
+    pub fn fence_close_end(rest: &str, open_char: char, open_len: usize) -> Option<usize> {
+        super::fence_close_end(rest, open_char, open_len)
+    }
+
+    /// 从 `from` 起找 ≥n 个连续反引号的闭合位置；无闭合返回 None。
+    pub fn backtick_close(content: &str, from: usize, n: usize) -> Option<usize> {
+        super::backtick_close(content, from, n)
+    }
+}
+
 /// 链接跨度种类：反链提取与改写共用同一套判定，差别只在「哪些种类算引用 / 哪些可改写」。
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LinkSpanKind {
