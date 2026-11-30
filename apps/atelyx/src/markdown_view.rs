@@ -2019,7 +2019,7 @@ fn code_body<'a>(code: &str, hit: Option<((usize, usize), f32)>, scale: f32) -> 
             None => {
                 let muted = self.pal.muted;
                 container(
-                    text(i18n::fmt("[图片：{name}]", &[("name", &name.to_string())]))
+                    text(i18n::fmt("[图片：{name}]", &[("name", name)]))
                         .size(self.base())
                         .font(crate::ui::italic())
                         .color(muted),

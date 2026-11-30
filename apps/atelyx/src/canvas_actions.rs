@@ -2288,7 +2288,7 @@ fn on_note_saved(
     }
     let on_same_canvas = app.canvas.as_ref().is_some_and(|s| s.file == file);
     if !on_same_canvas {
-        app.notify(crate::NoticeLevel::Info, i18n::fmt("笔记已保存到 {rel}（当前画布已切换）", &[("rel", &rel.to_string())]));
+        app.notify(crate::NoticeLevel::Info, i18n::fmt("笔记已保存到 {rel}（当前画布已切换）", &[("rel", rel)]));
         return Task::done(Message::FileTreeRefresh);
     }
     let Some(s) = app.canvas.as_mut() else { return Task::none() };
@@ -2307,7 +2307,7 @@ fn on_note_saved(
     s.view.refs.insert(rel.to_string(), RefContent::Text(body));
     rebuild_text_docs(s);
     s.touch();
-    app.notify(crate::NoticeLevel::Success, i18n::fmt("已保存为笔记：{rel}", &[("rel", &rel.to_string())]));
+    app.notify(crate::NoticeLevel::Success, i18n::fmt("已保存为笔记：{rel}", &[("rel", rel)]));
     Task::done(Message::FileTreeRefresh)
 }
 

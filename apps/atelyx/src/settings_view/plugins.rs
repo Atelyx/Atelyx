@@ -1775,7 +1775,7 @@ fn vault_change_conflict(app: &App, rel: &str) -> Option<String> {
         let path = path.replace('\\', "/");
         path == target || path.starts_with(&prefix)
     }) {
-        return Some(i18n::fmt("路径正在编辑器中打开，拒绝操作：{path}", &[("path", &path.to_string())]));
+        return Some(i18n::fmt("路径正在编辑器中打开，拒绝操作：{path}", &[("path", path)]));
     }
     let canvas = app.canvas.as_ref()?;
     for node in &canvas.data.nodes {
@@ -1795,9 +1795,9 @@ fn vault_change_conflict(app: &App, rel: &str) -> Option<String> {
 /// 本地删除：按磁盘事实判定文件 / 文件夹；表图片附件随表私有，删除后尽力清理。
 fn remove_local(root: &std::path::Path, rel: &str) -> Result<serde_json::Value, String> {
     let target = vault::safe_join(root, rel, false)
-        .map_err(|e| i18n::fmt("路径不可用（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
+        .map_err(|e| i18n::fmt("路径不可用（{rel}）：{e}", &[("rel", rel), ("e", &e.to_string())]))?;
     let meta = std::fs::metadata(&target)
-        .map_err(|e| i18n::fmt("路径不存在或不可访问（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
+        .map_err(|e| i18n::fmt("路径不存在或不可访问（{rel}）：{e}", &[("rel", rel), ("e", &e.to_string())]))?;
     let is_dir = meta.is_dir();
     let attachments = vault::table_attachment_dirs(root, rel, is_dir);
     if is_dir {
@@ -1819,9 +1819,9 @@ async fn rename_local(
     to: &str,
 ) -> Result<(serde_json::Value, Vec<String>), String> {
     let source = vault::safe_join(root, from, false)
-        .map_err(|e| i18n::fmt("源路径不可用（{from}）：{e}", &[("from", &from.to_string()), ("e", &e.to_string())]))?;
+        .map_err(|e| i18n::fmt("源路径不可用（{from}）：{e}", &[("from", from), ("e", &e.to_string())]))?;
     let meta = std::fs::metadata(&source)
-        .map_err(|e| i18n::fmt("源路径不存在或不可访问（{from}）：{e}", &[("from", &from.to_string()), ("e", &e.to_string())]))?;
+        .map_err(|e| i18n::fmt("源路径不存在或不可访问（{from}）：{e}", &[("from", from), ("e", &e.to_string())]))?;
     let is_dir = meta.is_dir();
     if is_dir && atelyx_core::path::under(&to, &from) {
         return Err("不能把文件夹移动到自身内部".to_string());
@@ -1830,7 +1830,7 @@ async fn rename_local(
     if !to.eq_ignore_ascii_case(from) {
         let occupied = vault::safe_join(root, to, false).is_ok_and(|path| path.exists());
         if occupied {
-            return Err(i18n::fmt("目标已存在：{to}", &[("to", &to.to_string())]));
+            return Err(i18n::fmt("目标已存在：{to}", &[("to", to)]));
         }
     }
     let sync = if is_dir {
@@ -1853,7 +1853,7 @@ async fn remove_space(
         .map_err(|e| e.to_string())?;
     let is_dir = find_tree_entry(&tree, rel)
         .map(|node| node.is_dir)
-        .ok_or_else(|| i18n::fmt("路径不存在：{rel}", &[("rel", &rel.to_string())]))?;
+        .ok_or_else(|| i18n::fmt("路径不存在：{rel}", &[("rel", rel)]))?;
     if is_dir {
         client
             .delete_folder(space_id, rel, true)
@@ -1878,12 +1878,12 @@ async fn rename_space(
         .map_err(|e| e.to_string())?;
     let is_dir = find_tree_entry(&tree, from)
         .map(|node| node.is_dir)
-        .ok_or_else(|| i18n::fmt("源路径不存在：{from}", &[("from", &from.to_string())]))?;
+        .ok_or_else(|| i18n::fmt("源路径不存在：{from}", &[("from", from)]))?;
     if is_dir && atelyx_core::path::under(&to, &from) {
         return Err("不能把文件夹移动到自身内部".to_string());
     }
     if find_tree_entry(&tree, to).is_some() {
-        return Err(i18n::fmt("目标已存在：{to}", &[("to", &to.to_string())]));
+        return Err(i18n::fmt("目标已存在：{to}", &[("to", to)]));
     }
     client.rename_file(space_id, from, to).await.map_err(|e| e.to_string())?;
     let tree = client.tree(space_id).await.map_err(|e| e.to_string())?;
@@ -1997,11 +1997,11 @@ fn read_vault_binary(root: &std::path::Path, rel: &str) -> Result<Vec<u8>, Strin
 
     let target = vault::safe_join(root, rel, false)?;
     let file = std::fs::File::open(&target)
-        .map_err(|e| i18n::fmt("读取文件失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
+        .map_err(|e| i18n::fmt("读取文件失败（{rel}）：{e}", &[("rel", rel), ("e", &e.to_string())]))?;
     let mut bytes = Vec::new();
     file.take((MAX_VAULT_BINARY_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
-        .map_err(|e| i18n::fmt("读取文件失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
+        .map_err(|e| i18n::fmt("读取文件失败（{rel}）：{e}", &[("rel", rel), ("e", &e.to_string())]))?;
     if bytes.len() > MAX_VAULT_BINARY_BYTES {
         return Err(vault_binary_too_large());
     }
@@ -2021,7 +2021,7 @@ const IMAGE_HEADER_BYTES: u64 = 4 * 1024 * 1024;
 /// 本地读图片固有尺寸：超限的大图也能取（只读文件头前缀，不整读文件）。
 fn read_image_info(root: &std::path::Path, rel: &str) -> Result<serde_json::Value, String> {
     let head =
-        vault::read_file_head(root, rel, IMAGE_HEADER_BYTES).map_err(|e| i18n::fmt("读取图片失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
+        vault::read_file_head(root, rel, IMAGE_HEADER_BYTES).map_err(|e| i18n::fmt("读取图片失败（{rel}）：{e}", &[("rel", rel), ("e", &e.to_string())]))?;
     image_info_json(&head, rel)
 }
 
@@ -2029,7 +2029,7 @@ fn read_image_info(root: &std::path::Path, rel: &str) -> Result<serde_json::Valu
 fn image_info_json(bytes: &[u8], rel: &str) -> Result<serde_json::Value, String> {
     let (width, height) = crate::canvas_actions::image_dimensions(bytes);
     if width == 0 || height == 0 {
-        return Err(i18n::fmt("不是可识别的图片（png / jpeg / gif / bmp / webp）：{rel}", &[("rel", &rel.to_string())]));
+        return Err(i18n::fmt("不是可识别的图片（png / jpeg / gif / bmp / webp）：{rel}", &[("rel", rel)]));
     }
     serde_json::to_value(ImageInfoResult { width, height })
         .map_err(|e| i18n::fmt("图片尺寸序列化失败：{e}", &[("e", &e.to_string())]))

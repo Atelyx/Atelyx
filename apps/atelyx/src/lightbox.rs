@@ -237,7 +237,7 @@ pub fn overlay<'a>(spec: Spec<'a>) -> Element<'a, Message> {
     if let Some(error) = spec.error {
         // 原图按需读取失败：继续显示已就绪的缩略图，同时给出可读状态
         let badge = container(
-            text(i18n::fmt("原图读取失败：{error}", &[("error", &error.to_string())]))
+            text(i18n::fmt("原图读取失败：{error}", &[("error", error)]))
                 .size(pal::fs_micro())
                 .color(pal::text_secondary()),
         )
@@ -490,7 +490,7 @@ pub fn save_download(rel: &str, bytes: &[u8]) -> Result<PathBuf, String> {
         Some(rest) => {
             let ext = rest.split(';').next().unwrap_or("png");
             let ext = if ext == "jpeg" { "jpg" } else { ext };
-            i18n::fmt("图片.{ext}", &[("ext", &ext.to_string())])
+            i18n::fmt("图片.{ext}", &[("ext", ext)])
         }
         None => std::path::Path::new(rel)
             .file_name()

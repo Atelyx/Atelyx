@@ -899,7 +899,7 @@ mod tests {
     fn model_label_keeps_effort_when_narrow() {
         let size = 10.0;
         let model = "官网-deepseek-v4.1-flash";
-        assert_eq!(model_label_text(model, "默认", 400.0, size), i18n::fmt("{model} · 默认", &[("model", &model.to_string())]));
+        assert_eq!(model_label_text(model, "默认", 400.0, size), i18n::fmt("{model} · 默认", &[("model", model)]));
         let budget = estimate_width("官网-… · 默认", size) + 1.0;
         let shown = model_label_text(model, "默认", budget, size);
         assert!(shown.ends_with(" · 默认"), "{shown}");

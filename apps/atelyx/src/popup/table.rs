@@ -375,7 +375,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                 entries.push((
                     0,
                     MenuEntry::Action {
-                        label: i18n::fmt("添加{label}字段", &[("label", &label.to_string())]),
+                        label: i18n::fmt("添加{label}字段", &[("label", label)]),
                         icon: None,
                         danger: false,
                         disabled: false,

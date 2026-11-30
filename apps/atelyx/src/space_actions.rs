@@ -2434,7 +2434,7 @@ async fn read_space_json<T: serde::de::DeserializeOwned + Default>(
     match client.get_file_text_versioned(space_id, path).await {
         Ok((raw, version)) => serde_json::from_str::<T>(&raw)
             .map(|value| (value, version))
-            .map_err(|e| SpaceError::Network(i18n::fmt("{path} 解析失败：{e}", &[("path", &path.to_string()), ("e", &e.to_string())]))),
+            .map_err(|e| SpaceError::Network(i18n::fmt("{path} 解析失败：{e}", &[("path", path), ("e", &e.to_string())]))),
         Err(SpaceError::NotFound) => Ok((T::default(), Some(String::new()))),
         Err(e) => Err(e),
     }
@@ -2449,7 +2449,7 @@ async fn write_space_json<T: serde::Serialize + ?Sized>(
     if_match: Option<&str>,
 ) -> Result<(), SpaceError> {
     let raw = serde_json::to_string(value)
-        .map_err(|e| SpaceError::Network(i18n::fmt("{path} 序列化失败：{e}", &[("path", &path.to_string()), ("e", &e.to_string())])))?;
+        .map_err(|e| SpaceError::Network(i18n::fmt("{path} 序列化失败：{e}", &[("path", path), ("e", &e.to_string())])))?;
     client
         .put_file_text_if(space_id, path, &raw, if_match)
         .await

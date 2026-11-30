@@ -1863,7 +1863,7 @@ fn agent_card(
     let summary = match &a.system_prompt_file {
         Some(f) => {
             let title = f.rsplit('/').next().unwrap_or(f).trim_end_matches(".md");
-            i18n::fmt("已注册提示词：{title}", &[("title", &title.to_string())])
+            i18n::fmt("已注册提示词：{title}", &[("title", title)])
         }
         None => i18n::t("无提示词").to_string(),
     };

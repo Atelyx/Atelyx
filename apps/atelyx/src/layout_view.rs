@@ -643,7 +643,7 @@ fn with_overlays<'a>(
                             "移到根目录".to_string()
                         } else {
                             let name = dir.rsplit('/').next().unwrap_or(dir);
-                            i18n::fmt("移动到「{name}」", &[("name", &name.to_string())])
+                            i18n::fmt("移动到「{name}」", &[("name", name)])
                         }
                     }).or(image_hint),
                 };

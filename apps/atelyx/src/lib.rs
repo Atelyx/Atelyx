@@ -550,15 +550,15 @@ pub(crate) fn failed_save_notice(
     forfeit: bool,
 ) -> Option<String> {
     (plan.notify || forfeit).then(|| match (plan.retryable, flush, forfeit) {
-        (false, _, _) => i18n::fmt("{hint}：{message}（操作已暂停，处理后重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())]),
+        (false, _, _) => i18n::fmt("{hint}：{message}（操作已暂停，处理后重试）", &[("hint", hint), ("message", message)]),
         // 被放弃的关窗 / 切仓库 / 插件改名不会自动重试：只有自动保存链的 Flush 会
         (true, true, false) => {
-            i18n::fmt("{hint}，操作未执行：{message}（未落盘内容已保留，稍后自动重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())])
+            i18n::fmt("{hint}，操作未执行：{message}（未落盘内容已保留，稍后自动重试）", &[("hint", hint), ("message", message)])
         }
         (true, true, true) => {
-            i18n::fmt("{hint}，操作未执行：{message}（该动作已取消，处理后请重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())])
+            i18n::fmt("{hint}，操作未执行：{message}（该动作已取消，处理后请重试）", &[("hint", hint), ("message", message)])
         }
-        (true, false, _) => i18n::fmt("{hint}：{message}（未落盘内容已保留，稍后自动重试）", &[("hint", &hint.to_string()), ("message", &message.to_string())]),
+        (true, false, _) => i18n::fmt("{hint}：{message}（未落盘内容已保留，稍后自动重试）", &[("hint", hint), ("message", message)]),
     })
 }
 
@@ -5061,7 +5061,7 @@ impl App {
                         let old_name = to.rsplit('/').next().unwrap_or(to);
                         let new_name = final_rel.rsplit('/').next().unwrap_or(&final_rel);
                         self.rename_notice = Some(layout_view::RenameNotice {
-                            text: i18n::fmt("「{old_name}」已存在，已重命名为「{new_name}」", &[("old_name", &old_name.to_string()), ("new_name", &new_name.to_string())]),
+                            text: i18n::fmt("「{old_name}」已存在，已重命名为「{new_name}」", &[("old_name", old_name), ("new_name", new_name)]),
                             at: Instant::now(),
                             at_title: self.rename_origin_at_title,
                         });
@@ -5077,7 +5077,7 @@ impl App {
                                 "已移到根目录".to_string()
                             } else {
                                 let name = dir.rsplit('/').next().unwrap_or(&dir);
-                                i18n::fmt("已移到「{name}」", &[("name", &name.to_string())])
+                                i18n::fmt("已移到「{name}」", &[("name", name)])
                             },
                         );
                     }
@@ -6173,7 +6173,7 @@ impl App {
             Message::Noop => Task::none(),
             Message::NotImplemented(what) => {
                 self.dismiss_popup();
-                self.notify(NoticeLevel::Info, i18n::fmt("「{what}」尚未实现", &[("what", &what.to_string())]));
+                self.notify(NoticeLevel::Info, i18n::fmt("「{what}」尚未实现", &[("what", what)]));
                 Task::none()
             }
             Message::NoteNotice(text) => {

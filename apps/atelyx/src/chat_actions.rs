@@ -761,10 +761,10 @@ fn prompt_text(app: &App, file: &str, space_prompt: Option<String>) -> Result<St
                 .as_ref()
                 .ok_or_else(|| "仓库未打开".to_string())?;
             atelyx_core::vault::read_note(root, file)
-                .map_err(|e| i18n::fmt("提示词文件读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))
+                .map_err(|e| i18n::fmt("提示词文件读取失败（{file}）：{e}", &[("file", file), ("e", &e.to_string())]))
         }
         RepoKind::Space(_) => {
-            space_prompt.ok_or_else(|| i18n::fmt("提示词文件未取到（{file}）", &[("file", &file.to_string())]))
+            space_prompt.ok_or_else(|| i18n::fmt("提示词文件未取到（{file}）", &[("file", file)]))
         }
     }
 }
@@ -2584,19 +2584,19 @@ fn plugin_model_pick(
     let providers = app.repo_config.providers.as_deref().unwrap_or_default();
     if let Some(provider_id) = params.provider_id.as_deref().filter(|p| !p.is_empty()) {
         let Some(provider) = providers.iter().find(|p| p.id == provider_id) else {
-            return Err(i18n::fmt("供应商不存在：{provider_id}", &[("provider_id", &provider_id.to_string())]));
+            return Err(i18n::fmt("供应商不存在：{provider_id}", &[("provider_id", provider_id)]));
         };
         if !provider.models.iter().any(|m| m.id == model) {
-            return Err(i18n::fmt("供应商 {provider_id} 未配置模型 {model}", &[("provider_id", &provider_id.to_string()), ("model", &model.to_string())]));
+            return Err(i18n::fmt("供应商 {provider_id} 未配置模型 {model}", &[("provider_id", provider_id), ("model", model)]));
         }
         return Ok(Some((provider_id.to_string(), model.to_string())));
     }
     let mut hits = providers.iter().filter(|p| p.models.iter().any(|m| m.id == model));
     let Some(provider) = hits.next() else {
-        return Err(i18n::fmt("模型 {model} 未在供应商配置中", &[("model", &model.to_string())]));
+        return Err(i18n::fmt("模型 {model} 未在供应商配置中", &[("model", model)]));
     };
     if hits.next().is_some() {
-        return Err(i18n::fmt("模型 {model} 在多个供应商中配置，请指定 providerId", &[("model", &model.to_string())]));
+        return Err(i18n::fmt("模型 {model} 在多个供应商中配置，请指定 providerId", &[("model", model)]));
     }
     Ok(Some((provider.id.clone(), model.to_string())))
 }
@@ -2613,7 +2613,7 @@ fn plugin_image_entries(paths: &[String]) -> Result<Vec<(String, String)>, Strin
             .map_err(|e| format!("第 {} 张图片路径不合法：{e}", index + 1))?;
         let name = rel.rsplit('/').next().unwrap_or(&rel);
         let ext = atelyx_core::vault::image_ext_of(name)
-            .ok_or_else(|| i18n::fmt("非图片文件：{raw}（仅 png/jpg/jpeg/webp/gif）", &[("raw", &raw.to_string())]))?;
+            .ok_or_else(|| i18n::fmt("非图片文件：{raw}（仅 png/jpg/jpeg/webp/gif）", &[("raw", raw)]))?;
         entries.push((rel, image_mime(ext)));
     }
     Ok(entries)
@@ -2749,9 +2749,9 @@ async fn archive_plugin_images(
         match &backend {
             ImageBackend::Local { root, queue } => {
                 let source = atelyx_core::vault::safe_join(root, file, false)
-                    .map_err(|e| i18n::fmt("图片路径不合法（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))?;
+                    .map_err(|e| i18n::fmt("图片路径不合法（{file}）：{e}", &[("file", file), ("e", &e.to_string())]))?;
                 let bytes = std::fs::read(&source)
-                    .map_err(|e| i18n::fmt("图片读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))?;
+                    .map_err(|e| i18n::fmt("图片读取失败（{file}）：{e}", &[("file", file), ("e", &e.to_string())]))?;
                 let target = atelyx_core::vault::safe_join(root, &rel, true)
                     .map_err(|e| i18n::fmt("图片落盘失败（{rel}）：{e}", &[("rel", &rel.to_string()), ("e", &e.to_string())]))?;
                 queue
@@ -2763,7 +2763,7 @@ async fn archive_plugin_images(
                 let bytes = client
                     .get_file_bytes(space_id, file)
                     .await
-                    .map_err(|e| i18n::fmt("图片读取失败（{file}）：{e}", &[("file", &file.to_string()), ("e", &e.to_string())]))?;
+                    .map_err(|e| i18n::fmt("图片读取失败（{file}）：{e}", &[("file", file), ("e", &e.to_string())]))?;
                 client
                     .put_file_bytes(space_id, &rel, &bytes)
                     .await
@@ -3026,7 +3026,7 @@ fn plugin_rename(app: &mut App, session_id: &str, title: &str) -> Result<Value, 
         return Err("标题不能为空".to_string());
     }
     if store().session_meta(session_id).is_none() {
-        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", &session_id.to_string())]));
+        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", session_id)]));
     }
     let now = now_ms();
     store().commit(CommitBatch {
@@ -3050,7 +3050,7 @@ fn plugin_rename(app: &mut App, session_id: &str, title: &str) -> Result<Value, 
 /// 插件删除会话：走与手工删除同一条链；落盘失败以可读原因回给插件，不静默当成功。
 fn plugin_delete(app: &mut App, session_id: &str) -> Result<Value, String> {
     if store().session_meta(session_id).is_none() {
-        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", &session_id.to_string())]));
+        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", session_id)]));
     }
     delete_session_now(app, session_id)?;
     Ok(json!({}))
@@ -3060,12 +3060,12 @@ fn plugin_delete(app: &mut App, session_id: &str) -> Result<Value, String> {
 /// 且消息数够）。真正压缩复用面板的 [`compact`] 编排；回执 = 已受理，结果经 `ai.chat.history` 复核。
 fn plugin_compact_check(app: &App, session_id: &str) -> Result<(), String> {
     if store().session_meta(session_id).is_none() {
-        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", &session_id.to_string())]));
+        return Err(i18n::fmt("会话 {session_id} 不存在", &[("session_id", session_id)]));
     }
     if app.chat.compacting.is_some() {
         return Err("已有压缩在进行，暂不能开始新的压缩".to_string());
     }
-    if app.chat.streaming.contains(&session_id.to_string()) {
+    if app.chat.streaming.contains(session_id) {
         return Err("该会话已有回复进行中，无法压缩".to_string());
     }
     if store().session_messages(session_id).unwrap_or_default().len() < 2 {

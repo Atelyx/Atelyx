@@ -173,7 +173,7 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, pane: usize, window:
                         (
                             0,
                             MenuEntry::Submenu {
-                                label: i18n::fmt("推理等级：{effort_label}", &[("effort_label", &effort_label.to_string())]),
+                                label: i18n::fmt("推理等级：{effort_label}", &[("effort_label", effort_label)]),
                                 icon: None,
                                 disabled: false,
                                 pane: 2,

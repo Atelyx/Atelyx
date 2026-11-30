@@ -181,7 +181,7 @@ fn browser_card<'a>(
     let header = container(
         row![
             icon("history", 14.0, pal::text_secondary()),
-            text(i18n::fmt("历史记录 · {kind_label} · {name}", &[("kind_label", &kind_label.to_string()), ("name", &name.to_string())]))
+            text(i18n::fmt("历史记录 · {kind_label} · {name}", &[("kind_label", kind_label), ("name", name)]))
                 .size(pal::fs_body())
                 .color(pal::text_primary())
                 .font(bold()),

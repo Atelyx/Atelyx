@@ -1365,13 +1365,13 @@ fn plugin_set_cell(
             return Err("未打开表格，无法写入".to_string());
         };
         let Some(field) = session.data.fields.iter().find(|f| f.id == field_id) else {
-            return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", &field_id.to_string())]));
+            return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", field_id)]));
         };
         if field.field_type == "ai" {
             return Err(i18n::fmt("字段「{p0}」是 AI 字段，不能直接写入", &[("p0", &(field.name).to_string())]));
         }
         if !session.data.rows.iter().any(|r| r.id == row_id) {
-            return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));
+            return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", row_id)]));
         }
     }
     let next = (!value.is_null()).then_some(value);
@@ -1398,10 +1398,10 @@ fn plugin_set_cell_image(
         return Err("未打开表格，无法写入".to_string());
     };
     let Some(field) = session.data.fields.iter().find(|f| f.id == field_id) else {
-        return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", &field_id.to_string())]));
+        return Err(i18n::fmt("字段不存在：{field_id}", &[("field_id", field_id)]));
     };
     if field.field_type != "image" {
-        return Err(i18n::fmt("字段不是图片类型：{field_id}", &[("field_id", &field_id.to_string())]));
+        return Err(i18n::fmt("字段不是图片类型：{field_id}", &[("field_id", field_id)]));
     }
     let mut value = serde_json::json!({ "images": images });
     if let Some(display) = display {
@@ -1429,7 +1429,7 @@ fn plugin_remove_row(app: &mut App, row_id: &str) -> Result<(), String> {
             return Err("未打开表格，无法删除行".to_string());
         };
         if !session.data.rows.iter().any(|r| r.id == row_id) {
-            return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));
+            return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", row_id)]));
         }
     }
     mutate_table(app, |s| {
@@ -1449,7 +1449,7 @@ fn plugin_select_row(app: &mut App, row_id: &str) -> Result<(), String> {
         return Err("未打开表格，无法选中行".to_string());
     };
     let Some(index) = session.data.rows.iter().position(|r| r.id == row_id) else {
-        return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", &row_id.to_string())]));
+        return Err(i18n::fmt("行不存在：{row_id}", &[("row_id", row_id)]));
     };
     session.view.selection = Some(ops::TableSelection::Row(row_id.to_string()));
     let target = scroll_target_for_row(session, index);
@@ -3769,7 +3769,7 @@ mod tests {
         assert!(s.view.undo.is_empty());
         let gone = mutate_session(&mut s, |s| {
             let before = s.data.fields.len();
-            ops::remove_field(&mut s.data, &"nope".to_string());
+            ops::remove_field(&mut s.data, "nope");
             s.data.fields.len() != before
         });
         assert!(!gone);

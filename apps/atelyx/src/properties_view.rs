@@ -1579,7 +1579,7 @@ impl App {
                 && name != data[i].0
                 && data.iter().enumerate().any(|(j, (k, _))| j != i && k == name)
             {
-                self.props.duplicate = Some(i18n::fmt("属性「{name}」已存在，未写入", &[("name", &name.to_string())]));
+                self.props.duplicate = Some(i18n::fmt("属性「{name}」已存在，未写入", &[("name", name)]));
                 self.cancel_slot_edit();
                 return (Task::none(), false);
             }

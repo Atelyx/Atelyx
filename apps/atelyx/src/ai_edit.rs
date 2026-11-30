@@ -379,7 +379,7 @@ fn read_note_text(root: &std::path::Path, rel: &str, create_parents: bool) -> Re
     if !file.exists() {
         return Ok(String::new());
     }
-    std::fs::read_to_string(&file).map_err(|e| i18n::fmt("文件不可读：{rel}（{e}）", &[("rel", &rel.to_string()), ("e", &e.to_string())]))
+    std::fs::read_to_string(&file).map_err(|e| i18n::fmt("文件不可读：{rel}（{e}）", &[("rel", rel), ("e", &e.to_string())]))
 }
 /// 空间笔记：AI 结果整文上行，冲突按现有保存链口径（本地保留未写、工具报错）。
 fn apply_space_note(
@@ -580,9 +580,9 @@ pub(crate) fn editor_of(actor: &EditActor) -> Option<HistoryEditor> {
 /// 工具回执文本：按操作类型给模型可读结果。
 fn success_text(op: &NoteOp, path: &str, replaced: usize) -> String {
     match op {
-        NoteOp::Write(_) => i18n::fmt("已写入 {path}", &[("path", &path.to_string())]),
-        NoteOp::Append(_) => i18n::fmt("已追加到 {path}", &[("path", &path.to_string())]),
-        NoteOp::Replace { .. } => i18n::fmt("已编辑 {path}（替换 {replaced} 处）", &[("path", &path.to_string()), ("replaced", &replaced.to_string())]),
+        NoteOp::Write(_) => i18n::fmt("已写入 {path}", &[("path", path)]),
+        NoteOp::Append(_) => i18n::fmt("已追加到 {path}", &[("path", path)]),
+        NoteOp::Replace { .. } => i18n::fmt("已编辑 {path}（替换 {replaced} 处）", &[("path", path), ("replaced", &replaced.to_string())]),
     }
 }
 
