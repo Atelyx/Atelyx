@@ -3,6 +3,7 @@
 //! 快照里的 from/to 是字节偏移（与解析器同一口径）；语义变更被确认为预期后，
 //! 用 `cargo run -p xtask -- fixtures` 重生成期望值，语料与选项保持不动。
 
+use atelyx_core::markdown::{InlineSpan, MarkdownBlock};
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
@@ -111,23 +112,180 @@ fn parse_conformance() {
     }
 }
 
+/// 递归收集块树里的全部标题块（列表项 / 引用块内层也要下钻）。
+fn collect_headings<'a>(blocks: &'a [MarkdownBlock], out: &mut Vec<&'a MarkdownBlock>) {
+    for block in blocks {
+        match block {
+            MarkdownBlock::Heading { .. } => out.push(block),
+            MarkdownBlock::Blockquote { children, .. } => collect_headings(children, out),
+            MarkdownBlock::List { items, .. } => {
+                for item in items {
+                    collect_headings(&item.children, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// 标题块行内纯文本拼接（按片段区间顺序）。
+fn heading_text(block: &MarkdownBlock) -> String {
+    let MarkdownBlock::Heading { inline, .. } = block else {
+        return String::new();
+    };
+    inline
+        .iter()
+        .filter_map(|span| match span {
+            InlineSpan::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// 单例期望：标题块核对级别 / 区间 / 行内片段；缩进代码块核对区间与代码文本。
+enum Expected {
+    Heading {
+        level: u8,
+        from: usize,
+        to: usize,
+        inline: &'static [(usize, usize, &'static str)],
+    },
+    IndentedCode {
+        from: usize,
+        to: usize,
+        code: &'static str,
+    },
+}
+
+struct Case {
+    source: &'static str,
+    target: &'static str,
+    expect: Expected,
+}
+
 #[test]
 fn indented_atx_heading_does_not_panic() {
-    // 列表项内缩进的 ATX 标题：行内片段偏移必须回加行首缩进（`line.start + ind + h.to`），
-    // 否则偏移落在行首缩进字节内、切进多字节字符而 panic。语料覆盖 3/4 字节字符与嵌套层级。
-    // 断言每例自己的标题文本：三种文本任一命中等于恒真，断言不过滤任何回归
-    for (source, heading) in [
-        ("- # 顶层\n\t- ## 二级\n\t  # 三级\n", "三级"),
-        ("- 甲\n  # 标题\n", "标题"),
-        ("- 甲\n\t# 😀四字节字符\n", "四字节字符"),
-        ("\t#### 四级标题\n", "四级标题"),
-    ] {
+    // 缩进 / 列表项内的 ATX 标题：行内片段偏移必须回加行首缩进，否则偏移落进行首缩进字节、
+    // 切进多字节字符而 panic。标题例核对块级别、字节区间与每个行内片段的区间和文本；
+    // 片段区间再回切原文对拍。行首 tab 按 4 列计缩进，故第四例落入缩进代码块，单独核对分类与区间。
+    let cases = [
+        Case {
+            source: "- # 顶层\n\t- ## 二级\n\t  # 三级\n",
+            target: "三级",
+            expect: Expected::Heading {
+                level: 1,
+                from: 27,
+                to: 35,
+                inline: &[(29, 35, "三级")],
+            },
+        },
+        Case {
+            source: "- 甲\n  # 标题\n",
+            target: "标题",
+            expect: Expected::Heading {
+                level: 1,
+                from: 8,
+                to: 16,
+                inline: &[(10, 16, "标题")],
+            },
+        },
+        Case {
+            source: "- 甲\n\t# 😀四字节字符\n",
+            target: "😀四字节字符",
+            expect: Expected::Heading {
+                level: 1,
+                from: 7,
+                to: 28,
+                inline: &[(9, 28, "😀四字节字符")],
+            },
+        },
+        Case {
+            source: "\t#### 四级标题\n",
+            target: "四级标题",
+            expect: Expected::IndentedCode {
+                from: 1,
+                to: 18,
+                code: "#### 四级标题",
+            },
+        },
+    ];
+    for case in cases {
         let doc = atelyx_core::markdown::parse_markdown(
-            source,
+            case.source,
             &atelyx_core::markdown::ParseOptions::default(),
         );
-        let json = serde_json::to_string(&doc).unwrap();
-        assert!(json.contains(heading), "{source:?} 缺标题文本 {heading:?}");
+        match case.expect {
+            Expected::Heading { level, from, to, inline } => {
+                let mut headings = Vec::new();
+                collect_headings(&doc.blocks, &mut headings);
+                let heading = headings
+                    .into_iter()
+                    .find(|h| heading_text(h) == case.target)
+                    .unwrap_or_else(|| panic!("{:?} 缺标题 {:?}", case.source, case.target));
+                let MarkdownBlock::Heading {
+                    level: got_level,
+                    from: got_from,
+                    to: got_to,
+                    inline: got_inline,
+                } = heading
+                else {
+                    panic!("{:?} 目标块不是标题", case.source);
+                };
+                assert_eq!(*got_level, level, "{:?} 标题级别", case.source);
+                assert_eq!(*got_from, from, "{:?} 标题块起始偏移", case.source);
+                assert_eq!(*got_to, to, "{:?} 标题块结束偏移", case.source);
+                assert!(*got_to <= case.source.len(), "{:?} 区间越界", case.source);
+                assert_eq!(got_inline.len(), inline.len(), "{:?} 行内片段数量", case.source);
+                for (span, &(span_from, span_to, span_text)) in got_inline.iter().zip(inline.iter()) {
+                    let InlineSpan::Text {
+                        from: span_got_from,
+                        to: span_got_to,
+                        text: span_got_text,
+                    } = span
+                    else {
+                        panic!("{:?} 行内片段应为文本", case.source);
+                    };
+                    assert_eq!(*span_got_from, span_from, "{:?} 片段起始偏移", case.source);
+                    assert_eq!(*span_got_to, span_to, "{:?} 片段结束偏移", case.source);
+                    assert_eq!(span_got_text, span_text, "{:?} 片段文本", case.source);
+                    assert!(
+                        span_got_from >= got_from && span_got_to <= got_to,
+                        "{:?} 片段越出标题块",
+                        case.source
+                    );
+                    assert_eq!(
+                        &case.source[*span_got_from..*span_got_to],
+                        span_text,
+                        "{:?} 片段区间未切出原文",
+                        case.source
+                    );
+                }
+            }
+            Expected::IndentedCode { from, to, code } => {
+                let block = doc
+                    .blocks
+                    .iter()
+                    .find(|b| matches!(b, MarkdownBlock::IndentedCode { .. }))
+                    .unwrap_or_else(|| panic!("{:?} 缺缩进代码块", case.source));
+                let MarkdownBlock::IndentedCode {
+                    from: got_from,
+                    to: got_to,
+                    code: got_code,
+                } = block
+                else {
+                    unreachable!()
+                };
+                assert_eq!(*got_from, from, "{:?} 代码块起始偏移", case.source);
+                assert_eq!(*got_to, to, "{:?} 代码块结束偏移", case.source);
+                assert_eq!(got_code, code, "{:?} 代码文本", case.source);
+                assert_eq!(
+                    &case.source[*got_from..*got_to],
+                    code,
+                    "{:?} 代码区间未切出原文",
+                    case.source
+                );
+            }
+        }
     }
 }
 

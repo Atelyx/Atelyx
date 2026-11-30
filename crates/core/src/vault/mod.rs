@@ -1468,6 +1468,25 @@ mod sideload_remap_tests {
         );
     }
 
+    /// 递归列出 root 下全部文件的相对路径（排序），用于调用前后磁盘树对拍。
+    fn tree_files(root: &Path) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let rel = path.strip_prefix(root).unwrap().to_string_lossy().into_owned();
+                    out.push(rel.replace('\\', "/"));
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
     #[test]
     fn encode_decode_roundtrip() {
         // 最小编码契约：仅转义非法字符与 %（UTF-8 %XX），CJK 等合法字符保留原样——
@@ -1541,9 +1560,37 @@ mod sideload_remap_tests {
 
     #[test]
     fn remap_by_dir_empty_history_dir() {
-        let root = tmp_root("empty");
-        // .atelyx/history 不存在或为空：静默返回
+        // 历史目录缺失或为空：静默返回且不产生磁盘副作用——不建目录、不挪/删条目、不动正文文件。
+        // 场景一：`.atelyx/history` 整个不存在。
+        let root = tmp_root("empty-absent");
+        std::fs::write(root.join("外部笔记.md"), "keep").unwrap();
         remap_sideloads_by_dir(&root, "a", "b");
+        assert!(!root.join(".atelyx").exists(), "缺失的历史目录不应被创建");
+        assert_eq!(tree_files(&root), vec!["外部笔记.md".to_string()]);
+        assert_eq!(
+            std::fs::read_to_string(root.join("外部笔记.md")).unwrap(),
+            "keep"
+        );
+
+        // 场景二：历史目录存在，但只有非 .json 杂物（含子目录），一律原样保留。
+        let root = tmp_root("empty-junk");
+        std::fs::write(root.join("外部笔记.md"), "keep").unwrap();
+        let junk = root.join(format!("{HISTORY_DIR}/notes.txt"));
+        std::fs::create_dir_all(junk.parent().unwrap()).unwrap();
+        std::fs::write(&junk, "junk").unwrap();
+        let nested = root.join(format!("{HISTORY_DIR}/misc/old.tmp"));
+        std::fs::create_dir_all(nested.parent().unwrap()).unwrap();
+        std::fs::write(&nested, "tmp").unwrap();
+        remap_sideloads_by_dir(&root, "a", "b");
+        let mut expected = vec![
+            "外部笔记.md".to_string(),
+            format!("{HISTORY_DIR}/notes.txt"),
+            format!("{HISTORY_DIR}/misc/old.tmp"),
+        ];
+        expected.sort();
+        assert_eq!(tree_files(&root), expected);
+        assert_eq!(std::fs::read_to_string(&junk).unwrap(), "junk");
+        assert_eq!(std::fs::read_to_string(&nested).unwrap(), "tmp");
     }
 
     #[test]

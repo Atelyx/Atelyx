@@ -37,6 +37,29 @@ struct Inner {
     log: std::sync::OnceLock<LogFn>,
 }
 
+/// 未接宿主诊断口时的回退写出：生产恒写 stderr；仅 cfg(test) 内可替换为收集闭包，
+/// 让单测能验证回退路径真的被走到。不扩大公开 API 面。
+#[cfg(test)]
+static FALLBACK_SINK: std::sync::Mutex<Option<Arc<dyn Fn(u32, &str) + Send + Sync>>> =
+    std::sync::Mutex::new(None);
+
+/// 替换 / 清空回退写出槽（测试专用，pub(crate) 仅限本 crate 单测调用）。
+#[cfg(test)]
+pub(crate) fn set_fallback_sink(sink: Option<Arc<dyn Fn(u32, &str) + Send + Sync>>) {
+    *FALLBACK_SINK.lock().unwrap() = sink;
+}
+
+fn fallback_write(_level: u32, message: &str) {
+    #[cfg(test)]
+    {
+        if let Some(sink) = FALLBACK_SINK.lock().unwrap().as_ref() {
+            sink(_level, message);
+            return;
+        }
+    }
+    eprintln!("{message}");
+}
+
 impl Context {
     pub(crate) fn new(out_tx: mpsc::Sender<Envelope>) -> Self {
         Self {
@@ -58,7 +81,7 @@ impl Context {
     pub fn log_error(&self, message: &str) {
         match self.inner.log.get() {
             Some(log) => log(crate::abi::LOG_ERROR, message),
-            None => eprintln!("{message}"),
+            None => fallback_write(crate::abi::LOG_ERROR, message),
         }
     }
 

@@ -469,12 +469,22 @@ mod tests {
         assert!(surfaces.try_lock("inspector").is_some());
     }
 
-    /// 诊断口未接入时退回 stderr，不会丢信息也不会 panic（单测与独立运行走这条）。
+    /// 诊断口未接入时退回回退写出（stderr），不会丢信息也不会 panic（单测与独立运行走这条）。
     #[tokio::test]
     async fn log_error_falls_back_without_a_host_sink() {
         let (tx, _rx) = tokio_mpsc::channel(8);
         let ctx = crate::Context::new(tx);
+        let seen: Arc<Mutex<Vec<(u32, String)>>> = Arc::default();
+        let sink = Arc::clone(&seen);
+        crate::context::set_fallback_sink(Some(Arc::new(move |level, text| {
+            sink.lock().unwrap().push((level, text.to_string()));
+        })));
+        let _reset = ResetFallbackSink;
         ctx.log_error("无输出口时也要写得出");
+        assert_eq!(
+            seen.lock().unwrap().as_slice(),
+            &[(crate::abi::LOG_ERROR, "无输出口时也要写得出".to_string())]
+        );
     }
 
     /// 接入诊断口后经它落日志：级别恒为 error，会话收尾（能力面已断）时仍可写。
@@ -492,5 +502,14 @@ mod tests {
             seen.lock().unwrap().as_slice(),
             &[(crate::abi::LOG_ERROR, "收尾期间的诊断".to_string())]
         );
+    }
+
+    /// 测试结束复位回退写出槽，避免残留闭包影响同二进制内其它用例。
+    struct ResetFallbackSink;
+
+    impl Drop for ResetFallbackSink {
+        fn drop(&mut self) {
+            crate::context::set_fallback_sink(None);
+        }
     }
 }
