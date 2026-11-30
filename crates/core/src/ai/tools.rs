@@ -2105,7 +2105,7 @@ mod tests {
             r#"{"schema":"1","agents":[{"id":"a","name":"A","tools":["rename_file","move_file","delete_file","delete_dir","read_file"]}]}"#,
         )
         .unwrap();
-        let agents = crate::vault::read_agents_file(&dir.to_path_buf()).unwrap();
+        let agents = crate::vault::read_agents_file(&dir).unwrap();
         assert_eq!(agents[0].tools, vec!["move", "delete", "read_file"]);
     }
 
