@@ -1996,8 +1996,8 @@ pub struct App {
     update_check_in_flight: bool,
     /// 本次运行已跳过的版本（自动检查不再提示；手动检查不受限）。
     update_skipped: Option<String>,
-    /// 本次运行已提示过「无安装包」的版本（自动检查同一版本只提示一次）。
-    update_no_asset_notice: Option<String>,
+    /// 本次运行已提示过「不可应用内安装」的版本（无安装包 / 缺摘录；自动检查同一版本只提示一次）。
+    update_manual_only_notice: Option<String>,
     /// 更新流程常驻通知的 id（通知 × 据此识别为跳过）。
     update_notice_id: Option<u64>,
     /// 最近一次发起的切仓目标：flush 回放时只有与它一致才执行，防快速点选落到非最后目标。
@@ -2507,7 +2507,7 @@ impl App {
                 update_manual_check: false,
                 update_check_in_flight: false,
                 update_skipped: None,
-                update_no_asset_notice: None,
+                update_manual_only_notice: None,
                 update_notice_id: None,
                 vault_switch_target: None,
                 remove_vault_confirm: None,
@@ -8196,13 +8196,38 @@ impl App {
                             // 有新版本但本机平台无安装包：手动检查转开发布页，静默检查同一版本只提示一次
                             Some(update::CheckOutcome::NoAsset { version, page }) => {
                                 let reported =
-                                    self.update_no_asset_notice.as_deref() == Some(version.as_str());
-                                self.update_no_asset_notice = Some(version);
+                                    self.update_manual_only_notice.as_deref() == Some(version.as_str());
+                                self.update_manual_only_notice = Some(version);
                                 if manual {
                                     return self.open_link(&page, LinkForm::External);
                                 }
                                 if !reported {
                                     self.notify(NoticeLevel::Info, i18n::t("发现新版本，请到发布页下载"));
+                                }
+                            }
+                            // 有安装包但缺摘录：不做应用内自动替换；手动检查直接转发布页，
+                            // 静默检查同一版本只提示一次，常驻通知带发布页入口
+                            Some(update::CheckOutcome::NoDigest { version, page }) => {
+                                let reported =
+                                    self.update_manual_only_notice.as_deref() == Some(version.as_str());
+                                self.update_manual_only_notice = Some(version);
+                                if manual {
+                                    return self.open_link(&page, LinkForm::External);
+                                }
+                                if !reported {
+                                    let page = page.clone();
+                                    self.set_update_notice(
+                                        NoticeLevel::Info,
+                                        i18n::t("发现新版本，但更新包缺少校验摘录，请到发布页手动下载")
+                                            .to_string(),
+                                        None,
+                                        move |_| {
+                                            vec![(
+                                                i18n::t("前往发布页").to_string(),
+                                                Message::OpenLink(page, LinkForm::External),
+                                            )]
+                                        },
+                                    );
                                 }
                             }
                             Some(update::CheckOutcome::UpToDate) if manual => {
@@ -8264,7 +8289,7 @@ impl App {
                         atelyx_core::updater::download(
                             &dir,
                             &url,
-                            sha256.as_deref(),
+                            Some(sha256.as_str()),
                             cancel,
                             Arc::new(move |received, total| {
                                 *progress.lock().expect("进度暂存锁失效") = (received, total);

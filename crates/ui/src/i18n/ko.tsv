@@ -214,6 +214,8 @@
 二进制附件	바이너리 첨부
 发现新版本 {version}	Version {version} is available
 发现新版本，请到发布页下载	A new version is available; download it from the releases page.
+发现新版本，但更新包缺少校验摘录，请到发布页手动下载	새 버전이 있지만 설치 패키지에 체크섬이 없습니다. 릴리스 페이지에서 수동으로 다운로드하세요.
+前往发布页	릴리스 페이지 열기
 反链 ({n})	Backlinks ({n})
 反链 (上次 {n})	Backlinks (last {n})
 反链索引不可用：{e}	Backlink index unavailable: {e}

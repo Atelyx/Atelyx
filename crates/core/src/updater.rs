@@ -60,6 +60,19 @@ pub struct ReleaseInfo {
     pub sha256: Option<String>,
 }
 
+impl ReleaseInfo {
+    /// 是否可应用内自动下载安装：安装包资产齐备且携带非空 sha256 摘录。
+    /// 下载源与摘录同源、无独立签名；缺摘录时不做自动替换，只提示转发布页手动获取。
+    pub fn is_auto_installable(&self) -> bool {
+        self.asset_name.is_some()
+            && self.asset_url.is_some()
+            && self
+                .sha256
+                .as_deref()
+                .is_some_and(|digest| !digest.trim().is_empty())
+    }
+}
+
 /// GitHub Release API 响应中用到的字段（其余忽略，缺失容错）。
 #[derive(Deserialize)]
 struct GitHubRelease {
@@ -491,6 +504,33 @@ mod tests {
         assert!(file_name_from_url(&trailing_slash).is_err());
         let traversal = reqwest::Url::parse("https://example.com/dl/..%2Fetc").unwrap();
         assert!(file_name_from_url(&traversal).is_err());
+    }
+
+    // ---------- 自动安装放行判定 ----------
+
+    #[test]
+    fn auto_installable_requires_asset_and_digest() {
+        let installable = ReleaseInfo {
+            version: "1.0.0".to_string(),
+            html_url: "https://github.com/Atelyx/Atelyx/releases".to_string(),
+            asset_name: Some(FILE_NAME.to_string()),
+            asset_url: Some("https://example.com/a-setup.exe".to_string()),
+            sha256: Some("sha256:0123456789abcdef".to_string()),
+        };
+        assert!(installable.is_auto_installable());
+
+        // 有资产但缺摘录（None 或纯空白）：不放行自动下载安装
+        let mut no_digest = installable.clone();
+        no_digest.sha256 = None;
+        assert!(!no_digest.is_auto_installable());
+        no_digest.sha256 = Some("  ".to_string());
+        assert!(!no_digest.is_auto_installable());
+
+        // 有摘录但无资产：不放行
+        let mut no_asset = installable.clone();
+        no_asset.asset_name = None;
+        no_asset.asset_url = None;
+        assert!(!no_asset.is_auto_installable());
     }
 
     // ---------- 本地 HTTP 服务 ----------

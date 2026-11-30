@@ -21,6 +21,8 @@ pub enum CheckOutcome {
     Available { version: String },
     /// 有新版本但本机平台无安装包；`page` 为发布页地址。
     NoAsset { version: String, page: String },
+    /// 有安装包但缺少 sha256 摘录：不做应用内自动替换；`page` 为发布页地址，转手动下载。
+    NoDigest { version: String, page: String },
     /// 已是最新版本（自动检查不提示）。
     UpToDate,
 }
@@ -30,8 +32,8 @@ pub enum CheckOutcome {
 pub enum UpdateState {
     Idle,
     Checking,
-    /// 有新版本（version = 目标版本号）。
-    Available { version: String, download_url: String, sha256: Option<String> },
+    /// 有新版本（version = 目标版本号；进入此态前已确认摘录非空）。
+    Available { version: String, download_url: String, sha256: String },
     /// 下载中（received/total 字节；显示值由 UiTick 从暂存刷入）。
     Downloading { version: String, received: u64, total: u64 },
     /// 下载完成（安装包路径）。
@@ -68,6 +70,7 @@ impl UpdateState {
         if matches!(self, UpdateState::Downloading { .. } | UpdateState::Ready { .. }) {
             return None;
         }
+        let installable = release.is_auto_installable();
         let ReleaseInfo { version, html_url, asset_name, asset_url, sha256 } = release;
         let newer = compare_versions(&version, current) == Ordering::Greater;
         let known = match self {
@@ -83,7 +86,9 @@ impl UpdateState {
         {
             // 已跳过的版本不再自动提示；已在手的版本不重复提示，也不回退到更旧的版本
             None
-        } else if let Some(url) = asset_url.filter(|_| asset_name.is_some()) {
+        } else if installable {
+            let url = asset_url.expect("可安装判定已确认下载地址齐备");
+            let sha256 = sha256.expect("可安装判定已确认摘录非空");
             *self = UpdateState::Available {
                 version: version.clone(),
                 download_url: url,
@@ -92,6 +97,9 @@ impl UpdateState {
             Some(CheckOutcome::Available { version })
         } else if known.is_some() {
             None
+        } else if asset_url.is_some() && asset_name.is_some() {
+            // 有安装包但缺摘录：不进下载态，转发布页手动下载
+            Some(CheckOutcome::NoDigest { version, page: html_url })
         } else {
             Some(CheckOutcome::NoAsset { version, page: html_url })
         };
@@ -215,9 +223,20 @@ mod tests {
     fn release(version: &str, asset: bool) -> ReleaseInfo {
         ReleaseInfo {
             version: version.to_string(),
-            html_url: "https://github.com/Atelyx/Atelyx/releases".to_string(),
+            html_url: PAGE.to_string(),
             asset_name: asset.then(|| "Atelyx-1.0.0-setup.exe".to_string()),
             asset_url: asset.then(|| "https://example.com/a-setup.exe".to_string()),
+            sha256: asset.then(|| "sha256:0123456789abcdef".to_string()),
+        }
+    }
+
+    /// 有安装包但缺摘录的版本：不可应用内安装。
+    fn release_without_digest(version: &str) -> ReleaseInfo {
+        ReleaseInfo {
+            version: version.to_string(),
+            html_url: PAGE.to_string(),
+            asset_name: Some("Atelyx-1.0.0-setup.exe".to_string()),
+            asset_url: Some("https://example.com/a-setup.exe".to_string()),
             sha256: None,
         }
     }
@@ -228,7 +247,7 @@ mod tests {
         UpdateState::Available {
             version: version.to_string(),
             download_url: "https://example.com/a-setup.exe".to_string(),
-            sha256: None,
+            sha256: "sha256:0123456789abcdef".to_string(),
         }
     }
 
@@ -300,6 +319,33 @@ mod tests {
             Some(CheckOutcome::NoAsset { version: "0.2.0".into(), page: PAGE.into() })
         );
         assert_eq!(s, UpdateState::Idle);
+    }
+
+    /// 有安装包但缺摘录：只提示转发布页，状态回 Idle，不可进入下载。
+    #[test]
+    fn no_digest_reports_page_and_blocks_download() {
+        let mut s = UpdateState::Idle;
+        s.start_check();
+        assert_eq!(
+            s.apply_check("0.1.0", None, release_without_digest("0.2.0"), true),
+            Some(CheckOutcome::NoDigest { version: "0.2.0".into(), page: PAGE.into() })
+        );
+        assert_eq!(s, UpdateState::Idle);
+        // 非 Available 态：下载入口拒绝
+        assert_eq!(s.start_download(), None);
+    }
+
+    /// 已有可下载版本时，缺摘录的更高版本不打扰在手流程。
+    #[test]
+    fn no_digest_does_not_clobber_available() {
+        let mut s = UpdateState::Idle;
+        s.start_check();
+        s.apply_check("0.1.0", None, release("0.2.0", true), true);
+        assert_eq!(
+            s.apply_check("0.1.0", None, release_without_digest("0.3.0"), false),
+            None
+        );
+        assert_eq!(s, available("0.2.0"));
     }
 
     #[test]
