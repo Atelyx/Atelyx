@@ -3,7 +3,6 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use atelyx_plugin_protocol::manifest::{Manifest, MANIFEST_FILE};
 use ignore::WalkBuilder;
@@ -17,9 +16,6 @@ const MAX_ENTRY_RATIO: u64 = 100;
 const RATIO_MIN_SIZE: u64 = 64 * 1024;
 /// 安装内容总量上限（字节）。zip 与目录两条链同口径。
 const MAX_TOTAL_BYTES: u64 = 4 * 1024 * 1024 * 1024;
-/// 删除目录的重试次数与间隔：从容忍「刚被终止的进程尚未释放文件占用」的短暂失败。
-const REMOVE_RETRY_ATTEMPTS: usize = 10;
-const REMOVE_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 /// 目录安装的复制层级上限（正常插件目录远低于此）。
 const MAX_COPY_DEPTH: usize = 32;
 /// 版本库元数据目录名：git 自己不跟踪它，`.gitignore` 也不会列它，按内容口径恒跳过。
@@ -118,6 +114,10 @@ fn source_outside_root(root: &Path, src: &Path) -> Result<PathBuf, String> {
 ///
 /// `id` 来自命令行时不可信：先按清单的目录名规则校验，再确认落点恰为 `root/<id>` 一层，
 /// 防止 `..`、`.` 或绝对路径把删除扩到插件根之外。
+///
+/// 删除时目录仍被占用（会话线程未退出、动态库仍映射）：改名进残留目录留待下次启动清理，
+/// 对外仍返回卸载成功；改名本身也失败才返回可读错误。同步路径不做睡眠重试——这类占用在
+/// 同一次调用窗口内不会释放，重试只阻塞调用线程。
 pub(crate) fn uninstall(root: &Path, id: &str) -> Result<(), String> {
     if !plugin_dir_id(id) {
         return Err(format!("插件 id 非法：{id}"));
@@ -130,7 +130,30 @@ pub(crate) fn uninstall(root: &Path, id: &str) -> Result<(), String> {
     if name != std::ffi::OsStr::new(id) {
         return Err(format!("插件目录越界：{id}"));
     }
-    remove_dir_all_with_retry(&dir)
+    match std::fs::remove_dir_all(&dir) {
+        Ok(()) => Ok(()),
+        // NotFound 也可能是删除中途条目消失：目录仍在则按占用处理，改名残留
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !dir.exists() => Ok(()),
+        Err(last) => move_to_residue(root, id, &dir, last),
+    }
+}
+
+/// 删除失败：把插件目录改名进残留目录，登记到下次启动清理；改名失败则带回两次错误返回。
+fn move_to_residue(root: &Path, id: &str, dir: &Path, last: std::io::Error) -> Result<(), String> {
+    let residue = layout::residue_dir(root, id);
+    match std::fs::rename(dir, &residue) {
+        Ok(()) => {
+            eprintln!(
+                "[plugin] 卸载时目录仍被占用，已移入残留目录待下次启动清理（{}）：{last}",
+                residue.display()
+            );
+            Ok(())
+        }
+        Err(e) => Err(format!(
+            "卸载失败（{}）：{e}（原删除错误：{last}）",
+            dir.display()
+        )),
+    }
 }
 
 /// 目录名规则与清单 id 一致：反向域名、至少两段，段内只允许字母数字与 `-`。
@@ -160,7 +183,7 @@ fn place(root: &Path, id: &str, staged: &Path) -> Result<(), String> {
     }
     // 先清掉上一代（只留一代），再把除宿主状态项外的旧内容搬进新一代码次
     let previous = layout::previous_dir(root, id);
-    remove_dir_all_with_retry(&previous)?;
+    remove_dir_all(&previous)?;
     let generation = previous.join(now_millis().to_string());
     std::fs::create_dir_all(&generation).map_err(|e| format!("创建上一代目录失败：{e}"))?;
     for entry in std::fs::read_dir(&dest).map_err(|e| format!("读取插件目录失败：{e}"))? {
@@ -473,27 +496,13 @@ fn safe_rel_path(name: &str) -> Result<PathBuf, String> {
     Ok(rel)
 }
 
-/// 删除目录，容忍「刚被终止的进程尚未释放文件占用」的短暂失败（Windows 上常见）。
-fn remove_dir_all_with_retry(dir: &Path) -> Result<(), String> {
-    let mut last: Option<std::io::Error> = None;
-    for _ in 0..REMOVE_RETRY_ATTEMPTS {
-        match std::fs::remove_dir_all(dir) {
-            Ok(()) => return Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(e) => {
-                if !dir.exists() {
-                    return Ok(());
-                }
-                last = Some(e);
-                std::thread::sleep(REMOVE_RETRY_INTERVAL);
-            }
-        }
+/// 删一个目录；不存在视为已清。其余失败原样带回（换代轮换路径，失败即安装失败）。
+fn remove_dir_all(dir: &Path) -> Result<(), String> {
+    match std::fs::remove_dir_all(dir) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("删除目录失败（{}）：{e}", dir.display())),
     }
-    Err(format!(
-        "删除目录失败（{}）：{}",
-        dir.display(),
-        last.map(|e| e.to_string()).unwrap_or_default()
-    ))
 }
 
 fn now_millis() -> u128 {
@@ -746,6 +755,29 @@ mod tests {
         assert!(!layout::is_enabled(&root, &id), "安装只落位内容，不自动启用");
         uninstall(&root, &id).unwrap();
         assert!(!layout::plugin_dir(&root, &id).exists());
+    }
+
+    #[test]
+    fn uninstall_locked_dir_moves_to_residue() {
+        let tmp = TempDir::new("plugin-uninstall-residue");
+        let root = plugin_root(&tmp);
+        make_plugin(&root.join("com.example.demo"), "com.example.demo");
+        let dir = layout::plugin_dir(&root, "com.example.demo");
+        let last = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "模拟占用");
+        move_to_residue(&root, "com.example.demo", &dir, last).expect("改名残留应成功");
+        assert!(!dir.exists(), "原插件目录已改名");
+        let entries: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().collect();
+        assert_eq!(entries.len(), 1);
+        let residue_path = entries[0].path();
+        assert!(
+            residue_path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(layout::RESIDUE_PREFIX)
+        );
+        assert!(residue_path.join(MANIFEST_FILE).is_file(), "残留内容随目录一起搬走");
+        assert!(layout::discover(&root).is_empty(), "残留目录不算插件");
     }
 
     #[test]

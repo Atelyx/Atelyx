@@ -9,6 +9,7 @@
 //!     enabled             宿主管理：启用标记（空文件；存在即启用）
 //!     source              宿主管理：安装来源（本地目录安装时记下的绝对路径，供「从来源更新」）
 //!   _tmp-<唯一名>/        安装临时目录（下划线开头，反域名 id 不可能与之相撞；安装结束即清）
+//!   _residue-<id>-<唯一名>/ 卸载时目录仍被占用而改名留下的残留；下次建运行时清掉，发现时跳过
 //! ```
 //! 顶层只有插件目录，无隐藏目录约定；宿主保留插件目录内的顶层名 [`RESERVED_TOP_LEVEL`]
 //! （安装时拒收插件自带同名内容），其余空间归插件自由使用。
@@ -25,6 +26,8 @@ pub(crate) const RESERVED_TOP_LEVEL: [&str; 5] =
 pub(crate) const PRESERVED_ON_UPDATE: [&str; 4] = ["data", "logs", "previous", "enabled"];
 /// 安装临时目录前缀。用下划线开头：插件 id 为反域名（每段仅字母数字与 `-`），不可能以此开头。
 pub(crate) const TEMP_PREFIX: &str = "_tmp-";
+/// 卸载残留目录前缀：删除时目录仍被占用，改名留待下次启动清理；发现枚举恒跳过。
+pub(crate) const RESIDUE_PREFIX: &str = "_residue-";
 
 /// 插件目录 `<root>/<id>`。
 pub(crate) fn plugin_dir(root: &Path, id: &str) -> PathBuf {
@@ -87,6 +90,11 @@ pub(crate) fn temp_dir(root: &Path) -> PathBuf {
     root.join(format!("{TEMP_PREFIX}{}", nanoid::nanoid!()))
 }
 
+/// 卸载残留目录 `<root>/_residue-<id>-<唯一名>`：唯一名避免多次卸载 / 同名残留相撞。
+pub(crate) fn residue_dir(root: &Path, id: &str) -> PathBuf {
+    root.join(format!("{RESIDUE_PREFIX}{id}-{}", nanoid::nanoid!()))
+}
+
 /// 插件当前是否启用（启用标记存在）。
 pub(crate) fn is_enabled(root: &Path, id: &str) -> bool {
     enabled_marker(root, id).is_file()
@@ -118,7 +126,7 @@ pub(crate) fn discover(root: &Path) -> Vec<(String, PathBuf)> {
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with(TEMP_PREFIX) {
+        if name.starts_with(TEMP_PREFIX) || name.starts_with(RESIDUE_PREFIX) {
             continue;
         }
         let path = entry.path();
@@ -138,6 +146,23 @@ pub(crate) fn sweep_temp(root: &Path) {
     for entry in entries.flatten() {
         if entry.file_name().to_string_lossy().starts_with(TEMP_PREFIX) {
             let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// 清掉上次卸载改名留下的残留目录；删不掉（句柄仍被占用）则留到下次启动，失败带错误本身落 stderr，不静默。
+/// 幂等：目录已不存在视为已清；重复调用不影响正常插件目录。
+pub(crate) fn sweep_residue(root: &Path) {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !entry.file_name().to_string_lossy().starts_with(RESIDUE_PREFIX) {
+            continue;
+        }
+        if let Err(e) = std::fs::remove_dir_all(&path) {
+            eprintln!("[plugin] 清理卸载残留目录失败（{}）：{e}", path.display());
         }
     }
 }
@@ -194,5 +219,33 @@ mod tests {
         sweep_temp(root);
         assert_eq!(discover(root).len(), 1);
         assert!(plugin_dir(root, "com.a.one").exists());
+    }
+
+    #[test]
+    fn discovery_skips_residue_dirs() {
+        let tmp = TempDir::new("plugins-residue-discover");
+        let root: &Path = &tmp;
+        seed(root, "com.a.one");
+        // 残留目录即便带 manifest 也不算插件
+        let residue = residue_dir(root, "com.a.one");
+        std::fs::create_dir_all(&residue).unwrap();
+        std::fs::write(residue.join(MANIFEST_FILE), "{}").unwrap();
+        let found: Vec<String> = discover(root).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(found, vec!["com.a.one"]);
+    }
+
+    #[test]
+    fn sweep_residue_removes_only_residue_dirs() {
+        let tmp = TempDir::new("plugins-residue-sweep");
+        let root: &Path = &tmp;
+        let residue = residue_dir(root, "com.a.one");
+        std::fs::create_dir_all(&residue).unwrap();
+        seed(root, "com.a.one");
+        sweep_residue(root);
+        assert!(!residue.exists(), "残留目录应被清掉");
+        assert!(plugin_dir(root, "com.a.one").exists(), "正常插件目录不动");
+        // 幂等：重复调用不报错、不动正常目录
+        sweep_residue(root);
+        assert_eq!(discover(root).len(), 1);
     }
 }

@@ -447,7 +447,7 @@ impl Instance {
                 self.log.line("[生命周期] 插件会话线程未能退出，动态库保留到进程结束");
             }
         }
-        // 日志写端不跨会话持有：卸载要删整个插件目录，Windows 上打开着的文件会让删除失败
+        // 日志写端不跨会话持有：卸载要清掉整个插件目录（删不掉则改名残留），Windows 上打开着的文件会让删除失败
         self.log.close();
         self.release_resources();
     }

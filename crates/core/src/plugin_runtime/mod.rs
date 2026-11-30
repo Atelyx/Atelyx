@@ -421,7 +421,7 @@ pub struct PluginRuntime {
 }
 
 impl PluginRuntime {
-    /// 建立运行时（`root` = 应用数据目录下 `plugins/`）。顺带清理遗留的安装临时目录。
+    /// 建立运行时（`root` = 应用数据目录下 `plugins/`）。顺带清理遗留的安装临时目录与卸载残留目录。
     /// 宿主版本默认取 core 包版本——产品壳应改用 [`PluginRuntime::with_host_version`] 传入应用版本。
     pub fn new(root: PathBuf) -> Arc<Self> {
         Self::with_host_version(root, env!("CARGO_PKG_VERSION"))
@@ -430,6 +430,7 @@ impl PluginRuntime {
     /// 建立运行时并显式给出宿主产品版本（`minHostVersion` 校验与握手自报都用它）。
     pub fn with_host_version(root: PathBuf, host_version: impl Into<String>) -> Arc<Self> {
         layout::sweep_temp(&root);
+        layout::sweep_residue(&root);
         let (events, _) = tokio::sync::broadcast::channel(256);
         let (host_requests, host_requests_rx) = tokio::sync::mpsc::unbounded_channel();
         let runtime = Arc::new(Self {
@@ -1803,6 +1804,20 @@ mod tests {
         let listed = runtime.list();
         assert_eq!(listed.len(), 1);
         assert!(listed[0].load_error.is_some(), "非法 manifest 应以可读原因呈现");
+    }
+
+    #[test]
+    fn scan_skips_residue_dirs() {
+        let tmp = TempDir::new("runtime-residue");
+        let root: &Path = &tmp;
+        seed(root, "com.example.one");
+        let runtime = PluginRuntime::new(root.to_path_buf());
+        // 构造之后再放残留目录：验证扫描枚举本身跳过，而不是被启动清理删掉
+        let residue = layout::residue_dir(root, "com.example.one");
+        std::fs::create_dir_all(&residue).unwrap();
+        std::fs::write(residue.join(MANIFEST_FILE), "{}").unwrap();
+        runtime.scan();
+        assert_eq!(runtime.list().len(), 1);
     }
 
     #[test]
