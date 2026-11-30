@@ -169,7 +169,8 @@ impl<'a> BuildCtx<'a> {
 }
 
 /// 自绘画布：区域与裁剪由容器给定，闭包里画指令并登记子区命中。
-/// 形状指令没有裁剪字段，超出 `visible()` 的部分由闭包自己收住；子区命中按声明逆序取最上面的一个。
+/// 形状指令没有裁剪字段，超出 `visible()` 的部分由闭包自己收住；图片指令缺省按容器可见矩形
+/// 裁剪（宿主切掉超出部分），子区命中按声明逆序取最上面的一个。
 pub struct Canvas<'c, 'a> {
     ctx: &'c mut BuildCtx<'a>,
     rect: Rect,
@@ -191,7 +192,21 @@ impl<'c, 'a> Canvas<'c, 'a> {
         self.rect.intersect(self.clip)
     }
 
+    /// 提交一条绘制指令。图片指令未声明裁剪时按容器可见矩形裁剪：跨视口边缘的图按边界切断，
+    /// 不会整块消失、也不会盖住视口外的界面。
     pub fn draw(&mut self, command: DrawCommand) {
+        let command = match command {
+            DrawCommand::Image { source, x, y, w, h, fit, clip: None } => DrawCommand::Image {
+                source,
+                x,
+                y,
+                w,
+                h,
+                fit,
+                clip: Some(self.visible().to_paint()),
+            },
+            other => other,
+        };
         self.ctx.draw(command);
     }
 

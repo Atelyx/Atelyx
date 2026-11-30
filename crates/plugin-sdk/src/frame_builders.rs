@@ -146,7 +146,7 @@ pub fn text_wrapped(
 
 /// 图片贴片，按给定矩形绘制（缺省拉伸填满，比例由插件自己保持）。
 pub fn image_tile(source: ImageSource, x: f32, y: f32, w: f32, h: f32) -> DrawCommand {
-    DrawCommand::Image { source, x, y, w, h, fit: None }
+    DrawCommand::Image { source, x, y, w, h, fit: None, clip: None }
 }
 
 /// 图片贴片，按 `fit` 在矩形内等比适配（`contain` 留边 / `cover` 裁切）。
@@ -158,7 +158,7 @@ pub fn image_tile_fit(
     h: f32,
     fit: ImageFit,
 ) -> DrawCommand {
-    DrawCommand::Image { source, x, y, w, h, fit: Some(fit) }
+    DrawCommand::Image { source, x, y, w, h, fit: Some(fit), clip: None }
 }
 
 /// 命中区（光标缺省 = 系统箭头）。

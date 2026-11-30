@@ -554,6 +554,12 @@ unsafe fn command_of(kind: u32, data: *const c_void) -> Result<DrawCommand, Stri
                 w: image.w,
                 h: image.h,
                 fit: fit_of(image.fit),
+                clip: (image.has_clip != 0).then(|| PaintRect {
+                    x: image.clip.x,
+                    y: image.clip.y,
+                    w: image.clip.w,
+                    h: image.clip.h,
+                }),
             }
         }
         other => return Err(format!("未知绘制指令：{other}")),
@@ -879,6 +885,36 @@ mod tests {
         let command = unsafe { command_of(abi::CMD_TEXT, (&none as *const abi::AbiText).cast()) }.unwrap();
         let DrawCommand::Text { clip, .. } = command else {
             panic!("应为文字指令");
+        };
+        assert_eq!(clip, None, "未声明即不裁剪");
+    }
+
+    #[test]
+    fn image_clip_crosses_the_abi() {
+        let image = abi::AbiImage {
+            x: 20.0,
+            y: -10.0,
+            w: 60.0,
+            h: 40.0,
+            source: abi::IMAGE_VAULT,
+            path: abi::AbiStr::of("a.png"),
+            url: abi::AbiStr::empty(),
+            local: 0,
+            fit: abi::FIT_COVER,
+            has_clip: 1,
+            clip: abi::AbiRect { x: 0.0, y: 0.0, w: 200.0, h: 30.0 },
+        };
+        let command = unsafe { command_of(abi::CMD_IMAGE, (&image as *const abi::AbiImage).cast()) }.unwrap();
+        let DrawCommand::Image { fit, clip, .. } = command else {
+            panic!("应为图片指令");
+        };
+        assert_eq!(fit, Some(ImageFit::Cover));
+        assert_eq!(clip, Some(PaintRect { x: 0.0, y: 0.0, w: 200.0, h: 30.0 }));
+
+        let none = abi::AbiImage { has_clip: 0, ..image };
+        let command = unsafe { command_of(abi::CMD_IMAGE, (&none as *const abi::AbiImage).cast()) }.unwrap();
+        let DrawCommand::Image { clip, .. } = command else {
+            panic!("应为图片指令");
         };
         assert_eq!(clip, None, "未声明即不裁剪");
     }

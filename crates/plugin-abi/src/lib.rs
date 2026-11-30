@@ -5,7 +5,7 @@
 use std::ffi::{c_char, c_void, CStr};
 
 /// ABI 版本：宿主与插件不一致即拒绝装载（不兼容就响亮失败，不做兼容层）。
-pub const ABI_VERSION: u32 = 2;
+pub const ABI_VERSION: u32 = 3;
 
 /// 插件导出的四个符号名。宿主按名解析，导出宏按名声明——两处必须一致。
 pub const CREATE_SYMBOL: &str = "atelyx_plugin_create";
@@ -284,6 +284,10 @@ pub struct AbiImage {
     pub local: u32,
     /// 0 = 无填充方式声明；其余见 `FIT_*`。
     pub fit: u32,
+    /// 0 = 无裁剪声明；其余 = `clip` 有效。
+    pub has_clip: u32,
+    /// 裁剪矩形（面本地逻辑像素）：图片只画落在该矩形与贴图矩形交集内的部分。
+    pub clip: AbiRect,
 }
 
 /// 命中区：矩形 + 标识 + 光标形状。`id` 只在本次回调内有效。

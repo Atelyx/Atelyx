@@ -1537,8 +1537,35 @@ mod tests {
             ;
         assert!(frame.commands.iter().any(|command| matches!(
             command,
-            DrawCommand::Image { fit: Some(ImageFit::Cover), w, h, .. } if *w == 200.0 && *h == 80.0
-        )));
+            DrawCommand::Image { fit: Some(ImageFit::Cover), w, h, clip, .. }
+                if *w == 200.0
+                    && *h == 80.0
+                    && clip.is_some_and(|clip| clip.w == 200.0 && clip.h == 80.0)
+        )), "贴片按整框声明、裁剪交给宿主：{:#?}", frame.commands);
+    }
+
+    #[tokio::test]
+    async fn scrolled_image_tile_is_clipped_to_the_viewport() {
+        let mut bench = Bench::new(200.0, 120.0).await;
+        let build = |ui: &mut build::Ui<'_, '_>| {
+            ui.scroll("feed", 0.0, |s| {
+                s.image_fit(ImageSource::Vault { path: "a.png".into() }, 200.0, ImageFit::Cover);
+            });
+        };
+        bench.draw(build);
+        bench
+            .event(FrameInput::Wheel { x: 100.0, y: 60.0, delta_x: 0.0, delta_y: 400.0, hit: None })
+            .await;
+        let frame = bench.draw(build);
+        let Some((y, clip)) = frame.commands.iter().find_map(|command| match command {
+            DrawCommand::Image { y, clip, .. } => Some((*y, *clip)),
+            _ => None,
+        }) else {
+            panic!("应有图片指令：{:#?}", frame.commands);
+        };
+        assert!(y < 0.0, "滚到底后贴片上移出视口顶：{y}");
+        let clip = clip.expect("滚动区的图片带裁剪");
+        assert_eq!((clip.y, clip.h), (0.0, 120.0), "裁剪取视口可见带，半露的图按边界切断");
     }
 
     #[tokio::test]

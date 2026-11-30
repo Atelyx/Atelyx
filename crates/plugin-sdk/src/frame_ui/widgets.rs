@@ -265,12 +265,17 @@ impl<'c, 'a> Ui<'c, 'a> {
                 if visible.is_empty() {
                     return;
                 }
-                // 拉伸按可见区绘制（与裁剪等价）；等比方式换框会改变缩放比例，只能整片画
-                let (x, y, w, h) = match fit {
-                    None => (visible.x, visible.y, visible.w, visible.h),
-                    Some(_) => (rect.x, rect.y, rect.w, rect.h),
-                };
-                ctx.draw(DrawCommand::Image { source: source.clone(), x, y, w, h, fit });
+                // 贴片按完整矩形画、由宿主裁到可见区：拉伸填满时比例不因视口边缘变形，
+                // 等比方式（contain / cover）的缩放与居中也不受裁剪影响
+                ctx.draw(DrawCommand::Image {
+                    source: source.clone(),
+                    x: rect.x,
+                    y: rect.y,
+                    w: rect.w,
+                    h: rect.h,
+                    fit,
+                    clip: Some(visible.to_paint()),
+                });
             }),
         });
     }

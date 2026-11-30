@@ -1,5 +1,7 @@
 //! 帧内几何：面本地逻辑像素矩形与裁剪求交。
 
+use atelyx_plugin_protocol::paint::PaintRect;
+
 /// 面本地矩形（左上原点）。自绘闭包用它取控件区域并登记子区命中。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -37,5 +39,10 @@ impl Rect {
         let right = self.right().min(other.right());
         let bottom = self.bottom().min(other.bottom());
         Rect::new(x, y, (right - x).max(0.0), (bottom - y).max(0.0))
+    }
+
+    /// 协议侧的同形矩形（图片指令的裁剪区用）。
+    pub fn to_paint(&self) -> PaintRect {
+        PaintRect { x: self.x, y: self.y, w: self.w, h: self.h }
     }
 }

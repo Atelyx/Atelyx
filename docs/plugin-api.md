@@ -570,7 +570,8 @@ pub enum DrawCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         clip: Option<PaintRect>,
     },
-    /// 图片贴片：绘制在给定矩形内。
+    /// 图片贴片：绘制在给定矩形内。给 `clip` 时只画落在裁剪矩形内的部分（与贴图矩形的交集，
+    /// `cover` 的溢出也按它裁），缺省只受面边界约束。
     Image {
         source: ImageSource,
         x: f32,
@@ -579,6 +580,8 @@ pub enum DrawCommand {
         h: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fit: Option<ImageFit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clip: Option<PaintRect>,
     },
 }
 ```
@@ -3043,7 +3046,7 @@ pub struct SubscribeResult {
 ```rust
 // crates/plugin-abi/src/lib.rs
 /// ABI 版本：宿主与插件不一致即拒绝装载（不兼容就响亮失败，不做兼容层）。
-pub const ABI_VERSION: u32 = 2;
+pub const ABI_VERSION: u32 = 3;
 ```
 
 ```rust

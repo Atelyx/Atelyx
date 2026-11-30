@@ -261,7 +261,8 @@ pub enum DrawCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         clip: Option<PaintRect>,
     },
-    /// 图片贴片：绘制在给定矩形内。
+    /// 图片贴片：绘制在给定矩形内。给 `clip` 时只画落在裁剪矩形内的部分（与贴图矩形的交集，
+    /// `cover` 的溢出也按它裁），缺省只受面边界约束。
     Image {
         source: ImageSource,
         x: f32,
@@ -270,6 +271,8 @@ pub enum DrawCommand {
         h: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fit: Option<ImageFit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clip: Option<PaintRect>,
     },
 }
 
@@ -307,17 +310,12 @@ impl DrawCommand {
                 if align.is_some() && max_width.is_none() {
                     return Err("文字对齐须与 maxWidth 同时给出".into());
                 }
-                if let Some(clip) = clip {
-                    ensure_non_negative(clip.w, "文字裁剪宽")?;
-                    ensure_non_negative(clip.h, "文字裁剪高")?;
-                    ensure_finite(clip.x, "文字裁剪横坐标")?;
-                    ensure_finite(clip.y, "文字裁剪纵坐标")?;
-                }
-                Ok(())
+                ensure_clip(*clip, "文字裁剪")
             }
-            Self::Image { w, h, .. } => {
+            Self::Image { w, h, clip, .. } => {
                 ensure_non_negative(*w, "贴片宽")?;
-                ensure_non_negative(*h, "贴片高")
+                ensure_non_negative(*h, "贴片高")?;
+                ensure_clip(*clip, "图片裁剪")
             }
         }
     }
@@ -363,6 +361,17 @@ fn ensure_finite(value: f32, name: &str) -> Result<(), String> {
         return Err(format!("{name}必须是有限数"));
     }
     Ok(())
+}
+
+/// 裁剪矩形：宽高不可为负、位置须为有限数（零宽高的裁剪即零面积）。
+fn ensure_clip(clip: Option<PaintRect>, name: &str) -> Result<(), String> {
+    let Some(clip) = clip else {
+        return Ok(());
+    };
+    ensure_non_negative(clip.w, &format!("{name}宽"))?;
+    ensure_non_negative(clip.h, &format!("{name}高"))?;
+    ensure_finite(clip.x, &format!("{name}横坐标"))?;
+    ensure_finite(clip.y, &format!("{name}纵坐标"))
 }
 
 #[cfg(test)]
@@ -522,12 +531,50 @@ mod tests {
             w: 10.0,
             h: 10.0,
             fit: None,
+            clip: None,
         };
         assert!(serde_json::to_value(&stretch).unwrap().get("fit").is_none(), "缺省不落字段");
-        let contain = DrawCommand::Image { source, x: 0.0, y: 0.0, w: 10.0, h: 10.0, fit: Some(ImageFit::Contain) };
+        assert!(serde_json::to_value(&stretch).unwrap().get("clip").is_none(), "缺省不落字段");
+        let contain = DrawCommand::Image {
+            source,
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            fit: Some(ImageFit::Contain),
+            clip: None,
+        };
         let wire = serde_json::to_value(&contain).unwrap();
         assert_eq!(wire["fit"], "contain");
         assert_eq!(serde_json::from_value::<DrawCommand>(wire).unwrap(), contain);
+    }
+
+    #[test]
+    fn image_clip_is_optional_and_validated() {
+        let clipped = DrawCommand::Image {
+            source: ImageSource::Vault { path: "a.png".into() },
+            x: 20.0,
+            y: -10.0,
+            w: 60.0,
+            h: 40.0,
+            fit: Some(ImageFit::Cover),
+            clip: Some(PaintRect { x: 0.0, y: 0.0, w: 200.0, h: 30.0 }),
+        };
+        let wire = serde_json::to_value(&clipped).unwrap();
+        assert_eq!(wire["clip"], serde_json::json!({"x": 0.0, "y": 0.0, "w": 200.0, "h": 30.0}));
+        assert_eq!(serde_json::from_value::<DrawCommand>(wire).unwrap(), clipped);
+        assert!(validate_commands(&[clipped]).is_ok());
+
+        let negative = DrawCommand::Image {
+            source: ImageSource::Vault { path: "a.png".into() },
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            fit: None,
+            clip: Some(PaintRect { x: 0.0, y: 0.0, w: 10.0, h: -1.0 }),
+        };
+        assert!(validate_commands(&[negative]).is_err());
     }
 
     #[test]

@@ -205,7 +205,7 @@ impl DrawSurface for AbiSurface<'_> {
                     };
                     push(ctx, abi::CMD_TEXT, (&text as *const abi::AbiText).cast());
                 }
-                DrawCommand::Image { source, x, y, w, h, fit } => {
+                DrawCommand::Image { source, x, y, w, h, fit, clip } => {
                     let mut image = abi::AbiImage {
                         x: *x,
                         y: *y,
@@ -216,6 +216,10 @@ impl DrawSurface for AbiSurface<'_> {
                         url: abi::AbiStr::empty(),
                         local: 0,
                         fit: fit_code(*fit),
+                        has_clip: u32::from(clip.is_some()),
+                        clip: clip.map_or(abi::AbiRect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, |clip| {
+                            abi::AbiRect { x: clip.x, y: clip.y, w: clip.w, h: clip.h }
+                        }),
                     };
                     match source {
                         ImageSource::Private { path } => {

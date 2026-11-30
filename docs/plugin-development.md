@@ -232,7 +232,7 @@ fn paint_panel(host: &dyn DrawSurface, width: f32, height: f32, clicks: u32) {
 }
 ```
 
-- **坐标是面本地逻辑像素、左上原点**。宿主不做坐标变换：要滚动就自己减偏移；文字指令可带 `clip` 矩形只画可见部分（形状没有裁剪字段，自己按矩形收敛坐标）。整帧最终按面边界裁剪，不会画进相邻面板。矩形要投影时给 `shadow` 字段，用 `shadow(offsetX, offsetY, blur, color)` 构造。
+- **坐标是面本地逻辑像素、左上原点**。宿主不做坐标变换：要滚动就自己减偏移；文字与图片指令可带 `clip` 矩形只画落在其内的部分（形状没有裁剪字段，自己按矩形收敛坐标）。`ui.canvas` 里画的图片缺省按容器可见矩形裁剪，跨视口边缘的图按边界切断。整帧最终按面边界裁剪，不会画进相邻面板。矩形要投影时给 `shadow` 字段，用 `shadow(offsetX, offsetY, blur, color)` 构造。
 - `fill` 与 `stroke` 至少给其一（都不给是空指令，会被拒收）；`strokeWidth` 只在有描边时生效，缺省 1。
 - **指令严格按声明顺序绘制**：文字与形状交错，投影随矩形画在它的填充与描边之下。要「被形状盖住的文字」，就把形状声明在文字之后；覆盖式浮层用 SDK 的 `overlay`（见 5.5）。
 - 字号 `size` 是绝对逻辑像素（与 `query.measure` 同口径），不是倍率；`weight` 取 `normal` / `medium` / `semiBold`，`family` 取 `ui`（缺省，跟随界面字体）或 `mono`。

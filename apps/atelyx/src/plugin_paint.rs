@@ -368,7 +368,7 @@ fn execute_one(frame: &mut canvas::Frame, command: &DrawCommand, ctx: &PaintCtx<
         }
         // 文字不在几何缓存里：由 [`TextCache`] 按段落跨帧复用、就地绘制
         DrawCommand::Text { .. } => {}
-        DrawCommand::Image { source, x, y, w, h, fit } => {
+        DrawCommand::Image { source, x, y, w, h, fit, clip } => {
             let Some((handle, source_size)) = image_handle(ctx, source) else {
                 return;
             };
@@ -376,7 +376,7 @@ fn execute_one(frame: &mut canvas::Frame, command: &DrawCommand, ctx: &PaintCtx<
             let fit = fit.unwrap_or(ImageFit::Fill);
             // 原图尺寸未就绪（或解码失败）：按拉伸绘制，等比尺寸无从计算
             let Some((source_w, source_h)) = source_size.filter(|(w, h)| *w > 0 && *h > 0) else {
-                frame.draw_image(target, &handle);
+                draw_image(frame, target, None, *clip, &handle);
                 return;
             };
             let (source_w, source_h) = (source_w as f32, source_h as f32);
@@ -386,7 +386,7 @@ fn execute_one(frame: &mut canvas::Frame, command: &DrawCommand, ctx: &PaintCtx<
                 ImageFit::Cover => Some((w / source_w).max(h / source_h)),
             };
             let Some(scale) = scale else {
-                frame.draw_image(target, &handle);
+                draw_image(frame, target, None, *clip, &handle);
                 return;
             };
             let draw_w = source_w * scale;
@@ -395,13 +395,43 @@ fn execute_one(frame: &mut canvas::Frame, command: &DrawCommand, ctx: &PaintCtx<
                 Point::new(x + (w - draw_w) / 2.0, y + (h - draw_h) / 2.0),
                 Size::new(draw_w, draw_h),
             );
-            // cover 的溢出部分裁到目标框；contain 的绘制框本就不超出
-            if fit == ImageFit::Cover {
-                frame.with_clip(target, |frame| frame.draw_image(rect, &handle));
-            } else {
-                frame.draw_image(rect, &handle);
-            }
+            // cover 的溢出部分裁到目标框，contain 的绘制框本就不超出
+            let cover = (fit == ImageFit::Cover).then_some(target);
+            draw_image(frame, rect, cover, *clip, &handle);
         }
+    }
+}
+
+/// 按裁剪矩形画一张已载入的图：声明的裁剪与 `cover` 的溢出都按矩形交集切掉，
+/// 两个边界都不声明即整片画（只受面边界约束）。
+fn draw_image(
+    frame: &mut canvas::Frame,
+    rect: Rectangle,
+    cover: Option<Rectangle>,
+    clip: Option<PaintRect>,
+    handle: &iced::widget::image::Handle,
+) {
+    let declared = clip.map(|clip| {
+        Rectangle::new(Point::new(clip.x, clip.y), Size::new(clip.w, clip.h))
+    });
+    match image_clip_bounds(declared, cover) {
+        Some(bounds) => frame.with_clip(bounds, |frame| frame.draw_image(rect, handle)),
+        None => frame.draw_image(rect, handle),
+    }
+}
+
+/// 图片的绘制边界：声明了裁剪即取裁剪矩形，`cover` 的溢出框再与之求交；都不声明 = 不裁剪。
+/// 相交为空时返回零面积矩形（渲染器不画任何像素）。
+fn image_clip_bounds(declared: Option<Rectangle>, cover: Option<Rectangle>) -> Option<Rectangle> {
+    match (declared, cover) {
+        (Some(declared), Some(cover)) => Some(
+            declared
+                .intersection(&cover)
+                .unwrap_or_else(|| Rectangle::new(cover.position(), Size::ZERO)),
+        ),
+        (Some(declared), None) => Some(declared),
+        (None, Some(cover)) => Some(cover),
+        (None, None) => None,
     }
 }
 
@@ -573,6 +603,30 @@ mod tests {
             w: 4.0,
             h: 4.0,
             fit: Some(ImageFit::Contain),
+            clip: None,
         }
+    }
+
+    #[test]
+    fn image_clip_is_intersected_with_the_cover_overflow() {
+        let tile = Rectangle::new(Point::new(40.0, 100.0), Size::new(120.0, 60.0));
+        let declared = Rectangle::new(Point::new(0.0, 130.0), Size::new(400.0, 40.0));
+
+        assert_eq!(image_clip_bounds(None, None), None, "未声明边界即整片画");
+        assert_eq!(
+            image_clip_bounds(Some(declared), None),
+            Some(declared),
+            "声明的裁剪即绘制边界"
+        );
+        assert_eq!(image_clip_bounds(None, Some(tile)), Some(tile), "cover 的溢出裁到贴图框");
+        assert_eq!(
+            image_clip_bounds(Some(declared), Some(tile)),
+            Some(Rectangle::new(Point::new(40.0, 130.0), Size::new(120.0, 30.0))),
+            "两条边界取交集：视口边缘的半露图按边界切断"
+        );
+
+        let outside = Rectangle::new(Point::new(500.0, 0.0), Size::new(10.0, 10.0));
+        let empty = image_clip_bounds(Some(outside), Some(tile)).unwrap();
+        assert!(empty.width == 0.0 && empty.height == 0.0, "完全在外即零面积，不画像素");
     }
 }
