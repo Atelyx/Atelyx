@@ -534,6 +534,25 @@ pub fn fallback_collab() -> Color {
     rgb(0x9a, 0xa0, 0xa6)
 }
 
+/// 严格 `#rrggbb` 串 → Color；长度 / 前缀不符或非十六进制返回 None。
+pub fn parse_hex_color(hex: &str) -> Option<Color> {
+    if hex.len() != 7 || !hex.starts_with('#') {
+        return None;
+    }
+    crate::color_picker::parse_hex(hex)
+}
+
+/// 成员色：协议原串 → (解析色, 保留原串)；缺失 / 畸形回落兜底灰（色值与兜底串一并回落）。
+pub fn member_color(raw: Option<&str>) -> (Color, String) {
+    match raw {
+        Some(raw) => match parse_hex_color(raw) {
+            Some(color) => (color, raw.to_string()),
+            None => (fallback_collab(), FALLBACK_COLLAB_COLOR.to_string()),
+        },
+        None => (fallback_collab(), FALLBACK_COLLAB_COLOR.to_string()),
+    }
+}
+
 /// 内置 iced 主题：按当前主题档定制（内置部件的 palette 色 = accent 等语义映射）。
 pub fn app_theme() -> Theme {
     let t = tokens();
@@ -601,5 +620,37 @@ mod tests {
         assert!(contrast(t.text_secondary, t.bg_primary) >= 5.0);
         assert!(contrast(t.accent, t.bg_primary) >= 4.5);
         assert!(contrast(t.accent_fg, t.accent) >= 4.5);
+    }
+
+    #[test]
+    fn parse_hex_color_accepts_strict_rrggbb() {
+        assert_eq!(
+            parse_hex_color("#e05252"),
+            Some(Color::from_rgb8(0xe0, 0x52, 0x52))
+        );
+    }
+
+    #[test]
+    fn parse_hex_color_rejects_non_strict_inputs() {
+        // 省略 # / 三位短色 / 带空白 / 非法十六进制 / 长度不符 一律 None
+        assert!(parse_hex_color("E05252").is_none());
+        assert!(parse_hex_color("#f00").is_none());
+        assert!(parse_hex_color(" #0f0 ").is_none());
+        assert!(parse_hex_color("#12345").is_none());
+        assert!(parse_hex_color("#ggghhh").is_none());
+        assert!(parse_hex_color("").is_none());
+    }
+
+    #[test]
+    fn member_color_keeps_raw_or_falls_back() {
+        let (color, hex) = member_color(Some("#e0533d"));
+        assert_eq!(color, Color::from_rgb8(0xe0, 0x53, 0x3d));
+        assert_eq!(hex, "#e0533d");
+        // 畸形与缺失同口径：色值与兜底串一起回落
+        for raw in [Some("not-a-color"), None] {
+            let (color, hex) = member_color(raw);
+            assert_eq!(color, fallback_collab());
+            assert_eq!(hex, FALLBACK_COLLAB_COLOR);
+        }
     }
 }

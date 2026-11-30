@@ -3276,7 +3276,7 @@ fn collab_members(app: &crate::App, session: &TableSession) -> Vec<(iced::Color,
     app.space_peers
         .iter()
         .filter(|p| crate::space_actions::peer_has_open_file(p.presence.as_ref(), &session.file))
-        .map(|p| (crate::layout_view::parse_hex_color(&p.color).unwrap_or(pal::text_muted()), p.nickname.clone()))
+        .map(|p| (pal::parse_hex_color(&p.color).unwrap_or(pal::text_muted()), p.nickname.clone()))
         .collect()
 }
 

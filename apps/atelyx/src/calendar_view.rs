@@ -16,7 +16,7 @@ use crate::ui::palette as pal;
 use crate::ui::scroll;
 use crate::ui::text;
 use crate::ui::bold;
-use crate::{App, Message, layout_view};
+use crate::{App, Message};
 
 /// 日历视图（kind "calendar"）：垂直滚动承载各分区。
 pub fn calendar_view(app: &App, window: iced::window::Id) -> Element<'_, Message> {
@@ -59,7 +59,7 @@ pub(crate) fn today() -> i64 {
 pub(crate) fn item_color(item: &CalendarItem) -> iced::Color {
     item.color
         .as_deref()
-        .and_then(layout_view::parse_hex_color)
+        .and_then(pal::parse_hex_color)
         .unwrap_or(pal::accent())
 }
 

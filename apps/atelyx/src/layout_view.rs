@@ -1810,7 +1810,7 @@ fn device_row(
     files: Vec<String>,
     is_self: bool,
 ) -> Element<'static, Message> {
-    let color = parse_hex_color(&color_hex).unwrap_or(pal::text_muted());
+    let color = pal::parse_hex_color(&color_hex).unwrap_or(pal::text_muted());
     let mut head = row![
         controls::dot(color, 8.0),
         text(nickname).size(pal::fs_body()).color(pal::text_primary()).font(crate::ui::bold()),
@@ -2881,7 +2881,7 @@ fn tree_row_element(
     let indent = 12.0 + r.depth as f32 * 16.0;
     let drag_target = app.file_drag_target.as_deref() == Some(r.rel.as_str());
     let folder_color = if r.is_dir {
-        app.folder_colors.get(&r.rel).and_then(|hex| parse_hex_color(hex))
+        app.folder_colors.get(&r.rel).and_then(|hex| pal::parse_hex_color(hex))
     } else {
         None
     };
@@ -3165,14 +3165,6 @@ fn tree_name_slot(r: &TreeRow, name_color: Color, ext_color: Color) -> Element<'
     .into()
 }
 
-/// 十六进制颜色串（`#rrggbb`）→ Color；非法输入返回 None（回落默认图标色）。
-pub(crate) fn parse_hex_color(hex: &str) -> Option<iced::Color> {
-    if hex.len() != 7 || !hex.starts_with('#') {
-        return None;
-    }
-    crate::ui::color_picker::parse_hex(hex)
-}
-
 /// 由子项缓存 + 展开集摊平侧栏行（每层按仓库排序键排列；根子项 depth 从 1 起，
 /// 指示线 x 与行缩进由此推导）。
 fn tree_rows(app: &App, expanded: &HashSet<&str>) -> Vec<TreeRow> {
@@ -3265,7 +3257,7 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
             .iter()
             .map(|c| {
                 // 畸形色串回落灰点（与协作房间名册同兜底）
-                (parse_hex_color(&c.color).unwrap_or(pal::text_muted()), c.name.clone())
+                (pal::parse_hex_color(&c.color).unwrap_or(pal::text_muted()), c.name.clone())
             })
             .collect();
         toolbar_row = toolbar_row.push(collab_pill_row(&members));

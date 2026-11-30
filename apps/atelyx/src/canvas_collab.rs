@@ -72,7 +72,7 @@ impl PresenceState for CanvasPresence {
     }
 
     fn decode(state: &Value, peer_id: &str) -> Option<Self::Remote> {
-        let (color, color_hex) = parsed_color(state);
+        let (color, color_hex) = pal::member_color(state.get("color").and_then(Value::as_str));
         Some(RemotePeer {
             peer_id: peer_id.to_owned(),
             name: state.get("name").and_then(Value::as_str).unwrap_or_default().to_owned(),
@@ -82,17 +82,6 @@ impl PresenceState for CanvasPresence {
             locked: lock_list(state.get("locked")),
             streaming: string_list(state.get("streaming")),
         })
-    }
-}
-
-/// 身份色：缺失 / 畸形回落灰（同时保留协议原串，名签取色用）。
-fn parsed_color(state: &Value) -> (iced::Color, String) {
-    match state.get("color").and_then(Value::as_str) {
-        Some(raw) => match crate::layout_view::parse_hex_color(raw) {
-            Some(color) => (color, raw.to_string()),
-            None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
-        },
-        None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
     }
 }
 

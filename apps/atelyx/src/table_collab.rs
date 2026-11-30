@@ -49,13 +49,7 @@ impl PresenceState for TablePresence {
 
     fn decode(state: &Value, _peer_id: &str) -> Option<Self::Remote> {
         let selection = table_ops::selection_from_json(state.get("selection")?)?;
-        let (color, color_hex) = match state.get("color").and_then(Value::as_str) {
-            Some(raw) => match crate::layout_view::parse_hex_color(raw) {
-                Some(color) => (color, raw.to_string()),
-                None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
-            },
-            None => (pal::fallback_collab(), pal::FALLBACK_COLLAB_COLOR.to_string()),
-        };
+        let (color, color_hex) = pal::member_color(state.get("color").and_then(Value::as_str));
         let name = state.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
         Some(RemoteSelection { name, color, color_hex, selection })
     }

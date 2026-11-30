@@ -9,7 +9,7 @@ use iced::{Element, Length, Padding, border, widget::container::Style};
 
 use atelyx_core::plugin_runtime::ContributionSlot;
 
-use crate::layout_view::parse_hex_color;
+use crate::ui::palette::parse_hex_color;
 use crate::ui::controls;
 use crate::ui::icon::{icon, icon_stroke};
 use crate::ui::palette as pal;

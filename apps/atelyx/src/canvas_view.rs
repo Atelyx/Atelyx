@@ -2700,7 +2700,7 @@ fn conversation_card_overlay<'a>(
     if let crate::space_actions::LockHolder::Peer { name, color_hex } =
         crate::space_actions::conversation_lock_holder(app, &n.id)
     {
-        let color = crate::layout_view::parse_hex_color(&color_hex).unwrap_or(pal::fallback_collab());
+        let color = pal::parse_hex_color(&color_hex).unwrap_or(pal::fallback_collab());
         col = col.push(
             container(
                 text(i18n::fmt("{name} 编辑中", &[("name", &name.to_string())]))

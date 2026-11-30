@@ -25,7 +25,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::commands::{self, NoteBindings};
-use crate::layout_view::parse_hex_color;
+use crate::ui::palette::parse_hex_color;
 use crate::markdown_view::{is_cr, LineRun, SourceKind};
 use crate::text_preedit::{self, Composed};
 use crate::ui::palette as pal;
