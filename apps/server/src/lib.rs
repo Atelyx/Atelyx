@@ -16,6 +16,7 @@ pub mod patches;
 pub mod space_ws;
 pub mod spaces;
 pub mod state;
+pub mod throttle;
 pub mod webui;
 pub mod ws;
 

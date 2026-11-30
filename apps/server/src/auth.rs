@@ -4,13 +4,15 @@
 
 use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
-use axum::extract::{FromRequestParts, Path, State};
+use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
 use axum::http::request::Parts;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::Json;
 use serde::Deserialize;
 use serde_json::json;
+use std::net::SocketAddr;
+use std::sync::OnceLock;
 
 use crate::state::{now_secs, random_hex, token_hash, Persisted, ServerState, Session, User};
 use crate::ws::KickReason;
@@ -39,6 +41,23 @@ fn verify_password(password: &str, hash: &str) -> bool {
     PasswordHash::new(hash)
         .map(|parsed| Argon2::default().verify_password(password.as_bytes(), &parsed).is_ok())
         .unwrap_or(false)
+}
+
+/// 固定假口令哈希（惰性生成一次）：用户名不存在时对它做一次真实 argon2 校验，
+/// 与存在用户的校验路径同参数同成本，消除「不存在即快速返回」的时间差枚举旁路。
+static DUMMY_HASH: OnceLock<String> = OnceLock::new();
+
+fn dummy_hash() -> &'static str {
+    DUMMY_HASH
+        .get_or_init(|| hash_password("atelyx-dummy-credential").expect("假口令哈希生成必成"))
+}
+
+/// 存在用户走其存档哈希；不存在用户走假哈希校验——两条路径都是一次 argon2 校验，耗时不可区分。
+fn verify_login_password(password: &str, stored_hash: Option<&str>) -> bool {
+    match stored_hash {
+        Some(hash) => verify_password(password, hash),
+        None => verify_password(password, dummy_hash()),
+    }
 }
 
 fn unauthorized() -> ApiError {
@@ -153,15 +172,33 @@ pub async fn register(State(state): State<ServerState>, Json(body): Json<Credent
     create_account(state, body).await
 }
 
-pub async fn login(State(state): State<ServerState>, Json(body): Json<Credentials>) -> ApiResult<axum::response::Response> {
+pub async fn login(
+    State(state): State<ServerState>,
+    ConnectInfo(remote): ConnectInfo<SocketAddr>,
+    Json(body): Json<Credentials>,
+) -> ApiResult<axum::response::Response> {
+    let now = now_secs();
+    let throttle_key = crate::throttle::LoginThrottle::key(&body.username, remote);
+    if let Some(retry_after) = state.throttle().retry_after(&throttle_key, now) {
+        return Ok((
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": "尝试次数过多，请稍后重试", "retryAfter": retry_after })),
+        )
+            .into_response());
+    }
     let user = state.read(|p| p.users.iter().find(|u| u.username == body.username).cloned());
-    let Some(user) = user else {
-        return Err(ApiError(StatusCode::UNAUTHORIZED, "用户名或密码错误".to_string()));
-    };
-    if !verify_password(&body.password, &user.password_hash) {
+    let stored_hash = user.as_ref().map(|u| u.password_hash.as_str());
+    let password_ok = verify_login_password(&body.password, stored_hash);
+    if !password_ok {
+        state.throttle().record_failure(throttle_key, now);
         // 用户名存在与否统一口径（不给枚举账号的线索）
         return Err(ApiError(StatusCode::UNAUTHORIZED, "用户名或密码错误".to_string()));
     }
+    state.throttle().record_success(&throttle_key);
+    let Some(user) = user else {
+        // 不存在用户只可能在校验假哈希时通过；走到这里按 401 拒绝，不放行假口令
+        return Err(ApiError(StatusCode::UNAUTHORIZED, "用户名或密码错误".to_string()));
+    };
     let (session, token) = new_session(&user.id, body.device_name, body.device_id);
     let (session, reused) = state.mutate(|p| Ok::<_, ApiError>(install_session(p, &user.id, session))).await?;
     let session_id = session.id.clone();
@@ -252,4 +289,26 @@ pub async fn revoke_device(
     }).await?;
     let _ = removed;
     Ok(Json(json!({})))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dummy_hash_is_a_live_verifiable_hash() {
+        let hash = dummy_hash();
+        assert!(verify_password("atelyx-dummy-credential", hash));
+        assert!(!verify_password("wrong-password", hash));
+    }
+
+    #[test]
+    fn missing_user_runs_same_verification_path() {
+        let real = hash_password("real-pass-123").expect("存档哈希生成必成");
+        assert!(verify_login_password("real-pass-123", Some(&real)));
+        assert!(!verify_login_password("nope", Some(&real)));
+        // 不存在用户走假哈希：假口令通过、其余口令不通过，证明确实做了一次真实校验而非空放
+        assert!(verify_login_password("atelyx-dummy-credential", None));
+        assert!(!verify_login_password("nope", None));
+    }
 }

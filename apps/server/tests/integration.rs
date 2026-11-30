@@ -210,6 +210,127 @@ async fn register_login_and_session_management() {
     assert_eq!(status, 401);
 }
 
+// ===== 登录失败退避 =====
+
+/// 退避参数 override 是进程级全局：与限额 override 一样持串行锁，drop 复位防残留。
+struct ThrottleOverride;
+impl ThrottleOverride {
+    fn set(threshold: Option<u32>, base_secs: Option<i64>) -> Self {
+        atelyx_server::throttle::set_backoff_override(threshold, base_secs);
+        Self
+    }
+}
+impl Drop for ThrottleOverride {
+    fn drop(&mut self) {
+        atelyx_server::throttle::set_backoff_override(None, None);
+    }
+}
+
+/// 连续失败达阈值后锁定：锁定期内回 429 + retryAfter；其他用户名 / 不存在账号不受影响。
+#[tokio::test]
+async fn login_throttle_locks_after_consecutive_failures() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let _guard = ThrottleOverride::set(Some(3), Some(2));
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = Ctx::new(spawn_server(dir.path()).await);
+    register(&ctx, "alice").await;
+
+    for attempt in 1..=3 {
+        let (status, body) = ctx
+            .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+            .await;
+        assert_eq!(status, 401, "第 {attempt} 次失败尚未锁定：{body}");
+        assert_eq!(body["error"], "用户名或密码错误");
+    }
+    let (status, body) = ctx
+        .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+        .await;
+    assert_eq!(status, 429, "达阈值后应锁定：{body}");
+    let retry_after = body["retryAfter"].as_i64().expect("429 须带 retryAfter");
+    assert!(retry_after >= 1 && retry_after <= 2, "测试覆盖下首档锁定 2s：{retry_after}");
+
+    // 其他用户名未被连带锁定
+    let (status, body) = ctx
+        .post("/api/auth/login", None, json!({ "username": "bob", "password": "wrong-pass" }))
+        .await;
+    assert_eq!(status, 401, "异名账号不受本键退避影响：{body}");
+}
+
+/// 锁定窗口过后自动恢复：再试回到 401 口径，不被永久封禁。
+#[tokio::test]
+async fn login_throttle_recovers_after_window() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let _guard = ThrottleOverride::set(Some(3), Some(2));
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = Ctx::new(spawn_server(dir.path()).await);
+    register(&ctx, "alice").await;
+
+    for _ in 0..3 {
+        ctx.post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+            .await;
+    }
+    let (status, _) = ctx
+        .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+        .await;
+    assert_eq!(status, 429, "窗口内应锁定");
+
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let (status, body) = ctx
+        .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+        .await;
+    assert_eq!(status, 401, "窗口过后应恢复到普通失败口径：{body}");
+}
+
+/// 成功登录清零失败计数：清零后重新失败不再触发上一轮累积的锁定。
+#[tokio::test]
+async fn login_success_clears_failure_counter() {
+    let _serial = TEST_SERIAL.lock().unwrap();
+    let _guard = ThrottleOverride::set(Some(3), Some(2));
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = Ctx::new(spawn_server(dir.path()).await);
+    register(&ctx, "alice").await;
+
+    for _ in 0..2 {
+        let (status, _) = ctx
+            .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+            .await;
+        assert_eq!(status, 401);
+    }
+    let (status, _) = ctx
+        .post("/api/auth/login", None, json!({ "username": "alice", "password": "pass-123456" }))
+        .await;
+    assert_eq!(status, 200, "正确密码应登录成功");
+
+    // 计数已清零：再失败两次仍低于阈值，不进 429
+    for _ in 0..2 {
+        let (status, body) = ctx
+            .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+            .await;
+        assert_eq!(status, 401, "成功后计数清零，不应被锁定：{body}");
+    }
+}
+
+/// 「用户名不存在」与「密码错误」两条路径响应形态一致：同状态码、同错误文案、同返回结构。
+#[tokio::test]
+async fn login_failure_shapes_match_for_missing_user_and_wrong_password() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = Ctx::new(spawn_server(dir.path()).await);
+    register(&ctx, "alice").await;
+
+    let (wrong_status, wrong_body) = ctx
+        .post("/api/auth/login", None, json!({ "username": "alice", "password": "wrong-pass" }))
+        .await;
+    let (missing_status, missing_body) = ctx
+        .post("/api/auth/login", None, json!({ "username": "nobody", "password": "wrong-pass" }))
+        .await;
+    assert_eq!(wrong_status, 401);
+    assert_eq!(missing_status, 401);
+    assert_eq!(wrong_body, missing_body, "两条路径响应体必须完全一致：{wrong_body} / {missing_body}");
+    assert_eq!(wrong_body["error"], "用户名或密码错误");
+    // 不夹带账号存在性相关字段
+    assert!(wrong_body.get("retryAfter").is_none());
+}
+
 // ===== 同设备登录合并会话 =====
 
 #[tokio::test]

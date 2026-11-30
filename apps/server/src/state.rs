@@ -186,6 +186,8 @@ struct ServerStateInner {
     path_locks: PathLocks,
     /// 空间级结构锁表（补丁与改名/移动串行化；与 path_locks 独立成表，键不含路径）。
     structure_locks: PathLocks,
+    /// 登录失败退避表（进程内存，重启清空）。
+    throttle: Arc<crate::throttle::LoginThrottle>,
 }
 
 /// 内容写并发模型：同一路径同时只允许一个写者——读改写（读文件 → 合并 → 原子写）
@@ -481,6 +483,7 @@ impl ServerState {
             hub: Hub::default(),
             path_locks: PathLocks::new(),
             structure_locks: PathLocks::new(),
+            throttle: Arc::new(crate::throttle::LoginThrottle::new()),
         });
         Self { inner }
     }
@@ -638,6 +641,11 @@ impl ServerState {
             Some(p) => PathBuf::from(p),
             None => self.default_space_root(&space.id),
         }
+    }
+
+    /// 登录失败退避表句柄。
+    pub(crate) fn throttle(&self) -> &crate::throttle::LoginThrottle {
+        &self.inner.throttle
     }
 
     /// 数据目录（收编校验用：空间内容根不得与数据目录互相嵌套，防元数据混进内容树）。
