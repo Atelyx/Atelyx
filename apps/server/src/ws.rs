@@ -659,101 +659,19 @@ pub(crate) async fn run_room_connection(
     meta: PeerMeta,
     session_alive: impl Fn(&str) -> Option<KickReason>,
 ) {
-    let (mut sink, mut stream) = socket.split();
+    let (sink, mut stream) = socket.split();
     let started_at = Instant::now();
     // 踢连接信号（会话被吊销/移出空间时由 Hub::kick_sessions 置原因）
     let (kick_tx, mut kick_rx) = watch::channel::<Option<KickReason>>(None);
-    let kick_frame = |reason: KickReason| {
-        WireFrame::Text(Arc::new(
-            serde_json::json!({ "type": "error", "message": reason.message() }).to_string(),
-        ))
-    };
 
     let peer_id = NEXT_PEER_ID.fetch_add(1, Ordering::Relaxed);
     let mut stats = ConnStats::default();
     let (btx, _) = broadcast::channel::<WireFrame>(256);
     // 后台转发必须先就位（订阅 receiver），再入房广播——否则本连接的首次 peers 帧
     // （含自己）在 send_task 启动前被 send 丢弃（broadcast 无 receiver 时 send 直接 Err）
-    let mut btx_rx = btx.subscribe();
-    let send_task = tokio::spawn(async move {
-        let mut last_resync: Option<Instant> = None;
-        loop {
-            match btx_rx.recv().await {
-                // 关闭帧单独收尾：读侧收到对端 Close 时 tungstenite 已把应答排进写缓冲，
-                // 再 send 会被拒绝，只能 flush；主动离开（bye）时写缓冲无应答，需真正发一帧
-                Ok(WireFrame::Close) => {
-                    if sink.send(Message::Close(None)).await.is_err() {
-                        let _ = sink.flush().await;
-                    }
-                    break;
-                }
-                Ok(frame) => {
-                    if sink.send(wire_to_message(&frame)).await.is_err() {
-                        debug!(peer_id, "发送失败，客户端断开");
-                        break;
-                    }
-                }
-                // 消费过慢被广播层裁剪（lagged）：被裁的帧收不回来，下发 resync 让客户端重新握手
-                // （笔记域重发 syncStep1 索取对端全量状态），否则内容静默分歧；
-                // 按最小间隔下发，避免持续落后时反复触发全量重握手（其大帧反过来加重积压）
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                    debug!(peer_id, dropped = n, "发送队列过慢，跳过被裁剪帧");
-                    if resync_due(last_resync, Instant::now()) {
-                        last_resync = Some(Instant::now());
-                        warn!(peer_id, "下发 resync：客户端需重新握手补齐被裁剪的状态");
-                        let resync = server_msg("resync", None, None, None, None, None, None);
-                        if sink.send(wire_to_message(&resync)).await.is_err() {
-                            debug!(peer_id, "发送失败，客户端断开");
-                            break;
-                        }
-                    }
-                    continue;
-                }
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-            }
-        }
-        // 收尾统一 flush：前置业务帧发送失败时不会走到 Close 分支，但读侧可能已把关闭应答
-        // 排进写缓冲，漏掉这次 flush 客户端就等不到应答
-        let _ = sink.flush().await;
-    });
-    let nickname = meta.nickname.clone();
-    let device_name = meta.device_name.clone();
-    let platform = meta.platform.clone();
-    let version = meta.version.clone();
-    let session_id = meta.session_id.clone();
-    {
-        // 入房 + hello-ack 同锁内完成：hello-ack 先于 peers 帧（客户端据此把自己过滤出列表），
-        // 并带房间插件序号头（客户端据此判定序号空间是否重置）
-        let mut rooms = hub.0.lock().unwrap();
-        let room = rooms.entry(room_id.clone()).or_default();
-        room.peers.insert(
-            peer_id,
-            PeerEntry {
-                nickname: meta.nickname,
-                color: meta.color,
-                device_name: meta.device_name,
-                platform: meta.platform,
-                version: meta.version,
-                presence: None,
-                tx: btx.clone(),
-                session_id: meta.session_id,
-                kick_tx,
-            },
-        );
-        let _ = btx.send(server_hello_ack(peer_id, room.plugin_seq));
-        info!(
-            peer_id,
-            room = %room_id,
-            nickname = %nickname,
-            device_name = %device_name,
-            platform = platform.as_deref().unwrap_or(""),
-            version = version.as_deref().unwrap_or(""),
-            %remote,
-            room_size = room.peers.len(),
-            "协作者加入房间",
-        );
-        broadcast_peers(&rooms, &room_id);
-    }
+    let btx_rx = btx.subscribe();
+    let send_task = tokio::spawn(send_outbound(sink, btx_rx, peer_id));
+    let session_id = enter_room(&hub, peer_id, &room_id, meta, &btx, kick_tx, remote);
     // 入房后回查会话有效性：鉴权与入房之间会话可能已被吊销（kick_sessions 只触及已入房
     // 连接），此处回查补上这一窗口；入房之后的吊销由踢信号（watch）覆盖，两段合起来无空档
     let mut kicked = false;
@@ -800,200 +718,12 @@ pub(crate) async fn run_room_connection(
                     continue;
                 };
                 match msg.kind.as_str() {
-                    "presence" => {
-                        let presence = Presence {
-                            file: msg.file,
-                            selection: msg.selection,
-                            view: msg.view,
-                            open_files: msg.open_files,
-                            locked_nodes: msg.locked_nodes,
-                            streaming_node_ids: msg.streaming_node_ids,
-                            editing_notes: msg.editing_notes,
-                        };
-                        // presence 高频（选中节流后仍密集）：debug 只记文件/视图与清单数量，
-                        // 不记 selection 内容（内容可能含用户文本/图片选区）
-                        debug!(
-                            peer_id,
-                            room = %room_id,
-                            file = presence.file.as_deref().unwrap_or(""),
-                            view = presence.view.as_deref().unwrap_or(""),
-                            open_files = presence.open_files.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
-                            locked_nodes = presence.locked_nodes.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
-                            streaming_nodes = presence.streaming_node_ids.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
-                            editing_notes = presence.editing_notes.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
-                            "presence 转发",
-                        );
-                        let mut rooms = hub.0.lock().unwrap();
-                        if let Some(room) = rooms.get_mut(&room_id) {
-                            if let Some(peer) = room.peers.get_mut(&peer_id) {
-                                peer.presence = Some(presence.clone());
-                            }
-                            let payload =
-                                server_msg("presence", Some(peer_id), None, Some(presence), None, None, None);
-                            stats.forwarded_msgs += 1;
-                            stats.forwarded_bytes += payload.len() as u64;
-                            forward_to_room(&mut rooms, &room_id, peer_id, payload);
-                        }
-                    }
-                    // 表格/画布内容补丁：同构透传（不存储、不解析内容，原样转发房间内其他成员，
-                    // 客户端按 file 匹配只应用当前打开的文件）
-                    "table-patch" | "canvas-patch" => {
-                        if let (Some(file), Some(patch)) = (msg.file, msg.patch) {
-                            debug!(peer_id, room = %room_id, kind = %msg.kind, file = %file, "内容补丁转发");
-                            let mut rooms = hub.0.lock().unwrap();
-                            let payload = server_msg(
-                                if msg.kind == "table-patch" { "table-patch" } else { "canvas-patch" },
-                                Some(peer_id),
-                                None,
-                                None,
-                                Some(file),
-                                Some(patch),
-                                None,
-                            );
-                            stats.forwarded_msgs += 1;
-                            stats.forwarded_bytes += payload.len() as u64;
-                            forward_to_room(&mut rooms, &room_id, peer_id, payload);
-                        }
-                    }
-                    // 笔记内容同步：不透明透传（base64 载荷），原样转发房间内其他成员
-                    // （客户端按 file 匹配只合入当前打开的笔记）
-                    "note-sync" => {
-                        if let (Some(file), Some(payload)) = (
-                            msg.file,
-                            msg.payload.and_then(|p| p.as_str().map(str::to_string)),
-                        ) {
-                            debug!(peer_id, room = %room_id, file = %file, bytes = payload.len(), "笔记同步转发");
-                            let mut rooms = hub.0.lock().unwrap();
-                            let relayed = server_msg(
-                                "note-sync",
-                                Some(peer_id),
-                                None,
-                                None,
-                                Some(file),
-                                None,
-                                Some(serde_json::Value::String(payload)),
-                            );
-                            stats.forwarded_msgs += 1;
-                            stats.forwarded_bytes += relayed.len() as u64;
-                            forward_to_room(&mut rooms, &room_id, peer_id, relayed);
-                        }
-                    }
-                    // 插件通用消息：channel + payload 任意 JSON 不透明透传（不解析内容）。
-                    // 广播帧分配房间级 seq 并入缓存（可靠补投，同锁内「缓存+转发」保证序）；
-                    // 带 targetPeerId 的单播为尽力而为（不占序号不入缓存），目标不在线或指向自己
-                    // 即丢弃，与广播「不含自己」语义一致。日志只记频道/字节数/目标，不记载荷内容。
-                    "plugin-msg" => {
-                        if let (Some(channel), Some(payload)) = (msg.channel, msg.payload) {
-                            // 空频道与二进制路径同口径拒绝（正常客户端经宿主命名空间不会发出）
-                            if channel.is_empty() {
-                                continue;
-                            }
-                            debug!(
-                                peer_id,
-                                room = %room_id,
-                                channel = %channel,
-                                target_peer = ?msg.target_peer_id,
-                                bytes = text.len(),
-                                "插件消息转发",
-                            );
-                            stats.forwarded_msgs += 1;
-                            let mut rooms = hub.0.lock().unwrap();
-                            match msg.target_peer_id {
-                                Some(target) => {
-                                    if target != peer_id {
-                                        if let Some(room) = rooms.get(&room_id) {
-                                            if let Some(peer) = room.peers.get(&target) {
-                                                let frame =
-                                                    server_plugin_msg(peer_id, channel, payload, None);
-                                                stats.forwarded_bytes += frame.len() as u64;
-                                                let _ = peer.tx.send(frame);
-                                            }
-                                        }
-                                    }
-                                }
-                                None => {
-                                    if let Some(room) = rooms.get_mut(&room_id) {
-                                        room.plugin_seq += 1;
-                                        let seq = room.plugin_seq;
-                                        let frame =
-                                            server_plugin_msg(peer_id, channel, payload, Some(seq));
-                                        stats.forwarded_bytes += frame.len() as u64;
-                                        room.cache_plugin_frame(seq, peer_id, frame.clone());
-                                        for (id, peer) in room.peers.iter() {
-                                            if *id != peer_id {
-                                                let _ = peer.tx.send(frame.clone());
-                                            }
-                                        }
-                                        // 广播不含自己：给发送方回执它的帧序号，补上序号洞
-                                        let _ = btx.send(server_plugin_msg_ack(seq));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // 通用瞬时通道（在场状态 / 光标类数据）：channel + payload 原样转发房间内其他成员。
-                    // 不缓存、不落盘、不占房间序号（瞬时状态补投无意义）；通道名按命名空间区分
-                    // （宿主内置 `host.*`，插件 `<插件id>:<频道>`），服务端只校验空值与长度。
-                    "ephemeral" => {
-                        if let (Some(channel), Some(payload)) = (msg.channel, msg.payload) {
-                            if channel.is_empty()
-                                || channel.chars().count() > EPHEMERAL_CHANNEL_MAX_CHARS
-                            {
-                                debug!(
-                                    peer_id,
-                                    room = %room_id,
-                                    chars = channel.chars().count(),
-                                    "瞬时通道名非法（空或超长），丢弃",
-                                );
-                                continue;
-                            }
-                            debug!(
-                                peer_id,
-                                room = %room_id,
-                                channel = %channel,
-                                target_peer = ?msg.target_peer_id,
-                                bytes = text.len(),
-                                "瞬时通道转发",
-                            );
-                            stats.forwarded_msgs += 1;
-                            let mut rooms = hub.0.lock().unwrap();
-                            match msg.target_peer_id {
-                                Some(target) => {
-                                    if target != peer_id {
-                                        if let Some(room) = rooms.get(&room_id) {
-                                            if let Some(peer) = room.peers.get(&target) {
-                                                let frame =
-                                                    server_ephemeral(peer_id, &channel, payload);
-                                                stats.forwarded_bytes += frame.len() as u64;
-                                                let _ = peer.tx.send(frame);
-                                            }
-                                        }
-                                    }
-                                }
-                                None => {
-                                    let frame = server_ephemeral(peer_id, &channel, payload);
-                                    stats.forwarded_bytes += frame.len() as u64;
-                                    forward_to_room(&mut rooms, &room_id, peer_id, frame);
-                                }
-                            }
-                        }
-                    }
-                    // 可靠补投：回放 seq > after 的缓存广播帧（经本连接出站通道，与直播帧保序；
-                    // 跳过请求者自己的帧，广播不回显发送方）。回放上限 = 缓存条数上限
-                    // < 通道容量，回放本身不会触发 Lagged。
-                    "plugin-replay" => {
-                        if let Some(after) = msg.after {
-                            let mut rooms = hub.0.lock().unwrap();
-                            if let Some(room) = rooms.get_mut(&room_id) {
-                                let mut replayed = 0usize;
-                                for (_, frame) in room.replayed_frames(after, peer_id) {
-                                    let _ = btx.send(frame.clone());
-                                    replayed += 1;
-                                }
-                                debug!(peer_id, room = %room_id, after, replayed, "插件帧补投");
-                            }
-                        }
-                    }
+                    "presence" => handle_presence(&hub, peer_id, &room_id, &mut stats, msg),
+                    "table-patch" | "canvas-patch" => handle_patch(&hub, peer_id, &room_id, &mut stats, msg),
+                    "note-sync" => handle_note_sync(&hub, peer_id, &room_id, &mut stats, msg),
+                    "plugin-msg" => handle_plugin_json(&hub, peer_id, &room_id, &btx, &mut stats, msg, &text),
+                    "ephemeral" => handle_ephemeral(&hub, peer_id, &room_id, &mut stats, msg, &text),
+                    "plugin-replay" => handle_plugin_replay(&hub, peer_id, &room_id, &btx, msg),
                     "bye" => {
                         info!(peer_id, room = %room_id, "协作者离开（bye）");
                         // 回应关闭握手：客户端随后等 Close 回执再关，服务端也不留半开连接
@@ -1017,54 +747,7 @@ pub(crate) async fn run_room_connection(
                 stats.received_bytes += data.len() as u64;
                 // 二进制帧 = 插件消息二进制载荷直传：广播帧分配房间级 seq 并入缓存（可靠补投），
                 // 单播帧尽力而为；畸形/未知帧与 JSON 未知类型同口径忽略（只记字节数）
-                let Some(mut frame) = parse_plugin_binary(&data) else {
-                    debug!(peer_id, bytes = data.len(), "忽略无法解析的二进制帧");
-                    continue;
-                };
-                if frame.channel.is_empty() {
-                    continue;
-                }
-                debug!(
-                    peer_id,
-                    room = %room_id,
-                    channel = %frame.channel,
-                    target_peer = ?frame.target_peer_id,
-                    bytes = data.len(),
-                    "插件二进制消息转发",
-                );
-                stats.forwarded_msgs += 1;
-                frame.sender_peer_id = peer_id;
-                let mut rooms = hub.0.lock().unwrap();
-                match frame.target_peer_id {
-                    Some(target) => {
-                        if target != peer_id {
-                            if let Some(room) = rooms.get(&room_id) {
-                                if let Some(peer) = room.peers.get(&target) {
-                                    frame.seq = 0;
-                                    let wire = WireFrame::Binary(Arc::new(build_plugin_binary(&frame)));
-                                    stats.forwarded_bytes += wire.len() as u64;
-                                    let _ = peer.tx.send(wire);
-                                }
-                            }
-                        }
-                    }
-                    None => {
-                        if let Some(room) = rooms.get_mut(&room_id) {
-                            room.plugin_seq += 1;
-                            frame.seq = room.plugin_seq;
-                            let wire = WireFrame::Binary(Arc::new(build_plugin_binary(&frame)));
-                            stats.forwarded_bytes += wire.len() as u64;
-                            room.cache_plugin_frame(frame.seq, peer_id, wire.clone());
-                            for (id, peer) in room.peers.iter() {
-                                if *id != peer_id {
-                                    let _ = peer.tx.send(wire.clone());
-                                }
-                            }
-                            // 广播不含自己：与 JSON 路径同口径回执序号，发送方据此推进
-                            let _ = btx.send(server_plugin_msg_ack(frame.seq));
-                        }
-                    }
-                }
+                handle_binary_frame(&hub, peer_id, &room_id, &btx, &mut stats, &data);
             }
             Ok(Some(Ok(Message::Close(frame)))) => {
                 // 收到对端 Close 即回应答并结束：读循环收到 Close 后若继续读，下一步读到 EOF 时
@@ -1085,18 +768,7 @@ pub(crate) async fn run_room_connection(
         }
     }
 
-    // 离开：移出房间 + 广播更新后的 peers（房间空则整体移除，插件帧缓存随之丢弃）
-    {
-        let mut rooms = hub.0.lock().unwrap();
-        if let Some(room) = rooms.get_mut(&room_id) {
-            room.peers.remove(&peer_id);
-            if room.peers.is_empty() {
-                rooms.remove(&room_id);
-            } else {
-                broadcast_peers(&rooms, &room_id);
-            }
-        }
-    }
+    leave_room(&hub, peer_id, &room_id);
     info!(
         peer_id,
         room = %room_id,
@@ -1112,6 +784,411 @@ pub(crate) async fn run_room_connection(
     // 限时兜底——对端异常卡住写侧时不拖住连接收尾（超时即分离任务，socket 关闭）
     drop(btx);
     let _ = tokio::time::timeout(Duration::from_secs(2), send_task).await;
+}
+
+/// 出站发送任务：订阅房间广播通道把帧写进 socket；关闭帧单独收尾，lagged 按节流补 resync。
+async fn send_outbound(
+    mut sink: futures_util::stream::SplitSink<WebSocket, Message>,
+    mut btx_rx: broadcast::Receiver<WireFrame>,
+    peer_id: u64,
+) {
+    let mut last_resync: Option<Instant> = None;
+    loop {
+        match btx_rx.recv().await {
+            // 关闭帧单独收尾：读侧收到对端 Close 时 tungstenite 已把应答排进写缓冲，
+            // 再 send 会被拒绝，只能 flush；主动离开（bye）时写缓冲无应答，需真正发一帧
+            Ok(WireFrame::Close) => {
+                if sink.send(Message::Close(None)).await.is_err() {
+                    let _ = sink.flush().await;
+                }
+                break;
+            }
+            Ok(frame) => {
+                if sink.send(wire_to_message(&frame)).await.is_err() {
+                    debug!(peer_id, "发送失败，客户端断开");
+                    break;
+                }
+            }
+            // 消费过慢被广播层裁剪（lagged）：被裁的帧收不回来，下发 resync 让客户端重新握手
+            // （笔记域重发 syncStep1 索取对端全量状态），否则内容静默分歧；
+            // 按最小间隔下发，避免持续落后时反复触发全量重握手（其大帧反过来加重积压）
+            Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                debug!(peer_id, dropped = n, "发送队列过慢，跳过被裁剪帧");
+                if resync_due(last_resync, Instant::now()) {
+                    last_resync = Some(Instant::now());
+                    warn!(peer_id, "下发 resync：客户端需重新握手补齐被裁剪的状态");
+                    let resync = server_msg("resync", None, None, None, None, None, None);
+                    if sink.send(wire_to_message(&resync)).await.is_err() {
+                        debug!(peer_id, "发送失败，客户端断开");
+                        break;
+                    }
+                }
+                continue;
+            }
+            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+        }
+    }
+    // 收尾统一 flush：前置业务帧发送失败时不会走到 Close 分支，但读侧可能已把关闭应答
+    // 排进写缓冲，漏掉这次 flush 客户端就等不到应答
+    let _ = sink.flush().await;
+}
+
+/// 入房 + hello-ack 同锁内完成：hello-ack 先于 peers 帧（客户端据此把自己过滤出列表），
+/// 并带房间插件序号头（客户端据此判定序号空间是否重置）。返回所属会话 id（离场回查用）。
+fn enter_room(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    meta: PeerMeta,
+    btx: &broadcast::Sender<WireFrame>,
+    kick_tx: watch::Sender<Option<KickReason>>,
+    remote: SocketAddr,
+) -> String {
+    let nickname = meta.nickname.clone();
+    let device_name = meta.device_name.clone();
+    let platform = meta.platform.clone();
+    let version = meta.version.clone();
+    let session_id = meta.session_id.clone();
+    let mut rooms = hub.0.lock().unwrap();
+    let room = rooms.entry(room_id.to_owned()).or_default();
+    room.peers.insert(
+        peer_id,
+        PeerEntry {
+            nickname: meta.nickname,
+            color: meta.color,
+            device_name: meta.device_name,
+            platform: meta.platform,
+            version: meta.version,
+            presence: None,
+            tx: btx.clone(),
+            session_id: meta.session_id,
+            kick_tx,
+        },
+    );
+    let _ = btx.send(server_hello_ack(peer_id, room.plugin_seq));
+    info!(
+        peer_id,
+        room = %room_id,
+        nickname = %nickname,
+        device_name = %device_name,
+        platform = platform.as_deref().unwrap_or(""),
+        version = version.as_deref().unwrap_or(""),
+        %remote,
+        room_size = room.peers.len(),
+        "协作者加入房间",
+    );
+    broadcast_peers(&rooms, room_id);
+    session_id
+}
+
+fn kick_frame(reason: KickReason) -> WireFrame {
+    WireFrame::Text(Arc::new(
+        serde_json::json!({ "type": "error", "message": reason.message() }).to_string(),
+    ))
+}
+
+/// presence 转发：更新本端在场状态并广播给房间内其他成员。
+fn handle_presence(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    stats: &mut ConnStats,
+    msg: ClientMsg,
+) {
+    let presence = Presence {
+        file: msg.file,
+        selection: msg.selection,
+        view: msg.view,
+        open_files: msg.open_files,
+        locked_nodes: msg.locked_nodes,
+        streaming_node_ids: msg.streaming_node_ids,
+        editing_notes: msg.editing_notes,
+    };
+    // presence 高频（选中节流后仍密集）：debug 只记文件/视图与清单数量，
+    // 不记 selection 内容（内容可能含用户文本/图片选区）
+    debug!(
+        peer_id,
+        room = %room_id,
+        file = presence.file.as_deref().unwrap_or(""),
+        view = presence.view.as_deref().unwrap_or(""),
+        open_files = presence.open_files.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
+        locked_nodes = presence.locked_nodes.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
+        streaming_nodes = presence.streaming_node_ids.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
+        editing_notes = presence.editing_notes.as_ref().and_then(|v| v.as_array()).map_or(0, |a| a.len()),
+        "presence 转发",
+    );
+    let mut rooms = hub.0.lock().unwrap();
+    if let Some(room) = rooms.get_mut(room_id) {
+        if let Some(peer) = room.peers.get_mut(&peer_id) {
+            peer.presence = Some(presence.clone());
+        }
+        let payload = server_msg("presence", Some(peer_id), None, Some(presence), None, None, None);
+        stats.forwarded_msgs += 1;
+        stats.forwarded_bytes += payload.len() as u64;
+        forward_to_room(&mut rooms, room_id, peer_id, payload);
+    }
+}
+
+/// 表格/画布内容补丁：同构透传（不存储、不解析内容，原样转发房间内其他成员，
+/// 客户端按 file 匹配只应用当前打开的文件）。
+fn handle_patch(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    stats: &mut ConnStats,
+    msg: ClientMsg,
+) {
+    if let (Some(file), Some(patch)) = (msg.file, msg.patch) {
+        debug!(peer_id, room = %room_id, kind = %msg.kind, file = %file, "内容补丁转发");
+        let mut rooms = hub.0.lock().unwrap();
+        let payload = server_msg(
+            if msg.kind == "table-patch" { "table-patch" } else { "canvas-patch" },
+            Some(peer_id),
+            None,
+            None,
+            Some(file),
+            Some(patch),
+            None,
+        );
+        stats.forwarded_msgs += 1;
+        stats.forwarded_bytes += payload.len() as u64;
+        forward_to_room(&mut rooms, room_id, peer_id, payload);
+    }
+}
+
+/// 笔记内容同步：不透明透传（base64 载荷），原样转发房间内其他成员
+/// （客户端按 file 匹配只合入当前打开的笔记）。
+fn handle_note_sync(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    stats: &mut ConnStats,
+    msg: ClientMsg,
+) {
+    if let (Some(file), Some(payload)) = (
+        msg.file,
+        msg.payload.and_then(|p| p.as_str().map(str::to_string)),
+    ) {
+        debug!(peer_id, room = %room_id, file = %file, bytes = payload.len(), "笔记同步转发");
+        let mut rooms = hub.0.lock().unwrap();
+        let relayed = server_msg(
+            "note-sync",
+            Some(peer_id),
+            None,
+            None,
+            Some(file),
+            None,
+            Some(serde_json::Value::String(payload)),
+        );
+        stats.forwarded_msgs += 1;
+        stats.forwarded_bytes += relayed.len() as u64;
+        forward_to_room(&mut rooms, room_id, peer_id, relayed);
+    }
+}
+
+/// 插件通用消息：channel + payload 任意 JSON 不透明透传（不解析内容）。
+/// 广播帧分配房间级 seq 并入缓存（可靠补投，同锁内「缓存+转发」保证序）；
+/// 带 targetPeerId 的单播为尽力而为（不占序号不入缓存），目标不在线或指向自己
+/// 即丢弃，与广播「不含自己」语义一致。日志只记频道/字节数/目标，不记载荷内容。
+fn handle_plugin_json(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    btx: &broadcast::Sender<WireFrame>,
+    stats: &mut ConnStats,
+    msg: ClientMsg,
+    text: &str,
+) {
+    let (Some(channel), Some(payload)) = (msg.channel, msg.payload) else { return };
+    // 空频道与二进制路径同口径拒绝（正常客户端经宿主命名空间不会发出）
+    if channel.is_empty() {
+        return;
+    }
+    debug!(
+        peer_id,
+        room = %room_id,
+        channel = %channel,
+        target_peer = ?msg.target_peer_id,
+        bytes = text.len(),
+        "插件消息转发",
+    );
+    stats.forwarded_msgs += 1;
+    let mut rooms = hub.0.lock().unwrap();
+    match msg.target_peer_id {
+        Some(target) => {
+            if target != peer_id {
+                if let Some(room) = rooms.get(room_id) {
+                    if let Some(peer) = room.peers.get(&target) {
+                        let frame = server_plugin_msg(peer_id, channel, payload, None);
+                        stats.forwarded_bytes += frame.len() as u64;
+                        let _ = peer.tx.send(frame);
+                    }
+                }
+            }
+        }
+        None => {
+            if let Some(room) = rooms.get_mut(room_id) {
+                room.plugin_seq += 1;
+                let seq = room.plugin_seq;
+                let frame = server_plugin_msg(peer_id, channel, payload, Some(seq));
+                stats.forwarded_bytes += frame.len() as u64;
+                room.cache_plugin_frame(seq, peer_id, frame.clone());
+                for (id, peer) in room.peers.iter() {
+                    if *id != peer_id {
+                        let _ = peer.tx.send(frame.clone());
+                    }
+                }
+                // 广播不含自己：给发送方回执它的帧序号，补上序号洞
+                let _ = btx.send(server_plugin_msg_ack(seq));
+            }
+        }
+    }
+}
+
+/// 通用瞬时通道（在场状态 / 光标类数据）：channel + payload 原样转发房间内其他成员。
+/// 不缓存、不落盘、不占房间序号（瞬时状态补投无意义）；通道名按命名空间区分
+/// （宿主内置 `host.*`，插件 `<插件id>:<频道>`），服务端只校验空值与长度。
+fn handle_ephemeral(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    stats: &mut ConnStats,
+    msg: ClientMsg,
+    text: &str,
+) {
+    let (Some(channel), Some(payload)) = (msg.channel, msg.payload) else { return };
+    if channel.is_empty() || channel.chars().count() > EPHEMERAL_CHANNEL_MAX_CHARS {
+        debug!(
+            peer_id,
+            room = %room_id,
+            chars = channel.chars().count(),
+            "瞬时通道名非法（空或超长），丢弃",
+        );
+        return;
+    }
+    debug!(
+        peer_id,
+        room = %room_id,
+        channel = %channel,
+        target_peer = ?msg.target_peer_id,
+        bytes = text.len(),
+        "瞬时通道转发",
+    );
+    stats.forwarded_msgs += 1;
+    let mut rooms = hub.0.lock().unwrap();
+    match msg.target_peer_id {
+        Some(target) => {
+            if target != peer_id {
+                if let Some(room) = rooms.get(room_id) {
+                    if let Some(peer) = room.peers.get(&target) {
+                        let frame = server_ephemeral(peer_id, &channel, payload);
+                        stats.forwarded_bytes += frame.len() as u64;
+                        let _ = peer.tx.send(frame);
+                    }
+                }
+            }
+        }
+        None => {
+            let frame = server_ephemeral(peer_id, &channel, payload);
+            stats.forwarded_bytes += frame.len() as u64;
+            forward_to_room(&mut rooms, room_id, peer_id, frame);
+        }
+    }
+}
+
+/// 可靠补投：回放 seq > after 的缓存广播帧（经本连接出站通道，与直播帧保序；
+/// 跳过请求者自己的帧，广播不回显发送方）。回放上限 = 缓存条数上限
+/// < 通道容量，回放本身不会触发 Lagged。
+fn handle_plugin_replay(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    btx: &broadcast::Sender<WireFrame>,
+    msg: ClientMsg,
+) {
+    let Some(after) = msg.after else { return };
+    let mut rooms = hub.0.lock().unwrap();
+    if let Some(room) = rooms.get_mut(room_id) {
+        let mut replayed = 0usize;
+        for (_, frame) in room.replayed_frames(after, peer_id) {
+            let _ = btx.send(frame.clone());
+            replayed += 1;
+        }
+        debug!(peer_id, room = %room_id, after, replayed, "插件帧补投");
+    }
+}
+
+/// 二进制插件帧：与 plugin-msg 同语义——广播帧分配 seq 并入缓存，单播尽力而为；
+/// 畸形/未知帧与 JSON 未知类型同口径忽略（只记字节数）。
+fn handle_binary_frame(
+    hub: &Hub,
+    peer_id: u64,
+    room_id: &str,
+    btx: &broadcast::Sender<WireFrame>,
+    stats: &mut ConnStats,
+    data: &[u8],
+) {
+    let Some(mut frame) = parse_plugin_binary(data) else {
+        debug!(peer_id, bytes = data.len(), "忽略无法解析的二进制帧");
+        return;
+    };
+    if frame.channel.is_empty() {
+        return;
+    }
+    debug!(
+        peer_id,
+        room = %room_id,
+        channel = %frame.channel,
+        target_peer = ?frame.target_peer_id,
+        bytes = data.len(),
+        "插件二进制消息转发",
+    );
+    stats.forwarded_msgs += 1;
+    frame.sender_peer_id = peer_id;
+    let mut rooms = hub.0.lock().unwrap();
+    match frame.target_peer_id {
+        Some(target) => {
+            if target != peer_id {
+                if let Some(room) = rooms.get(room_id) {
+                    if let Some(peer) = room.peers.get(&target) {
+                        frame.seq = 0;
+                        let wire = WireFrame::Binary(Arc::new(build_plugin_binary(&frame)));
+                        stats.forwarded_bytes += wire.len() as u64;
+                        let _ = peer.tx.send(wire);
+                    }
+                }
+            }
+        }
+        None => {
+            if let Some(room) = rooms.get_mut(room_id) {
+                room.plugin_seq += 1;
+                frame.seq = room.plugin_seq;
+                let wire = WireFrame::Binary(Arc::new(build_plugin_binary(&frame)));
+                stats.forwarded_bytes += wire.len() as u64;
+                room.cache_plugin_frame(frame.seq, peer_id, wire.clone());
+                for (id, peer) in room.peers.iter() {
+                    if *id != peer_id {
+                        let _ = peer.tx.send(wire.clone());
+                    }
+                }
+                // 广播不含自己：与 JSON 路径同口径回执序号，发送方据此推进
+                let _ = btx.send(server_plugin_msg_ack(frame.seq));
+            }
+        }
+    }
+}
+
+/// 离开：移出房间 + 广播更新后的 peers（房间空则整体移除，插件帧缓存随之丢弃）。
+fn leave_room(hub: &Hub, peer_id: u64, room_id: &str) {
+    let mut rooms = hub.0.lock().unwrap();
+    if let Some(room) = rooms.get_mut(room_id) {
+        room.peers.remove(&peer_id);
+        if room.peers.is_empty() {
+            rooms.remove(room_id);
+        } else {
+            broadcast_peers(&rooms, room_id);
+        }
+    }
 }
 
 #[cfg(test)]

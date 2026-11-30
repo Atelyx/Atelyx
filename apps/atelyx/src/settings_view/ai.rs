@@ -489,6 +489,49 @@ fn value_text(v: &str) -> Element<'static, Message> {
 
 pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
     match msg {
+        m @ (AiMsg::SubTab(..) | AiMsg::PromptPruneDone(..)) => update_tab(app, m),
+        m @ (AiMsg::ProviderSelect(..)
+            | AiMsg::ProviderAddPreset(..)
+            | AiMsg::ProviderAddCustom
+            | AiMsg::ProviderName(..)
+            | AiMsg::ProviderUrl(..)
+            | AiMsg::ProviderModelToggle(..)
+            | AiMsg::ProviderManualDraft(..)
+            | AiMsg::ProviderManualAdd
+            | AiMsg::ProviderNickname(..)
+            | AiMsg::ProviderModelRemove(..)
+            | AiMsg::ProviderKey(..)
+            | AiMsg::ProviderSyncToggle) => update_provider_form(app, m),
+        m @ (AiMsg::ProviderSave
+            | AiMsg::ProviderTest
+            | AiMsg::ProviderTestDone(..)
+            | AiMsg::ProviderFetch
+            | AiMsg::ProviderFetchDone(..)
+            | AiMsg::ProviderDelete) => update_provider_action(app, m),
+        m @ (AiMsg::NamingModePick(..)
+            | AiMsg::NamingModelPick(..)
+            | AiMsg::DefaultModelPick(..)
+            | AiMsg::CanvasMaterializeToggle) => update_model(app, m),
+        m @ (AiMsg::AgentSelect(..)
+            | AiMsg::AgentNew
+            | AiMsg::AgentName(..)
+            | AiMsg::AgentPromptPick(..)
+            | AiMsg::AgentToolToggle(..)
+            | AiMsg::AgentCategoryToggle(..)
+            | AiMsg::AgentSave
+            | AiMsg::AgentHover(..)) => update_agent_form(app, m),
+        m @ (AiMsg::AgentDuplicate(..)
+            | AiMsg::AgentCatCollapse(..)
+            | AiMsg::AgentDelete(..)) => update_agent_row(app, m),
+        m @ (AiMsg::SearchProviderPick(..)
+            | AiMsg::SearchTavilyKey(..)
+            | AiMsg::SearchSearxUrl(..)
+            | AiMsg::SearchSave) => update_search(app, m),
+    }
+}
+
+fn update_tab(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::SubTab(id) => {
             app.ai_sub_tab = id.to_string();
             ensure_selection(app);
@@ -619,8 +662,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
                 Task::batch(tasks)
             }
         }
+        _ => Task::none(),
+    }
+}
 
-        // ---- 供应商 ----
+fn update_provider_form(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::ProviderSelect(id) => {
             app.ai.provider_sel = Some(id.clone());
             app.ai.test_result = None;
@@ -709,6 +756,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             app.ai.provider_sync_prev = prev;
             update(app, AiMsg::ProviderSave)
         }
+        _ => Task::none(),
+    }
+}
+
+fn update_provider_action(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::ProviderSave => {
             let Some(draft) = app.ai.provider_draft.clone() else { return Task::none() };
             // 保存后旧地址的连通性结果不再适用，一并清除
@@ -803,8 +856,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             app.ai.provider_key_delete_pending = key_scope(app).map(|scope| (scope, id));
             app.patch_repo_config(serde_json::json!({ "providers": list }))
         }
+        _ => Task::none(),
+    }
+}
 
-        // ---- 模型服务 ----
+fn update_model(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::NamingModePick(mode) => {
             app.dismiss_popup();
             let enabled = mode != NamingMode::Off;
@@ -856,8 +913,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             app.repo_config.canvas_auto_materialize = Some(next);
             app.patch_repo_config(serde_json::json!({ "canvasAutoMaterialize": next }))
         }
+        _ => Task::none(),
+    }
+}
 
-        // ---- Agent ----
+fn update_agent_form(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::AgentSelect(id) => {
             app.ai.agent_sel = Some(id.clone());
             app.ai.agent_draft = app.agents.iter().find(|a| a.id == id).map(agent_draft_of);
@@ -953,6 +1014,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             app.ai.agent_hover = id;
             Task::none()
         }
+        _ => Task::none(),
+    }
+}
+
+fn update_agent_row(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::AgentDuplicate(id) => {
             app.dismiss_popup();
             if readonly(app) {
@@ -1003,8 +1070,12 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             app.ai.agent_draft = app.agents.first().map(agent_draft_of);
             save_agents(app, agents)
         }
+        _ => Task::none(),
+    }
+}
 
-        // ---- 联网搜索 ----
+fn update_search(app: &mut App, msg: AiMsg) -> Task<Message> {
+    match msg {
         AiMsg::SearchProviderPick(v) => {
             ensure_search_draft(app).provider = v;
             update(app, AiMsg::SearchSave)
@@ -1021,6 +1092,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             let Some(draft) = app.ai.search_draft.clone() else { return Task::none() };
             save_search(app, draft)
         }
+        _ => Task::none(),
     }
 }
 

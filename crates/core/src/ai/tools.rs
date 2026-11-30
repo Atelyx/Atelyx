@@ -84,332 +84,373 @@ pub struct ToolDef {
 pub fn builtin_tools() -> &'static [ToolDef] {
     static ROSTER: OnceLock<Vec<ToolDef>> = OnceLock::new();
     ROSTER.get_or_init(|| {
-        use ToolCategory::{Canvas as CV, Edit as E, Read as R, Table as TB, Task as T, Web as W};
-        vec![
-            ToolDef {
-                name: "web_search",
-                label: "联网搜索",
-                icon: "globe",
-                description: "联网搜索。返回标题、链接与摘要的结果列表。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": { "query": { "type": "string", "description": "搜索关键词" } },
-                    "required": ["query"]
-                }),
-                category: W,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "web_fetch",
-                label: "抓取网页",
-                icon: "link",
-                description: "抓取网页正文（纯文本）。用于读取搜索结果中的具体页面。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": { "url": { "type": "string", "description": "完整的 http(s) URL" } },
-                    "required": ["url"]
-                }),
-                category: W,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "read_file",
-                label: "读取文件",
-                icon: "file-text",
-                description: "读取仓库内文本文件，返回带行号的正文（分页：默认前 2000 行，按页脚提示翻页）。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径" },
-                        "offset": { "type": "integer", "description": "起始行（1 起，缺省 1）" },
-                        "limit": { "type": "integer", "description": "行数（缺省 2000）" }
-                    },
-                    "required": ["path"]
-                }),
-                category: R,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "glob",
-                label: "查找文件",
-                icon: "files",
-                description: "按 glob 模式枚举仓库文件（**/ 任意深度），返回相对路径列表。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "pattern": { "type": "string", "description": "glob 模式，如 \"笔记/**/*.md\"" },
-                        "path": { "type": "string", "description": "限定子目录（缺省仓库根）" }
-                    },
-                    "required": ["pattern"]
-                }),
-                category: R,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "grep",
-                label: "搜索内容",
-                icon: "search",
-                description: "在仓库文件内容中检索正则，返回命中文件与行预览。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "pattern": { "type": "string", "description": "正则表达式" },
-                        "path": { "type": "string", "description": "限定子目录（缺省仓库根）" },
-                        "include": { "type": "string", "description": "文件名过滤 glob，如 \"*.md\"" }
-                    },
-                    "required": ["pattern"]
-                }),
-                category: R,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "list_dir",
-                label: "列出目录",
-                icon: "folder",
-                description: "列出目录下的文件与子目录（单层，标注类型）。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": { "dir": { "type": "string", "description": "仓库相对目录（缺省根）" } }
-                }),
-                category: R,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "read_history",
-                label: "读取历史",
-                icon: "history",
-                description: "读取文件的历史版本列表（时间、作者、摘要）；笔记、表格、画布各有独立历史。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": { "path": { "type": "string", "description": "仓库相对路径" } },
-                    "required": ["path"]
-                }),
-                category: R,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "write_file",
-                label: "写入文件",
-                icon: "file-plus",
-                description: "整文件写入（覆盖原内容）。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径" },
-                        "content": { "type": "string", "description": "完整文件内容" }
-                    },
-                    "required": ["path", "content"]
-                }),
-                category: E,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "append_file",
-                label: "追加内容",
-                icon: "file-plus",
-                description: "在文件末尾追加内容（文件不存在则创建；原内容末尾无换行时自动补一个换行）。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径" },
-                        "content": { "type": "string", "description": "追加内容" }
-                    },
-                    "required": ["path", "content"]
-                }),
-                category: E,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "edit_file",
-                label: "编辑文件",
-                icon: "pen-line",
-                description: "对文件做精确替换：缺省要求 find 唯一命中（多处命中报错），replace_all=true 替换全部出现；找不到即报错不写入。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径" },
-                        "find": { "type": "string", "description": "要替换的原文（精确匹配）" },
-                        "replace": { "type": "string", "description": "替换后的文本" },
-                        "replace_all": { "type": "boolean", "description": "替换全部出现（缺省 false：find 必须唯一）" }
-                    },
-                    "required": ["path", "find", "replace"]
-                }),
-                category: E,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "move",
-                label: "移动 / 重命名",
-                icon: "arrow-right",
-                description: "移动或重命名文件与目录：from → to 全路径（同目录改名即重命名）。本地仓库改名会同步更新引用链接。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "from": { "type": "string", "description": "源相对路径" },
-                        "to": { "type": "string", "description": "目标相对路径" }
-                    },
-                    "required": ["from", "to"]
-                }),
-                category: E,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "delete",
-                label: "删除",
-                icon: "bin",
-                description: "删除文件或目录（不可恢复）。目录非空时需 force=true；仅在用户明确要求时使用。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径（文件或目录）" },
-                        "force": { "type": "boolean", "description": "目录非空也删（缺省仅删空目录）" }
-                    },
-                    "required": ["path"]
-                }),
-                category: E,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "table_read",
-                label: "读取表格",
-                icon: "table",
-                description: "读取表格（.atb）的表头与行：字段 id / 名称 / 类型、每行 id 与各字段值；分页缺省 50 行、最多 200 行。编辑前先用它取行 id 与字段 id。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径（.atb）" },
-                        "offset": { "type": "integer", "description": "起始行（1 起，缺省 1）" },
-                        "limit": { "type": "integer", "description": "行数（缺省 50，上限 200）" }
-                    },
-                    "required": ["path"]
-                }),
-                category: TB,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "table_edit",
-                label: "编辑表格",
-                icon: "pencil",
-                description: "编辑表格（.atb）：一次提交一批 ops，整批落成一个补丁（任一失败整批不生效）；文件不存在时按给定路径新建（标题取文件名）。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径（.atb）" },
-                        "ops": {
-                            "type": "array",
-                            "description": "操作列表（按顺序应用）",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "op": { "type": "string", "enum": ["set_cell", "add_row", "delete_rows"], "description": "操作类型" },
-                                    "rowId": { "type": "string", "description": "set_cell：行 id" },
-                                    "fieldId": { "type": "string", "description": "set_cell：字段 id" },
-                                    "value": { "description": "set_cell：值（文本 / 数字 / 单选项；null 清空；AI 字段不可写）" },
-                                    "cells": { "type": "object", "description": "add_row：字段 id → 值" },
-                                    "rowIds": { "type": "array", "items": { "type": "string" }, "description": "delete_rows：行 id 列表" }
-                                },
-                                "required": ["op"]
-                            }
-                        }
-                    },
-                    "required": ["path", "ops"]
-                }),
-                category: TB,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "canvas_read",
-                label: "读取画布",
-                icon: "sticky-note",
-                description: "读取画布（.atlx）：画布名、节点（id / 类型 / 标题或正文 / 坐标 / 引用文件）与连线（id / from / to / 类型）。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": { "path": { "type": "string", "description": "仓库相对路径（.atlx）" } },
-                    "required": ["path"]
-                }),
-                category: CV,
-                read_only: true,
-                parallel_safe: true,
-            },
-            ToolDef {
-                name: "canvas_edit",
-                label: "编辑画布",
-                icon: "layers",
-                description: "编辑画布（.atlx）：一次提交一批 ops，整批落成一个补丁（任一失败整批不生效）；文件不存在时按给定路径新建（标题取文件名），新卡坐标缺省自动落位。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "仓库相对路径（.atlx）" },
-                        "ops": {
-                            "type": "array",
-                            "description": "操作列表（按顺序应用）",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "op": { "type": "string", "enum": ["add_text_card", "add_note_card", "connect", "update_text", "delete_node"], "description": "操作类型" },
-                                    "text": { "type": "string", "description": "add_text_card / update_text：正文（Markdown）" },
-                                    "path": { "type": "string", "description": "add_note_card：要引用的仓库笔记路径（.md）" },
-                                    "x": { "type": "number", "description": "新卡横坐标（缺省自动放在现有卡右侧）" },
-                                    "y": { "type": "number", "description": "新卡纵坐标（缺省与现有卡顶部对齐）" },
-                                    "from": { "type": "string", "description": "connect：起点节点 id" },
-                                    "to": { "type": "string", "description": "connect：终点节点 id" },
-                                    "kind": { "type": "string", "enum": ["data", "link"], "description": "connect：连线类型（缺省 data）" },
-                                    "nodeId": { "type": "string", "description": "update_text / delete_node：节点 id" }
-                                },
-                                "required": ["op"]
-                            }
-                        }
-                    },
-                    "required": ["path", "ops"]
-                }),
-                category: CV,
-                read_only: false,
-                parallel_safe: false,
-            },
-            ToolDef {
-                name: "todo_write",
-                label: "任务清单",
-                icon: "list",
-                description: "写入当前任务清单（全量覆盖）。有进展时更新清单，便于用户查看进度。",
-                parameters: json!({
-                    "type": "object",
-                    "properties": {
-                        "todos": {
-                            "type": "array",
-                            "description": "任务条目全量列表",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "id": { "type": "string", "description": "稳定 id（更新时保持不变）" },
-                                    "text": { "type": "string", "description": "任务内容" },
-                                    "done": { "type": "boolean", "description": "是否完成" }
-                                },
-                                "required": ["id", "text"]
-                            }
-                        }
-                    },
-                    "required": ["todos"]
-                }),
-                category: T,
-                read_only: false,
-                parallel_safe: false,
-            },
-        ]
+        let mut roster = Vec::new();
+        roster.append(&mut web_tools());
+        roster.append(&mut read_tools());
+        roster.append(&mut edit_tools());
+        roster.append(&mut table_tools());
+        roster.append(&mut canvas_tools());
+        roster.append(&mut task_tools());
+        roster
     })
+}
+
+fn web_tools() -> Vec<ToolDef> {
+    use ToolCategory::Web as W;
+    vec![
+        ToolDef {
+            name: "web_search",
+            label: "联网搜索",
+            icon: "globe",
+            description: "联网搜索。返回标题、链接与摘要的结果列表。",
+            parameters: json!({
+                "type": "object",
+                "properties": { "query": { "type": "string", "description": "搜索关键词" } },
+                "required": ["query"]
+            }),
+            category: W,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "web_fetch",
+            label: "抓取网页",
+            icon: "link",
+            description: "抓取网页正文（纯文本）。用于读取搜索结果中的具体页面。",
+            parameters: json!({
+                "type": "object",
+                "properties": { "url": { "type": "string", "description": "完整的 http(s) URL" } },
+                "required": ["url"]
+            }),
+            category: W,
+            read_only: true,
+            parallel_safe: true,
+        },
+    ]
+}
+
+fn read_tools() -> Vec<ToolDef> {
+    use ToolCategory::Read as R;
+    vec![
+        ToolDef {
+            name: "read_file",
+            label: "读取文件",
+            icon: "file-text",
+            description: "读取仓库内文本文件，返回带行号的正文（分页：默认前 2000 行，按页脚提示翻页）。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径" },
+                    "offset": { "type": "integer", "description": "起始行（1 起，缺省 1）" },
+                    "limit": { "type": "integer", "description": "行数（缺省 2000）" }
+                },
+                "required": ["path"]
+            }),
+            category: R,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "glob",
+            label: "查找文件",
+            icon: "files",
+            description: "按 glob 模式枚举仓库文件（**/ 任意深度），返回相对路径列表。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "pattern": { "type": "string", "description": "glob 模式，如 \"笔记/**/*.md\"" },
+                    "path": { "type": "string", "description": "限定子目录（缺省仓库根）" }
+                },
+                "required": ["pattern"]
+            }),
+            category: R,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "grep",
+            label: "搜索内容",
+            icon: "search",
+            description: "在仓库文件内容中检索正则，返回命中文件与行预览。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "pattern": { "type": "string", "description": "正则表达式" },
+                    "path": { "type": "string", "description": "限定子目录（缺省仓库根）" },
+                    "include": { "type": "string", "description": "文件名过滤 glob，如 \"*.md\"" }
+                },
+                "required": ["pattern"]
+            }),
+            category: R,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "list_dir",
+            label: "列出目录",
+            icon: "folder",
+            description: "列出目录下的文件与子目录（单层，标注类型）。",
+            parameters: json!({
+                "type": "object",
+                "properties": { "dir": { "type": "string", "description": "仓库相对目录（缺省根）" } }
+            }),
+            category: R,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "read_history",
+            label: "读取历史",
+            icon: "history",
+            description: "读取文件的历史版本列表（时间、作者、摘要）；笔记、表格、画布各有独立历史。",
+            parameters: json!({
+                "type": "object",
+                "properties": { "path": { "type": "string", "description": "仓库相对路径" } },
+                "required": ["path"]
+            }),
+            category: R,
+            read_only: true,
+            parallel_safe: true,
+        },
+    ]
+}
+
+fn edit_tools() -> Vec<ToolDef> {
+    use ToolCategory::Edit as E;
+    vec![
+        ToolDef {
+            name: "write_file",
+            label: "写入文件",
+            icon: "file-plus",
+            description: "整文件写入（覆盖原内容）。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径" },
+                    "content": { "type": "string", "description": "完整文件内容" }
+                },
+                "required": ["path", "content"]
+            }),
+            category: E,
+            read_only: false,
+            parallel_safe: false,
+        },
+        ToolDef {
+            name: "append_file",
+            label: "追加内容",
+            icon: "file-plus",
+            description: "在文件末尾追加内容（文件不存在则创建；原内容末尾无换行时自动补一个换行）。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径" },
+                    "content": { "type": "string", "description": "追加内容" }
+                },
+                "required": ["path", "content"]
+            }),
+            category: E,
+            read_only: false,
+            parallel_safe: false,
+        },
+        ToolDef {
+            name: "edit_file",
+            label: "编辑文件",
+            icon: "pen-line",
+            description: "对文件做精确替换：缺省要求 find 唯一命中（多处命中报错），replace_all=true 替换全部出现；找不到即报错不写入。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径" },
+                    "find": { "type": "string", "description": "要替换的原文（精确匹配）" },
+                    "replace": { "type": "string", "description": "替换后的文本" },
+                    "replace_all": { "type": "boolean", "description": "替换全部出现（缺省 false：find 必须唯一）" }
+                },
+                "required": ["path", "find", "replace"]
+            }),
+            category: E,
+            read_only: false,
+            parallel_safe: false,
+        },
+        ToolDef {
+            name: "move",
+            label: "移动 / 重命名",
+            icon: "arrow-right",
+            description: "移动或重命名文件与目录：from → to 全路径（同目录改名即重命名）。本地仓库改名会同步更新引用链接。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "from": { "type": "string", "description": "源相对路径" },
+                    "to": { "type": "string", "description": "目标相对路径" }
+                },
+                "required": ["from", "to"]
+            }),
+            category: E,
+            read_only: false,
+            parallel_safe: false,
+        },
+        ToolDef {
+            name: "delete",
+            label: "删除",
+            icon: "bin",
+            description: "删除文件或目录（不可恢复）。目录非空时需 force=true；仅在用户明确要求时使用。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径（文件或目录）" },
+                    "force": { "type": "boolean", "description": "目录非空也删（缺省仅删空目录）" }
+                },
+                "required": ["path"]
+            }),
+            category: E,
+            read_only: false,
+            parallel_safe: false,
+        },
+    ]
+}
+
+fn table_tools() -> Vec<ToolDef> {
+    use ToolCategory::Table as TB;
+    vec![
+        ToolDef {
+            name: "table_read",
+            label: "读取表格",
+            icon: "table",
+            description: "读取表格（.atb）的表头与行：字段 id / 名称 / 类型、每行 id 与各字段值；分页缺省 50 行、最多 200 行。编辑前先用它取行 id 与字段 id。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径（.atb）" },
+                    "offset": { "type": "integer", "description": "起始行（1 起，缺省 1）" },
+                    "limit": { "type": "integer", "description": "行数（缺省 50，上限 200）" }
+                },
+                "required": ["path"]
+            }),
+            category: TB,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "table_edit",
+            label: "编辑表格",
+            icon: "pencil",
+            description: "编辑表格（.atb）：一次提交一批 ops，整批落成一个补丁（任一失败整批不生效）；文件不存在时按给定路径新建（标题取文件名）。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径（.atb）" },
+                    "ops": {
+                        "type": "array",
+                        "description": "操作列表（按顺序应用）",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "op": { "type": "string", "enum": ["set_cell", "add_row", "delete_rows"], "description": "操作类型" },
+                                "rowId": { "type": "string", "description": "set_cell：行 id" },
+                                "fieldId": { "type": "string", "description": "set_cell：字段 id" },
+                                "value": { "description": "set_cell：值（文本 / 数字 / 单选项；null 清空；AI 字段不可写）" },
+                                "cells": { "type": "object", "description": "add_row：字段 id → 值" },
+                                "rowIds": { "type": "array", "items": { "type": "string" }, "description": "delete_rows：行 id 列表" }
+                            },
+                            "required": ["op"]
+                        }
+                    }
+                },
+                "required": ["path", "ops"]
+            }),
+            category: TB,
+            read_only: false,
+            parallel_safe: false,
+        },
+    ]
+}
+
+fn canvas_tools() -> Vec<ToolDef> {
+    use ToolCategory::Canvas as CV;
+    vec![
+        ToolDef {
+            name: "canvas_read",
+            label: "读取画布",
+            icon: "sticky-note",
+            description: "读取画布（.atlx）：画布名、节点（id / 类型 / 标题或正文 / 坐标 / 引用文件）与连线（id / from / to / 类型）。",
+            parameters: json!({
+                "type": "object",
+                "properties": { "path": { "type": "string", "description": "仓库相对路径（.atlx）" } },
+                "required": ["path"]
+            }),
+            category: CV,
+            read_only: true,
+            parallel_safe: true,
+        },
+        ToolDef {
+            name: "canvas_edit",
+            label: "编辑画布",
+            icon: "layers",
+            description: "编辑画布（.atlx）：一次提交一批 ops，整批落成一个补丁（任一失败整批不生效）；文件不存在时按给定路径新建（标题取文件名），新卡坐标缺省自动落位。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "仓库相对路径（.atlx）" },
+                    "ops": {
+                        "type": "array",
+                        "description": "操作列表（按顺序应用）",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "op": { "type": "string", "enum": ["add_text_card", "add_note_card", "connect", "update_text", "delete_node"], "description": "操作类型" },
+                                "text": { "type": "string", "description": "add_text_card / update_text：正文（Markdown）" },
+                                "path": { "type": "string", "description": "add_note_card：要引用的仓库笔记路径（.md）" },
+                                "x": { "type": "number", "description": "新卡横坐标（缺省自动放在现有卡右侧）" },
+                                "y": { "type": "number", "description": "新卡纵坐标（缺省与现有卡顶部对齐）" },
+                                "from": { "type": "string", "description": "connect：起点节点 id" },
+                                "to": { "type": "string", "description": "connect：终点节点 id" },
+                                "kind": { "type": "string", "enum": ["data", "link"], "description": "connect：连线类型（缺省 data）" },
+                                "nodeId": { "type": "string", "description": "update_text / delete_node：节点 id" }
+                            },
+                            "required": ["op"]
+                        }
+                    }
+                },
+                "required": ["path", "ops"]
+            }),
+            category: CV,
+            read_only: false,
+            parallel_safe: false,
+        },
+    ]
+}
+
+fn task_tools() -> Vec<ToolDef> {
+    use ToolCategory::Task as T;
+    vec![
+        ToolDef {
+            name: "todo_write",
+            label: "任务清单",
+            icon: "list",
+            description: "写入当前任务清单（全量覆盖）。有进展时更新清单，便于用户查看进度。",
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "todos": {
+                        "type": "array",
+                        "description": "任务条目全量列表",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": { "type": "string", "description": "稳定 id（更新时保持不变）" },
+                                "text": { "type": "string", "description": "任务内容" },
+                                "done": { "type": "boolean", "description": "是否完成" }
+                            },
+                            "required": ["id", "text"]
+                        }
+                    }
+                },
+                "required": ["todos"]
+            }),
+            category: T,
+            read_only: false,
+            parallel_safe: false,
+        },
+    ]
 }
 
 /// 按名取内置工具（插件工具不在名册内）。

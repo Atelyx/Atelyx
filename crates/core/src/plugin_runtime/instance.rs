@@ -964,302 +964,7 @@ impl Instance {
         };
         let opened = self.with_session(token, || {
             // parse 的 RpcError 统一转可读串（本闭包的错误类型是 String）
-            let request = match method_name {
-                method::ai::CHAT_SEND => HostRequest::ChatSend {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                    params: parse(params).map_err(|e| e.to_string())?,
-                },
-                method::ai::CHAT_STOP => HostRequest::ChatStop {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                    params: parse(params).map_err(|e| e.to_string())?,
-                },
-                method::ai::CHAT_HISTORY => HostRequest::ChatHistory {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                    params: parse(params).map_err(|e| e.to_string())?,
-                },
-                method::ai::MODELS => HostRequest::AiModels {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::ai::AGENTS => HostRequest::AiAgents {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::clipboard::WRITE_TEXT => {
-                    let p: method::TextPayload = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::ClipboardWrite {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        text: p.text,
-                    }
-                }
-                method::clipboard::READ_TEXT => HostRequest::ClipboardRead {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::clipboard::READ_IMAGE => HostRequest::ClipboardReadImage {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::clipboard::WRITE_IMAGE => {
-                    let p: method::ClipboardWriteImageParams =
-                        parse(params).map_err(|e| e.to_string())?;
-                    let bytes = decode_clipboard_image(&p.base64)?;
-                    HostRequest::ClipboardWriteImage {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        bytes,
-                    }
-                }
-                method::vault::READ_TEXT => {
-                    let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultReadText {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                    }
-                }
-                method::vault::WRITE_TEXT => {
-                    let p: method::WriteTextParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultWriteText {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                        content: p.content,
-                    }
-                }
-                method::vault::LIST => {
-                    let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultList {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                    }
-                }
-                method::vault::READ_BINARY => {
-                    let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultReadBinary {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                    }
-                }
-                method::vault::WRITE_BINARY => {
-                    let p: method::WriteBinaryParams = parse(params).map_err(|e| e.to_string())?;
-                    // 上限在分派处判：壳不必为一次注定失败的写入再搬一遍数据
-                    let bytes = decode_vault_binary(&p.base64, MAX_VAULT_BINARY_BYTES)?;
-                    HostRequest::VaultWriteBinary {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                        bytes,
-                    }
-                }
-                method::vault::IMPORT_FILE => {
-                    let p: method::ImportFileParams = parse(params).map_err(|e| e.to_string())?;
-                    // 源文件校验在此做：壳只认绝对路径，不理解插件目录布局
-                    let source = self.import_source(&p.source)?;
-                    HostRequest::VaultImportFile {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                        source,
-                    }
-                }
-                method::vault::EXISTS => {
-                    let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultExists {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                    }
-                }
-                method::vault::REMOVE => {
-                    let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultRemove {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                    }
-                }
-                method::vault::RENAME => {
-                    let p: method::VaultRenameParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultRename {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        from: p.from,
-                        to: p.to,
-                    }
-                }
-                method::vault::IMAGE_INFO => {
-                    let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::VaultImageInfo {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        path: p.path,
-                    }
-                }
-                method::tray::SET_ITEMS => {
-                    let p: method::SetTrayItemsParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::TraySetItems {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::collab::PEERS => HostRequest::CollabPeers {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::collab::SEND => {
-                    let p: method::CollabSendParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::CollabSend {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::collab::META_GET => {
-                    let p: method::CollabMetaGetParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::CollabMetaGet {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::collab::META_PATCH => {
-                    let p: method::CollabMetaPatchParams =
-                        parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::CollabMetaPatch {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::table::SNAPSHOT => HostRequest::TableSnapshot {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::table::UPDATE_CELL => {
-                    let p: method::TableUpdateCellParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::TableUpdateCell {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        row_id: p.row_id,
-                        field_id: p.field_id,
-                        value: p.value,
-                    }
-                }
-                method::table::ADD_ROW => HostRequest::TableAddRow {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::table::REMOVE_ROW => {
-                    let p: method::TableRowIdParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::TableRemoveRow {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        row_id: p.row_id,
-                    }
-                }
-                method::table::SELECT_ROW => {
-                    let p: method::TableRowIdParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::TableSelectRow {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        row_id: p.row_id,
-                    }
-                }
-                method::table::SET_CELL_IMAGE => {
-                    let p: method::TableSetCellImageParams =
-                        parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::TableSetCellImage {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::ai::CHAT_RENAME => {
-                    let p: method::ChatRenameParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::ChatRename {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::ai::CHAT_DELETE => {
-                    let p: method::ChatSessionParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::ChatDelete {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::ai::CHAT_COMPACT => {
-                    let p: method::ChatSessionParams = parse(params).map_err(|e| e.to_string())?;
-                    HostRequest::ChatCompact {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::query::MEASURE => {
-                    let p: method::MeasureBatchParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::MeasureBatch {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::query::THEME => HostRequest::QueryTheme {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::editor::SELECTION => HostRequest::EditorSelection {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::editor::REPLACE_SELECTION => {
-                    let p: method::EditorReplaceParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::EditorReplaceSelection {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        text: p.text,
-                    }
-                }
-                method::history::ACTIVITY => HostRequest::HistoryActivity {
-                    plugin_id: self.id.clone(),
-                    request_id: 0,
-                },
-                method::history::DAY => {
-                    let p: method::HistoryDayParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::HistoryDay {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                method::history::OPEN => {
-                    let p: method::HistoryOpenParams = parse(params).map_err(|e| e.to_string())?;
-                    p.validate()?;
-                    HostRequest::HistoryOpen {
-                        plugin_id: self.id.clone(),
-                        request_id: 0,
-                        params: p,
-                    }
-                }
-                _ => return Err("未知宿主服务请求".to_string()),
-            };
+            let request = self.build_shell_request(method_name, params)?;
             runtime.open_shell_call(request)
         });
         let rx = match opened {
@@ -1275,6 +980,400 @@ impl Instance {
             Ok(Err(reason)) => instance.respond(id, None, Some(RpcError::failed(reason))),
             Err(_) => instance.respond(id, None, Some(RpcError::failed("宿主服务请求已取消"))),
         });
+    }
+
+    /// 按方法族构造壳侧请求：解析参数并做分派处校验，未知方法回落可读错误串。
+    fn build_shell_request(
+        &self,
+        method_name: &str,
+        params: &Value,
+    ) -> Result<HostRequest, String> {
+        match method_name {
+            method::ai::CHAT_SEND
+            | method::ai::CHAT_STOP
+            | method::ai::CHAT_HISTORY
+            | method::ai::MODELS
+            | method::ai::AGENTS
+            | method::ai::CHAT_RENAME
+            | method::ai::CHAT_DELETE
+            | method::ai::CHAT_COMPACT => self.ai_shell_request(method_name, params),
+            method::clipboard::WRITE_TEXT
+            | method::clipboard::READ_TEXT
+            | method::clipboard::READ_IMAGE
+            | method::clipboard::WRITE_IMAGE => self.clipboard_shell_request(method_name, params),
+            method::vault::READ_TEXT
+            | method::vault::WRITE_TEXT
+            | method::vault::LIST
+            | method::vault::READ_BINARY
+            | method::vault::WRITE_BINARY
+            | method::vault::IMPORT_FILE
+            | method::vault::EXISTS
+            | method::vault::REMOVE
+            | method::vault::RENAME
+            | method::vault::IMAGE_INFO => self.vault_shell_request(method_name, params),
+            method::tray::SET_ITEMS
+            | method::collab::PEERS
+            | method::collab::SEND
+            | method::collab::META_GET
+            | method::collab::META_PATCH
+            | method::table::SNAPSHOT
+            | method::table::UPDATE_CELL
+            | method::table::ADD_ROW
+            | method::table::REMOVE_ROW
+            | method::table::SELECT_ROW
+            | method::table::SET_CELL_IMAGE => self.room_shell_request(method_name, params),
+            method::query::MEASURE
+            | method::query::THEME
+            | method::editor::SELECTION
+            | method::editor::REPLACE_SELECTION
+            | method::history::ACTIVITY
+            | method::history::DAY
+            | method::history::OPEN => self.editor_shell_request(method_name, params),
+            _ => Err("未知宿主服务请求".to_string()),
+        }
+    }
+
+    fn ai_shell_request(
+        &self,
+        method_name: &str,
+        params: &Value,
+    ) -> Result<HostRequest, String> {
+        match method_name {
+            method::ai::CHAT_SEND => Ok(HostRequest::ChatSend {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+                params: parse(params).map_err(|e| e.to_string())?,
+            }),
+            method::ai::CHAT_STOP => Ok(HostRequest::ChatStop {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+                params: parse(params).map_err(|e| e.to_string())?,
+            }),
+            method::ai::CHAT_HISTORY => Ok(HostRequest::ChatHistory {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+                params: parse(params).map_err(|e| e.to_string())?,
+            }),
+            method::ai::MODELS => Ok(HostRequest::AiModels {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::ai::AGENTS => Ok(HostRequest::AiAgents {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::ai::CHAT_RENAME => {
+                let p: method::ChatRenameParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::ChatRename {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::ai::CHAT_DELETE => {
+                let p: method::ChatSessionParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::ChatDelete {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::ai::CHAT_COMPACT => {
+                let p: method::ChatSessionParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::ChatCompact {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            _ => Err("未知宿主服务请求".to_string()),
+        }
+    }
+
+    fn clipboard_shell_request(
+        &self,
+        method_name: &str,
+        params: &Value,
+    ) -> Result<HostRequest, String> {
+        match method_name {
+            method::clipboard::WRITE_TEXT => {
+                let p: method::TextPayload = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::ClipboardWrite {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    text: p.text,
+                })
+            }
+            method::clipboard::READ_TEXT => Ok(HostRequest::ClipboardRead {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::clipboard::READ_IMAGE => Ok(HostRequest::ClipboardReadImage {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::clipboard::WRITE_IMAGE => {
+                let p: method::ClipboardWriteImageParams =
+                    parse(params).map_err(|e| e.to_string())?;
+                let bytes = decode_clipboard_image(&p.base64)?;
+                Ok(HostRequest::ClipboardWriteImage {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    bytes,
+                })
+            }
+            _ => Err("未知宿主服务请求".to_string()),
+        }
+    }
+
+    fn vault_shell_request(
+        &self,
+        method_name: &str,
+        params: &Value,
+    ) -> Result<HostRequest, String> {
+        match method_name {
+            method::vault::READ_TEXT => {
+                let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultReadText {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                })
+            }
+            method::vault::WRITE_TEXT => {
+                let p: method::WriteTextParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultWriteText {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                    content: p.content,
+                })
+            }
+            method::vault::LIST => {
+                let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultList {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                })
+            }
+            method::vault::READ_BINARY => {
+                let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultReadBinary {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                })
+            }
+            method::vault::WRITE_BINARY => {
+                let p: method::WriteBinaryParams = parse(params).map_err(|e| e.to_string())?;
+                // 上限在分派处判：壳不必为一次注定失败的写入再搬一遍数据
+                let bytes = decode_vault_binary(&p.base64, MAX_VAULT_BINARY_BYTES)?;
+                Ok(HostRequest::VaultWriteBinary {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                    bytes,
+                })
+            }
+            method::vault::IMPORT_FILE => {
+                let p: method::ImportFileParams = parse(params).map_err(|e| e.to_string())?;
+                // 源文件校验在此做：壳只认绝对路径，不理解插件目录布局
+                let source = self.import_source(&p.source)?;
+                Ok(HostRequest::VaultImportFile {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                    source,
+                })
+            }
+            method::vault::EXISTS => {
+                let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultExists {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                })
+            }
+            method::vault::REMOVE => {
+                let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultRemove {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                })
+            }
+            method::vault::RENAME => {
+                let p: method::VaultRenameParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultRename {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    from: p.from,
+                    to: p.to,
+                })
+            }
+            method::vault::IMAGE_INFO => {
+                let p: method::PathParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::VaultImageInfo {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    path: p.path,
+                })
+            }
+            _ => Err("未知宿主服务请求".to_string()),
+        }
+    }
+
+    fn room_shell_request(
+        &self,
+        method_name: &str,
+        params: &Value,
+    ) -> Result<HostRequest, String> {
+        match method_name {
+            method::tray::SET_ITEMS => {
+                let p: method::SetTrayItemsParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::TraySetItems {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::collab::PEERS => Ok(HostRequest::CollabPeers {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::collab::SEND => {
+                let p: method::CollabSendParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::CollabSend {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::collab::META_GET => {
+                let p: method::CollabMetaGetParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::CollabMetaGet {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::collab::META_PATCH => {
+                let p: method::CollabMetaPatchParams =
+                    parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::CollabMetaPatch {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::table::SNAPSHOT => Ok(HostRequest::TableSnapshot {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::table::UPDATE_CELL => {
+                let p: method::TableUpdateCellParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::TableUpdateCell {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    row_id: p.row_id,
+                    field_id: p.field_id,
+                    value: p.value,
+                })
+            }
+            method::table::ADD_ROW => Ok(HostRequest::TableAddRow {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::table::REMOVE_ROW => {
+                let p: method::TableRowIdParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::TableRemoveRow {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    row_id: p.row_id,
+                })
+            }
+            method::table::SELECT_ROW => {
+                let p: method::TableRowIdParams = parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::TableSelectRow {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    row_id: p.row_id,
+                })
+            }
+            method::table::SET_CELL_IMAGE => {
+                let p: method::TableSetCellImageParams =
+                    parse(params).map_err(|e| e.to_string())?;
+                Ok(HostRequest::TableSetCellImage {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            _ => Err("未知宿主服务请求".to_string()),
+        }
+    }
+
+    fn editor_shell_request(
+        &self,
+        method_name: &str,
+        params: &Value,
+    ) -> Result<HostRequest, String> {
+        match method_name {
+            method::query::MEASURE => {
+                let p: method::MeasureBatchParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::MeasureBatch {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::query::THEME => Ok(HostRequest::QueryTheme {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::editor::SELECTION => Ok(HostRequest::EditorSelection {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::editor::REPLACE_SELECTION => {
+                let p: method::EditorReplaceParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::EditorReplaceSelection {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    text: p.text,
+                })
+            }
+            method::history::ACTIVITY => Ok(HostRequest::HistoryActivity {
+                plugin_id: self.id.clone(),
+                request_id: 0,
+            }),
+            method::history::DAY => {
+                let p: method::HistoryDayParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::HistoryDay {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            method::history::OPEN => {
+                let p: method::HistoryOpenParams = parse(params).map_err(|e| e.to_string())?;
+                p.validate()?;
+                Ok(HostRequest::HistoryOpen {
+                    plugin_id: self.id.clone(),
+                    request_id: 0,
+                    params: p,
+                })
+            }
+            _ => Err("未知宿主服务请求".to_string()),
+        }
     }
 
     /// 分派一条请求（当前会话）——测试与不关心会话身份的调用走这条。
