@@ -95,12 +95,7 @@ fn settings_item_dyn(id: &str, label: &str, icon_name: &str, active_tab: &str) -
 /// 设置整页：左栏分组导航（应用级 / 仓库级 / 关于，可折叠）+ 右侧分区内容。
 pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, Message> {
     let collapsed = app.settings_collapsed;
-    // 左栏宽度 = 内容区 20%，钳制 180–280；折叠态固定 44
-    let nav_w = if collapsed {
-        44.0
-    } else {
-        (app.main_size.width * 0.2).clamp(180.0, 280.0)
-    };
+    let nav_w = nav_width(app);
     let active = app.settings_tab.as_str();
     let mut nav = column![].spacing(4);
     // 插件设置 tab：运行中插件的设置贡献（label/icon 取自注册表），与应用级设置并列
@@ -211,15 +206,15 @@ pub fn settings_view<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
             column![
                 row![
                     text(title.to_string()).size(pal::fs_h2()).color(pal::text_primary()).font(bold()),
-                    space().width(Length::Fill),
                     scope_pill,
-                ],
+                ]
+                .spacing(10)
+                .align_y(iced::alignment::Vertical::Center),
                 text(desc).size(pal::fs_caption()).color(pal::text_muted()),
             ]
             .spacing(2),
         )
         .width(Length::Fill)
-        .max_width(CONTENT_MAX_W)
         .padding(Padding::ZERO.horizontal(20.0).vertical(12.0)),
         controls::h_divider_subtle(),
         settings_body(app, window),
@@ -267,17 +262,19 @@ fn settings_tab_body<'a>(app: &'a App, window: iced::window::Id) -> Element<'a, 
     }
 }
 
-/// 设置正文最大宽度：宽屏下标题与控件不被推到天边，短行表单保持可扫读的行长。
-pub(crate) const CONTENT_MAX_W: f32 = 820.0;
+/// 左栏宽度 = 内容区 20%，钳制 180–280；折叠态固定 44。
+fn nav_width(app: &App) -> f32 {
+    if app.settings_collapsed {
+        44.0
+    } else {
+        (app.main_size.width * 0.2).clamp(180.0, 280.0)
+    }
+}
 
-/// 设置分区正文：左对齐 + 限宽 + 分区滚动（各分区共用同一内边距与滚动形态）。
+/// 设置分区正文：铺满内容区 + 分区滚动（各分区共用同一内边距与滚动形态）。
 pub fn settings_page<'a>(col: iced::widget::Column<'a, Message>) -> Element<'a, Message> {
-    let content = container(col)
-        .width(Length::Fill)
-        .max_width(CONTENT_MAX_W)
-        .align_x(iced::Alignment::Start);
     scroll::v(
-        container(content)
+        container(col)
             .width(Length::Fill)
             .padding(Padding::ZERO.top(4.0).bottom(24.0)),
     )
@@ -505,7 +502,7 @@ pub fn group_head(label: &str, hint: &str, repo_level: bool) -> Element<'static,
             .push(text(hint.to_string()).size(pal::fs_micro()).color(pal::text_muted()).font(mono()));
     }
     container(head)
-        .padding(Padding::ZERO.horizontal(8.0).bottom(8.0))
+        .padding(Padding::ZERO.horizontal(8.0).top(6.0).bottom(8.0))
         .into()
 }
 

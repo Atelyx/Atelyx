@@ -1460,7 +1460,6 @@ fn providers_view(app: &App, window: iced::window::Id) -> Element<'static, Messa
     container(page)
         .width(Length::Fill)
         .height(Length::Fill)
-        .max_width(super::CONTENT_MAX_W)
         .padding(Padding::ZERO.horizontal(20.0))
         .into()
 }
