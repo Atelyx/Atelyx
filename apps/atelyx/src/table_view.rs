@@ -1796,7 +1796,7 @@ pub struct ImageLayout {
     pub empty_add: Option<Rectangle>,
 }
 
-/// `current` = 轮播当前页（队列条据此滚动，保证当前缩略图可见）。
+/// `current` = 轮播当前页（队列条据此居中滚动，当前页贴两端时窗口贴边）。
 pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, current: usize) -> ImageLayout {
     let images = table_ops::image_entries(v);
     let pad_x = CELL_PAD_X * zoom;
@@ -1856,12 +1856,15 @@ pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, curren
         let main = Rectangle::new(inner.position(), Size::new(inner.width, (inner.height - queue_h).max(0.0)));
         // 队列条仅多图时存在（单图 = 主图区铺满，无缩略图行）；
         // 数量超出格宽时截断（canvas 无逐格裁剪，画出去会盖到邻格，命中也落邻格）；
-        // 窗口恒以当前页收尾（无状态派生：图片增删后无需窗口钳制，当前页总可见）
+        // 窗口以当前页居中（前后半窗），当前页贴两端时窗口贴边——当前页两侧都有缩略图，
+        // 多图不会被「恰好排满一窗」遮住；窗口按当前页现算，图片增删后无需钳制
         let mut thumbs = Vec::new();
         if multi {
             let thumb_step = (IMAGE_THUMB + IMAGE_GAP) * zoom;
             let capacity = (((inner.width - 4.0 * zoom) / thumb_step).floor() as usize).max(1);
-            let start = current.saturating_sub(capacity - 1);
+            let start = current
+                .saturating_sub(capacity / 2)
+                .min(images.len().saturating_sub(capacity));
             for (i, img) in images.iter().enumerate().skip(start).take(capacity) {
                 let j = i - start;
                 thumbs.push((
@@ -3908,6 +3911,30 @@ mod tests {
         // 表头与表外不接收
         assert!(image_cell_at(&s, size, Point::new(200.0, 8.0)).is_none());
         assert!(image_cell_at(&s, size, Point::new(2000.0, 900.0)).is_none());
+    }
+
+    /// 队列窗口以当前页居中：当前页两侧都有缩略图，多图不会被「恰好排满一窗」遮住；
+    /// 当前页贴两端时窗口贴边，不出现空位或越界下标。
+    #[test]
+    fn carousel_queue_window_centers_current_page() {
+        let v = serde_json::json!({
+            "images": ["a.png", "b.png", "c.png", "d.png", "e.png"],
+        });
+        // 内宽 118（格宽 130 - 左右内衬），缩略图步长 32 → 一窗 3 张
+        let cell = Rectangle::new(Point::new(100.0, 100.0), Size::new(130.0, 140.0));
+        let indices = |current: usize| -> Vec<usize> {
+            image_layout_of(cell, &v, 1.0, current).thumbs.iter().map(|(i, _, _)| *i).collect()
+        };
+        assert_eq!(indices(2), vec![1, 2, 3], "中间页须落在窗口中间");
+        assert_eq!(indices(0), vec![0, 1, 2], "首页窗口贴左边");
+        assert_eq!(indices(4), vec![2, 3, 4], "末页窗口贴右边");
+        // 极窄格一窗一张：窗口恒为当前页；图数不足一窗时全部显示
+        let narrow = Rectangle::new(Point::new(100.0, 100.0), Size::new(40.0, 140.0));
+        let single = image_layout_of(narrow, &v, 1.0, 3).thumbs;
+        assert_eq!(single.iter().map(|(i, _, _)| *i).collect::<Vec<_>>(), vec![3]);
+        let pair = serde_json::json!({ "images": ["a.png", "b.png"] });
+        let all = image_layout_of(cell, &pair, 1.0, 1).thumbs;
+        assert_eq!(all.iter().map(|(i, _, _)| *i).collect::<Vec<_>>(), vec![0, 1]);
     }
 
     /// 位置入口与真实尺寸 Geo 的逐格坐标一致（行列数 / 列宽 / 手工行高 / 滚动 / 缩放组合）。
