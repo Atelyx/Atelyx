@@ -95,6 +95,9 @@ const IMAGE_THUMB: f32 = 28.0;
 const IMAGE_GAP: f32 = 4.0;
 const IMAGE_GRID_WIDE_MIN: f32 = 200.0;
 const IMAGE_GRID_SINGLE_MAX: f32 = 160.0;
+/// 队列条两端「还有图」叠层的背景不透明度 / 覆盖宽度占边界缩略图的比例。
+const IMAGE_FADE_ALPHA: f32 = 0.72;
+const IMAGE_FADE_FRAC: f32 = 0.55;
 /// 长按进入拖动排序的等待时长（毫秒）。
 pub const IMAGE_LONG_PRESS_MS: u128 = 400;
 /// 长按激活前允许的位移（px；超过 = 取消按压）。
@@ -1794,6 +1797,9 @@ pub struct ImageLayout {
     pub remove_btn: Option<Rectangle>,
     /// 空值的整格添加热区。
     pub empty_add: Option<Rectangle>,
+    /// 队列条两端「窗口外还有图」的叠层覆盖区：左端 / 右端各自贴边时为空。
+    pub fade_left: Option<Rectangle>,
+    pub fade_right: Option<Rectangle>,
 }
 
 /// `current` = 轮播当前页（队列条据此居中滚动，当前页贴两端时窗口贴边）。
@@ -1814,6 +1820,8 @@ pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, curren
             add_btn: None,
             remove_btn: None,
             empty_add: Some(inner),
+            fade_left: None,
+            fade_right: None,
         };
     }
     let btn = 22.0 * zoom;
@@ -1850,6 +1858,8 @@ pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, curren
             )),
             remove_btn: None,
             empty_add: None,
+            fade_left: None,
+            fade_right: None,
         }
     } else {
         let queue_h = if multi { IMAGE_QUEUE_H * zoom } else { 0.0 };
@@ -1859,6 +1869,8 @@ pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, curren
         // 窗口以当前页居中（前后半窗），当前页贴两端时窗口贴边——当前页两侧都有缩略图，
         // 多图不会被「恰好排满一窗」遮住；窗口按当前页现算，图片增删后无需钳制
         let mut thumbs = Vec::new();
+        let mut fade_left = None;
+        let mut fade_right = None;
         if multi {
             let thumb_step = (IMAGE_THUMB + IMAGE_GAP) * zoom;
             let capacity = (((inner.width - 4.0 * zoom) / thumb_step).floor() as usize).max(1);
@@ -1879,6 +1891,17 @@ pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, curren
                     ),
                 ));
             }
+            // 窗口外还有图的一侧在边界缩略图上叠半透明遮罩（绘制带省略号），
+            // 贴边一侧没有更多图，不出遮罩
+            let fade_w = |r: &Rectangle| (r.width * IMAGE_FADE_FRAC).max(6.0 * zoom).min(r.width);
+            if let (Some((first_idx, _, first)), Some((_, _, last))) = (thumbs.first(), thumbs.last()) {
+                if *first_idx > 0 {
+                    fade_left = Some(rect(first.x, first.y, fade_w(first), first.height));
+                }
+                if *first_idx + thumbs.len() < images.len() {
+                    fade_right = Some(rect(last.x + last.width - fade_w(last), last.y, fade_w(last), last.height));
+                }
+            }
         }
         ImageLayout {
             main: Some(main),
@@ -1894,6 +1917,8 @@ pub fn image_layout_of(cell: Rectangle, v: &serde_json::Value, zoom: f32, curren
                 Size::new(btn, btn),
             )),
             empty_add: None,
+            fade_left,
+            fade_right,
         }
     }
 }
@@ -2664,53 +2689,101 @@ fn draw_chrome(session: &TableSession, frame: &mut canvas::Frame, size: Size, ho
         };
         frame.fill_rectangle(bar.position(), bar.size(), thumb);
     }
+    draw_image_overflow(session, &g, frame);
     draw_image_buttons(session, &g, frame, hover);
+}
+
+/// 可见区内的图片单元格遍历（行优先）：回调收到格子矩形、图片值与轮播页，返回 false 即停。
+fn for_each_visible_image_cell(
+    session: &TableSession,
+    g: &Geo,
+    mut visit: impl FnMut(Rectangle, &serde_json::Value, usize) -> bool,
+) {
+    let view = &session.view;
+    let data = &session.data;
+    let (first, last) = g.visible_rows(data.rows.len());
+    let Some((c0, c1)) = g.visible_cols(data.fields.len()) else { return };
+    for r in first..=last {
+        let Some(row) = data.rows.get(r) else { continue };
+        let y = g.cache.row_y[r] - view.scroll_y + g.header_h();
+        let rh = g.cache.row_h[r];
+        if y + rh < g.header_h() || y > g.rows_bottom() {
+            continue;
+        }
+        for c in c0..=c1 {
+            let Some(field) = data.fields.get(c) else { continue };
+            if field.field_type != "image" {
+                continue;
+            }
+            let Some(v) = row.values.get(&field.id) else { continue };
+            if table_ops::image_entries(v).is_empty() {
+                continue;
+            }
+            let idx = view.carousel_index(&row.id, &field.id).unwrap_or(0);
+            let cell = rect(g.cache.col_x[c] - view.scroll_x + g.gutter_w(), y, g.cache.col_w[c], rh);
+            if !visit(cell, v, idx) {
+                return;
+            }
+        }
+    }
 }
 
 /// 图片单元格 hover 圆钮（画在覆盖层：主体画布中图片恒渲染在同画布所有几何之上，
 /// 圆钮画在主体画布会被图片压住）。
 fn draw_image_buttons(session: &TableSession, g: &Geo, frame: &mut canvas::Frame, hover: Option<Point>) {
     let Some(pos) = hover else { return };
-    let view = &session.view;
-    let data = &session.data;
-    let (first, last) = g.visible_rows(data.rows.len());
-    let cols = g.visible_cols(data.fields.len());
-    for r in first..=last {
-        let y = g.cache.row_y[r] - view.scroll_y + g.header_h();
-        let rh = g.cache.row_h[r];
-        if y + rh < g.header_h() || y > g.rows_bottom() || !(y..y + rh).contains(&pos.y) {
-            continue;
+    for_each_visible_image_cell(session, g, |cell, v, idx| {
+        if !cell.contains(pos) {
+            return true;
         }
-        let Some((c0, c1)) = cols else { continue };
-        for c in c0..=c1 {
-            let Some(field) = data.fields.get(c) else { continue };
-            if field.field_type != "image" {
-                continue;
-            }
-            let x = g.cache.col_x[c] - view.scroll_x + g.gutter_w();
-            if !(x..x + g.cache.col_w[c]).contains(&pos.x) {
-                continue;
-            }
-            let empty = serde_json::json!({ "images": [] });
-            let v = data.rows[r].values.get(&field.id).unwrap_or(&empty);
-            if table_ops::image_entries(v).is_empty() {
-                continue;
-            }
-            let row = &data.rows[r];
-            let idx = view.carousel_index(&row.id, &field.id).unwrap_or(0);
-            let layout = image_layout_of(rect(x, y, g.cache.col_w[c], rh), v, g.z, idx);
-            if let Some(btn) = layout.mode_btn {
-                circle_btn(frame, btn, "columns-2");
-            }
-            if let Some(btn) = layout.add_btn {
-                circle_btn(frame, btn, "plus");
-            }
-            if let Some(btn) = layout.remove_btn {
-                circle_btn(frame, btn, "x");
-            }
-            return;
+        let layout = image_layout_of(cell, v, g.z, idx);
+        if let Some(btn) = layout.mode_btn {
+            circle_btn(frame, btn, "columns-2");
         }
-    }
+        if let Some(btn) = layout.add_btn {
+            circle_btn(frame, btn, "plus");
+        }
+        if let Some(btn) = layout.remove_btn {
+            circle_btn(frame, btn, "x");
+        }
+        false
+    });
+}
+
+/// 队列条两端「窗口外还有图」的叠层：半透明压深 + 省略号（画在覆盖层，
+/// 主体画布中图片恒压在同画布几何之上）；贴边一侧没有更多图，由布局给空。
+fn draw_image_overflow(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
+    // 叠层只画完整落在行区视口内的：半露的格会被表头 / 状态栏 / 滚动条盖住，
+    // 覆盖层画在它们之上，溢出会压到 chrome 上
+    let clip = Rectangle::new(
+        Point::new(g.gutter_w(), g.header_h()),
+        Size::new(
+            (g.cols_viewport_right() - g.gutter_w()).max(0.0),
+            (g.rows_viewport_bottom() - g.header_h()).max(0.0),
+        ),
+    );
+    for_each_visible_image_cell(session, g, |cell, v, idx| {
+        let layout = image_layout_of(cell, v, g.z, idx);
+        for fade in [layout.fade_left, layout.fade_right].into_iter().flatten() {
+            let far = Point::new(fade.x + fade.width, fade.y + fade.height);
+            if !clip.contains(fade.position()) || !clip.contains(far) {
+                continue;
+            }
+            frame.fill_rectangle(fade.position(), fade.size(), translucent(pal::bg_sunken(), IMAGE_FADE_ALPHA));
+            // 省略号随缩略图一起缩放，窄格里不溢出遮罩
+            let size = (9.0 * g.z).clamp(6.0, 11.0);
+            let w = estimate_width("…", size);
+            fill_text(
+                frame,
+                "…",
+                Point::new(fade.center_x() - w / 2.0, fade.y + (fade.height - size * LINE_FACTOR) / 2.0),
+                size,
+                ui_font(),
+                pal::text_primary(),
+            );
+        }
+        true
+    });
 }
 
 /// 行号列（画在覆盖层：主体画布中文字与图片恒渲染在同画布所有几何之上，
@@ -3198,6 +3271,12 @@ fn outline(frame: &mut canvas::Frame, area: Rectangle, w: f32, color: Color) {
     ] {
         frame.fill_rectangle(line.position(), line.size(), color);
     }
+}
+
+/// 同色派生不透明度（叠图遮罩用；色值仍取自 palette）。
+fn translucent(mut color: Color, alpha: f32) -> Color {
+    color.a = alpha;
+    color
 }
 
 fn circle_btn(frame: &mut canvas::Frame, area: Rectangle, icon_name: &str) {
@@ -3914,7 +3993,8 @@ mod tests {
     }
 
     /// 队列窗口以当前页居中：当前页两侧都有缩略图，多图不会被「恰好排满一窗」遮住；
-    /// 当前页贴两端时窗口贴边，不出现空位或越界下标。
+    /// 当前页贴两端时窗口贴边，不出现空位或越界下标。窗口外还有图的一侧出叠层提示，
+    /// 贴边一侧不出。
     #[test]
     fn carousel_queue_window_centers_current_page() {
         let v = serde_json::json!({
@@ -3928,6 +4008,21 @@ mod tests {
         assert_eq!(indices(2), vec![1, 2, 3], "中间页须落在窗口中间");
         assert_eq!(indices(0), vec![0, 1, 2], "首页窗口贴左边");
         assert_eq!(indices(4), vec![2, 3, 4], "末页窗口贴右边");
+        // 两侧都有更多图 → 两端都出叠层；贴边一侧不出
+        let fades = |current: usize| {
+            let layout = image_layout_of(cell, &v, 1.0, current);
+            (layout.fade_left.is_some(), layout.fade_right.is_some())
+        };
+        assert_eq!(fades(2), (true, true));
+        assert_eq!(fades(0), (false, true), "首页左侧没有更多图");
+        assert_eq!(fades(4), (true, false), "末页右侧没有更多图");
+        // 叠层盖在边界缩略图外侧，宽为缩略图的 55%
+        let layout = image_layout_of(cell, &v, 1.0, 2);
+        let left = layout.fade_left.expect("左侧还有图");
+        let right = layout.fade_right.expect("右侧还有图");
+        assert!((left.x - layout.thumbs[0].2.x).abs() < 0.01);
+        assert!((right.x + right.width - (layout.thumbs[2].2.x + layout.thumbs[2].2.width)).abs() < 0.01);
+        assert!((left.width - IMAGE_THUMB * IMAGE_FADE_FRAC).abs() < 0.01);
         // 极窄格一窗一张：窗口恒为当前页；图数不足一窗时全部显示
         let narrow = Rectangle::new(Point::new(100.0, 100.0), Size::new(40.0, 140.0));
         let single = image_layout_of(narrow, &v, 1.0, 3).thumbs;
@@ -3935,6 +4030,10 @@ mod tests {
         let pair = serde_json::json!({ "images": ["a.png", "b.png"] });
         let all = image_layout_of(cell, &pair, 1.0, 1).thumbs;
         assert_eq!(all.iter().map(|(i, _, _)| *i).collect::<Vec<_>>(), vec![0, 1]);
+        // 九宫格没有队列条，也就没有叠层
+        let grid = serde_json::json!({ "images": ["a.png", "b.png", "c.png", "d.png"], "display": "grid" });
+        let grid_layout = image_layout_of(cell, &grid, 1.0, 0);
+        assert!(grid_layout.fade_left.is_none() && grid_layout.fade_right.is_none());
     }
 
     /// 位置入口与真实尺寸 Geo 的逐格坐标一致（行列数 / 列宽 / 手工行高 / 滚动 / 缩放组合）。
