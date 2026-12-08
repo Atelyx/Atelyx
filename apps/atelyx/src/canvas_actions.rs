@@ -52,7 +52,7 @@ fn swap_out_canvas(app: &mut App) -> bool {
     park_canvas(app)
 }
 
-/// 把活动画布整份放进 `App.canvases`（本地仓库多实例用）。在途有回执未归时不搬（口径同表格）。
+/// 把活动画布整份放进 `App.canvases`（本地仓库 + 有主面板的布局多实例用）。在途有回执未归时不搬（口径同表格）。
 pub(crate) fn park_canvas(app: &mut App) -> bool {
     if !matches!(app.repo_kind, RepoKind::Local) {
         return false;

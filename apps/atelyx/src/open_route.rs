@@ -29,12 +29,22 @@ pub fn view_of_kind(kind: &DocKind) -> &str {
     }
 }
 
-/// 文件已打开（会话载入时调用）：集合登记并激活。本地仓库文档多实例（其余打开项的
-/// 编辑态停放在 `App.notes` / `App.tables` / `App.canvases`）；协作空间每类型至多一项，
-/// 先把同类型别的实例移出集合（其会话已被新文件替换）。
+/// 是否保留同类多实例：只有「本地仓库 + 当前布局有主面板」才把同类文件各占一个投影标签，
+/// 编辑态停放在 `App.notes` / `App.tables` / `App.canvases`。无主面板的布局只有类型槽
+/// （每类型至多一个），协作空间也没有停放语义——两者都是切换：打开同类文件即关掉前一个。
+fn keeps_same_kind_instances(repo_is_local: bool, has_primary: bool, kind: &DocKind) -> bool {
+    repo_is_local && has_primary && matches!(kind, DocKind::Note | DocKind::Table | DocKind::Canvas)
+}
+
+/// 文件已打开（会话载入时调用）：集合登记并激活。保留多实例时只登记；否则先把同类型
+/// 别的实例移出集合并丢弃其停放会话（旧文件就此关闭）。停放会话只在 `gate` 落盘后才产生，
+/// 此处丢弃不含未落盘内容。见 `keeps_same_kind_instances`。
 pub fn doc_opened(app: &mut App, path: &str, kind: DocKind) {
-    let multi = matches!(app.repo_kind, crate::RepoKind::Local)
-        && matches!(kind, DocKind::Note | DocKind::Table | DocKind::Canvas);
+    let multi = keeps_same_kind_instances(
+        matches!(app.repo_kind, crate::RepoKind::Local),
+        layout::primary_panel_of_active(&app.ui).is_some(),
+        &kind,
+    );
     if !multi {
         let others: Vec<String> = app
             .open_files

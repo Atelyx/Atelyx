@@ -984,7 +984,7 @@ fn swap_out_table(app: &mut App) -> bool {
     park_table(app)
 }
 
-/// 把活动表格整份放进 `App.tables`（本地仓库多实例用）。在途有回执未归时不搬（回执按
+/// 把活动表格整份放进 `App.tables`（本地仓库 + 有主面板的布局多实例用）。在途有回执未归时不搬（回执按
 /// 活动会话结算，搬走会留下永久在途键）；脏会话照搬，装回时重排防抖。
 pub(crate) fn park_table(app: &mut App) -> bool {
     if !matches!(app.repo_kind, RepoKind::Local) {

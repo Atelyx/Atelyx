@@ -3512,7 +3512,7 @@ impl App {
     /// 上一文件的内容写进新路径。载入回执（FileLoaded 成功或失败）负责解除载入态。
     fn begin_note_load(&mut self, rel: &str) -> Task<Message> {
         self.history_kind = atelyx_core::history::HistoryKind::Note;
-        // 换到另一篇笔记：先把当前会话整份停放（多实例，切回时装回）
+        // 换到另一篇笔记：先把当前会话整份停放（主面板布局的多实例，切回时装回）
         if self.ui.last_note_file.as_deref().is_some_and(|cur| cur != rel) {
             self.park_active_note();
         }
@@ -3887,7 +3887,7 @@ impl App {
         }
     }
 
-    /// 把当前活动笔记整份停放（本地仓库多实例用）；返回是否真的停放。
+    /// 把当前活动笔记整份停放（本地仓库 + 有主面板的布局多实例用）；返回是否真的停放。
     fn park_active_note(&mut self) -> bool {
         if !matches!(self.repo_kind, RepoKind::Local) {
             return false;
@@ -6465,35 +6465,50 @@ mod open_route_tests {
     }
 
     #[test]
-    fn opened_docs_are_deduped_by_path() {
+    fn no_primary_layout_switches_same_kind_docs() {
         let mut app = app();
+        let _ = two_panel_layout(&mut app);
         open_route::doc_opened(&mut app, "a.md", DocKind::Note);
         open_route::doc_opened(&mut app, "b.md", DocKind::Note);
         let notes = app.open_files.of_kind(&DocKind::Note);
-        assert_eq!(notes.len(), 2, "本地仓库笔记多实例");
-        assert_eq!(notes[0].path, "a.md");
-        assert_eq!(notes[1].path, "b.md");
+        assert_eq!(notes.len(), 1, "无主面板布局只有类型槽：同类再打开是切换，旧实例关闭");
+        assert_eq!(notes[0].path, "b.md");
+        assert_eq!(app.open_files.active_id(), Some(notes[0].id.as_str()));
         // 重复打开同一路径 = 激活既有实例，不新增
         let id = app.open_files.find_by_path("b.md").unwrap().id.clone();
         open_route::doc_opened(&mut app, "b.md", DocKind::Note);
-        assert_eq!(app.open_files.len(), 2);
+        assert_eq!(app.open_files.len(), 1);
         assert_eq!(app.open_files.active_id(), Some(id.as_str()));
-        // 表格 / 画布同样按路径去重并保留多实例
+        // 表格 / 画布同规：切换而非累积
         open_route::doc_opened(&mut app, "t1.atb", DocKind::Table);
         open_route::doc_opened(&mut app, "t2.atb", DocKind::Table);
         open_route::doc_opened(&mut app, "c1.atlx", DocKind::Canvas);
         open_route::doc_opened(&mut app, "c2.atlx", DocKind::Canvas);
-        assert_eq!(app.open_files.of_kind(&DocKind::Table).len(), 2);
-        assert_eq!(app.open_files.of_kind(&DocKind::Canvas).len(), 2);
-        let t2 = app.open_files.find_by_path("t2.atb").unwrap().id.clone();
-        open_route::doc_opened(&mut app, "t2.atb", DocKind::Table);
-        assert_eq!(app.open_files.of_kind(&DocKind::Table).len(), 2);
-        assert_eq!(app.open_files.active_id(), Some(t2.as_str()));
+        assert_eq!(app.open_files.of_kind(&DocKind::Table).len(), 1);
+        assert_eq!(app.open_files.of_kind(&DocKind::Canvas).len(), 1);
+    }
+
+    #[test]
+    fn primary_layout_keeps_same_kind_instances() {
+        let mut app = app();
+        let p = primary_layout(&mut app);
+        open_route::doc_opened(&mut app, "a.md", DocKind::Note);
+        open_route::doc_opened(&mut app, "b.md", DocKind::Note);
+        let notes = app.open_files.of_kind(&DocKind::Note);
+        assert_eq!(notes.len(), 2, "有主面板的布局：同类多实例各占一个投影标签");
+        assert_eq!(notes[0].path, "a.md");
+        assert_eq!(notes[1].path, "b.md");
+        let b = app.open_files.find_by_path("b.md").unwrap().id.clone();
+        open_route::doc_opened(&mut app, "b.md", DocKind::Note);
+        assert_eq!(app.open_files.len(), 2);
+        assert_eq!(app.open_files.active_id(), Some(b.as_str()));
+        assert_eq!(layout::primary_panel_of_active(&app.ui), Some(p.as_str()));
     }
 
     #[test]
     fn projection_gives_each_same_kind_instance_its_own_tab() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_route::doc_opened(&mut app, "a.md", DocKind::Note);
         open_route::doc_opened(&mut app, "b.md", DocKind::Note);
         open_route::doc_opened(&mut app, "t.atb", DocKind::Table);
@@ -6556,8 +6571,8 @@ mod open_route_tests {
         assert!(!open_route::tab_has_file(&app, &tab));
     }
 
-    /// 两面板布局：p1 = 工具视图，p2 = 笔记槽（槽内文件走集合回落）。
-    fn two_panel_layout(app: &mut App) -> (String, String) {
+    /// 两面板布局：p1 = 工具视图，p2 = 笔记槽（槽内文件走集合回落）；无主面板。
+    pub(crate) fn two_panel_layout(app: &mut App) -> (String, String) {
         let files = atelyx_core::layout::create_tab("files");
         let note = atelyx_core::layout::create_tab("note");
         let tree = layout::LayoutNode::Split {
@@ -6586,9 +6601,18 @@ mod open_route_tests {
         app.ui.active_scene_id = Some(app.ui.scenes[idx].id.clone());
         let layout_id = app.ui.scenes[idx].layouts[0].id.clone();
         app.ui.scenes[idx].layouts[0].tree = tree;
+        // 环境里的 ui-state 可能带主面板：这里显式清掉，测试的布局身份不取决于本机状态
+        app.ui.scenes[idx].layouts[0].primary_panel_id = None;
         app.ui.scenes[idx].active_layout_id = Some(layout_id.clone());
         app.ui.active_layout_id = Some(layout_id);
         ("p1".into(), "p2".into())
+    }
+
+    /// 把激活布局的文档槽面板设为主面板（同类多实例只在这种布局成立）。
+    pub(crate) fn primary_layout(app: &mut App) -> String {
+        let (_, p2) = two_panel_layout(app);
+        let _ = app.make_primary_panel(&p2);
+        p2
     }
 
     #[test]
@@ -6607,16 +6631,11 @@ mod open_route_tests {
     fn primary_set_activates_migrated_slot() {
         let mut app = app();
         let (_, p2) = two_panel_layout(&mut app);
-        // 集合里两份笔记：槽显示 a，活动会话是 b
+        // 无主面板布局只有一份笔记：槽的手动选择与活动会话同源
         open_route::doc_opened(&mut app, "a.md", DocKind::Note);
         app.ui.last_note_file = Some("a.md".into());
         app.note_text = "A".into();
         app.note_base = "A".into();
-        assert!(app.park_active_note());
-        open_route::doc_opened(&mut app, "b.md", DocKind::Note);
-        app.ui.last_note_file = Some("b.md".into());
-        app.note_text = "B".into();
-        app.note_base = "B".into();
         let tab_id = layout::find_panel(&layout::active_layout(&app.ui).tree, &p2).unwrap()[0].id.clone();
         assert!(layout::set_tab_file(&mut app.ui, &p2, &tab_id, "a.md"));
 
@@ -6657,6 +6676,7 @@ mod open_route_tests {
 #[cfg(test)]
 mod doc_multi_tests {
     use super::*;
+    use super::open_route_tests::{primary_layout, two_panel_layout};
     use atelyx_core::vault::{CanvasFile, TableFile};
 
     fn app() -> App {
@@ -6690,6 +6710,7 @@ mod doc_multi_tests {
     #[test]
     fn table_instances_park_and_install() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_route::doc_opened(&mut app, "a.atb", DocKind::Table);
         app.ui.last_table_file = Some("a.atb".into());
         app.table = Some(table_view::TableSession::new("a.atb".into(), table_file("a")));
@@ -6709,6 +6730,7 @@ mod doc_multi_tests {
     #[test]
     fn closing_live_table_promotes_parked_sibling() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_route::doc_opened(&mut app, "a.atb", DocKind::Table);
         app.ui.last_table_file = Some("a.atb".into());
         app.table = Some(table_view::TableSession::new("a.atb".into(), table_file("a")));
@@ -6726,6 +6748,7 @@ mod doc_multi_tests {
     #[test]
     fn canvas_instances_park_and_install() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_route::doc_opened(&mut app, "a.atlx", DocKind::Canvas);
         app.ui.last_canvas_file = Some("a.atlx".into());
         app.canvas = Some(canvas_view::CanvasSession::new("a.atlx".into(), canvas_file("a")));
@@ -6776,6 +6799,25 @@ mod doc_multi_tests {
         assert!(app.canvas.is_none(), "载入在途期间不留旧画布会话");
     }
 
+    /// 两仓库同一行为：无主面板的布局里点同类文件都是切换（不累积、不留隐形实例）。
+    #[test]
+    fn no_primary_layout_switches_same_kind_in_both_repos() {
+        let mut local = app();
+        let _ = two_panel_layout(&mut local);
+        open_route::doc_opened(&mut local, "a.md", DocKind::Note);
+        open_route::doc_opened(&mut local, "b.md", DocKind::Note);
+        let mut space = space_app();
+        let _ = two_panel_layout(&mut space);
+        open_route::doc_opened(&mut space, "a.md", DocKind::Note);
+        open_route::doc_opened(&mut space, "b.md", DocKind::Note);
+        for (repo, app) in [("本地仓库", &local), ("协作空间", &space)] {
+            let notes = app.open_files.of_kind(&DocKind::Note);
+            assert_eq!(notes.len(), 1, "{repo}：无主面板布局同类再打开是切换");
+            assert_eq!(notes[0].path, "b.md", "{repo}：槽停在最后打开的文件");
+            assert_eq!(app.open_files.active_id(), Some(notes[0].id.as_str()), "{repo}：激活项跟随");
+        }
+    }
+
     /// 本地仓库在途回执未归时仍拒绝换出：回执按活动会话结算，搬走会丢在途键。
     #[test]
     fn local_switch_refused_while_save_inflight() {
@@ -6799,6 +6841,7 @@ mod doc_multi_tests {
 #[cfg(test)]
 mod note_session_tests {
     use super::*;
+    use super::open_route_tests::{primary_layout, two_panel_layout};
 
     fn app() -> App {
         App::boot().0
@@ -6834,6 +6877,7 @@ mod note_session_tests {
     #[test]
     fn closing_parked_note_leaves_active_one() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_note(&mut app, "a.md", "A");
         assert!(app.park_active_note());
         open_note(&mut app, "b.md", "B");
@@ -6848,6 +6892,7 @@ mod note_session_tests {
     #[test]
     fn closing_active_note_promotes_remaining() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_note(&mut app, "a.md", "A");
         assert!(app.park_active_note());
         open_note(&mut app, "b.md", "B");
@@ -6862,6 +6907,7 @@ mod note_session_tests {
     #[test]
     fn reopening_parked_note_installs_session_instead_of_reloading() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_note(&mut app, "a.md", "A");
         assert!(app.park_active_note());
         open_note(&mut app, "b.md", "B");
@@ -6878,6 +6924,7 @@ mod note_session_tests {
     #[test]
     fn deleting_active_note_promotes_parked_sibling() {
         let mut app = app();
+        let _ = primary_layout(&mut app);
         open_note(&mut app, "a.md", "A");
         assert!(app.park_active_note());
         open_note(&mut app, "b.md", "B");
@@ -6911,39 +6958,35 @@ mod note_session_tests {
         app.open_files.items().iter().map(|d| d.path.as_str()).collect()
     }
 
+    /// 无主面板布局顺手点同类文件 = 切换；关当前文件回空态，不会顺延出已关掉的旧文件。
+    #[test]
+    fn closing_switched_slot_file_leaves_empty_in_no_primary_layout() {
+        let mut app = app();
+        let _ = two_panel_layout(&mut app);
+        open_note(&mut app, "a.md", "A");
+        open_note(&mut app, "b.md", "B");
+        assert_eq!(app.open_files.of_kind(&DocKind::Note).len(), 1, "同类再打开即切换");
+        let _ = app.close_slot_file("note");
+        assert_eq!(app.ui.last_note_file, None, "关掉唯一打开的笔记回空态");
+        assert!(app.open_files.of_kind(&DocKind::Note).is_empty());
+    }
+
     #[test]
     fn slot_switch_activates_and_preserves_both_sessions() {
         let mut app = app();
-        let note = atelyx_core::layout::create_tab("note");
-        let note_id = note.id.clone();
-        let files = atelyx_core::layout::create_tab("files");
-        let tree = layout::LayoutNode::Split {
-            id: "s1".into(),
-            direction: "horizontal".into(),
-            children: vec![
-                layout::LayoutNode::Panel { id: "p1".into(), tabs: vec![files.clone()], active_tab_id: Some(files.id) },
-                layout::LayoutNode::Panel { id: "p2".into(), tabs: vec![note], active_tab_id: Some(note_id.clone()) },
-            ],
-            sizes: vec![40.0, 60.0],
-        };
-        let idx = app
-            .ui
-            .active_scene_id
-            .as_ref()
-            .and_then(|id| app.ui.scenes.iter().position(|s| &s.id == id))
-            .unwrap_or(0);
-        let layout_id = app.ui.scenes[idx].layouts[0].id.clone();
-        app.ui.scenes[idx].layouts[0].tree = tree;
-        app.ui.scenes[idx].active_layout_id = Some(layout_id.clone());
-        app.ui.active_layout_id = Some(layout_id);
-
+        // 多实例只在主面板布局成立：先开两篇笔记，再取消主面板塌缩成类型槽
+        let p2 = primary_layout(&mut app);
         open_note(&mut app, "a.md", "A");
         assert!(app.park_active_note());
         open_note(&mut app, "b.md", "B");
+        let _ = app.unset_primary_panel(&p2);
 
-        // 槽切到 a.md：槽记下手动选择，a 的会话装回活动字段
-        let _ = app.set_slot_file("p2", &note_id, "a.md");
-        let tab = layout::find_panel(&layout::active_layout(&app.ui).tree, "p2").unwrap()[0].clone();
+        // 槽显示最近激活的 b；切到 a.md：槽记下手动选择，a 的会话装回活动字段
+        let tab = layout::find_panel(&layout::active_layout(&app.ui).tree, &p2).unwrap()[0].clone();
+        assert_eq!(tab.view, "note");
+        assert_eq!(open_route::slot_path(&app, &tab).as_deref(), Some("b.md"));
+        let _ = app.set_slot_file(&p2, &tab.id, "a.md");
+        let tab = layout::find_panel(&layout::active_layout(&app.ui).tree, &p2).unwrap()[0].clone();
         assert_eq!(tab.file.as_deref(), Some("a.md"));
         assert_eq!(app.ui.last_note_file.as_deref(), Some("a.md"));
         assert_eq!(app.note_text, "A");
