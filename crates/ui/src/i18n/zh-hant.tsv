@@ -34,6 +34,7 @@
 {total} 个结果	{total} 個結果
 {total} 个结果，仅列前 {shown} 个	{total} 個結果，仅列前 {shown} 個
 {version} 已就绪，重启安装生效	{version} 已就绪，重啟安裝生效
+{words} 字 · {lines} 行	{words} 字 · {lines} 行
 {y}年{m}月	{y}年{m}月
 {y}年1月	{y}年1月
 「{old_name}」已存在，已重命名为「{new_name}」	「{old_name}」已存在，已重新命名為「{new_name}」

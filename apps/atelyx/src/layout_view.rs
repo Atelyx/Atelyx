@@ -3412,6 +3412,7 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
                 ..Style::default()
             }),
     );
+    body = body.push(note_stats_bar(app));
     body = body.push(controls::h_divider_subtle());
     body = body.push(backlinks_section(app));
     // 面板内按压转播：编辑档「点击其他地方退出」的面板内外判定源。
@@ -3426,6 +3427,25 @@ pub(crate) fn note_view(app: &App, window: iced::window::Id) -> Element<'_, Mess
 /// 笔记正文滚动容器 id（视图挂载与光标跟随滚动共用）。
 pub(crate) fn note_scroll_id() -> iced::widget::Id {
     iced::widget::Id::new("note-scroll")
+}
+
+/// 正文规模条：正文框下缘的「字数 · 行数」，三档同口径（只数正文，不含 frontmatter）。
+fn note_stats_bar(app: &App) -> Element<'_, Message> {
+    // 每次渲染现算：正文没有单一改动记账点（直接编辑 / 撤销 / 回滚 / 远端合流各写各的），
+    // 缓存漏更新就显示旧数字；单遍扫描远低于同路径已有的整篇 Markdown 解析开销。
+    let stats = atelyx_core::text_stats::count(app.edit_body());
+    let label = i18n::fmt(
+        "{words} 字 · {lines} 行",
+        &[
+            ("words", &stats.words.to_string()),
+            ("lines", &stats.lines.to_string()),
+        ],
+    );
+    container(text(label).size(pal::fs_micro()).color(pal::text_muted()))
+        .width(Length::Fill)
+        .padding(Padding::ZERO.horizontal(16.0).vertical(4.0))
+        .align_x(Horizontal::Right)
+        .into()
 }
 
 /// 正文行宽钳制：宽度 > 0 时给正文列加上限宽并水平居中，0 = 不限（铺满面板）。

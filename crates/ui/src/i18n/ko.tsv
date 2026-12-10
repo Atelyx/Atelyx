@@ -34,6 +34,7 @@
 {total} 个结果	{total} results
 {total} 个结果，仅列前 {shown} 个	{total} results; showing the first {shown}
 {version} 已就绪，重启安装生效	{version} is ready; restart to install
+{words} 字 · {lines} 行	{words} 단어 · {lines} 줄
 {y}年{m}月	{y}-{m}
 {y}年1月	{y}-01
 「{old_name}」已存在，已重命名为「{new_name}」	"{old_name}" already exists; renamed to "{new_name}"

@@ -36,6 +36,7 @@ pub mod table_ai;
 pub mod time;
 pub mod table_ops;
 pub mod table_xlsx;
+pub mod text_stats;
 pub mod updater;
 pub mod vault;
 pub mod vault_refs;
