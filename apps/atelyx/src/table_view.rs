@@ -2177,6 +2177,8 @@ impl canvas::Program<Message> for TableView<'_> {
             Hit::GutterHandle(_) => iced::mouse::Interaction::ResizingRow,
             Hit::HeaderResize(_) => iced::mouse::Interaction::ResizingColumn,
             Hit::GutterGrip(_) | Hit::HeaderGrip(_) => iced::mouse::Interaction::Grab,
+            // 状态栏列格可点开计算菜单
+            Hit::Status(_) => iced::mouse::Interaction::Pointer,
             _ => iced::mouse::Interaction::default(),
         }
     }
@@ -2660,7 +2662,7 @@ fn draw_chrome(session: &TableSession, frame: &mut canvas::Frame, size: Size, ho
     frame.fill_rectangle(Point::ORIGIN, Size::new(g.width, g.header_h()), pal::bg_secondary());
     draw_header(session, &g, frame);
     frame.fill_rectangle(Point::new(0.0, g.rows_bottom()), Size::new(g.width, g.status_h()), pal::bg_secondary());
-    draw_status(session, &g, frame);
+    draw_status(session, &g, frame, hover);
     // 横向滚动条（无横向可滚 = 不画）；滑块三态与 ui::scroll 同语言：
     // 悬停轨道即亮（拖动 ACCENT / 悬停 TEXT_SECONDARY / 常态 BORDER_STRONG）
     if let Some(bar) = g.hscrollbar() {
@@ -2901,33 +2903,65 @@ fn draw_add_field_col(g: &Geo, frame: &mut canvas::Frame, view: &TableViewState,
     }
 }
 
-/// 状态栏：Σ 角格 + 各列计算值。
-fn draw_status(session: &TableSession, g: &Geo, frame: &mut canvas::Frame) {
+/// 状态栏：Σ 角格 + 各列计算值；列格之间以竖线断开，悬停列整格提亮。
+fn draw_status(session: &TableSession, g: &Geo, frame: &mut canvas::Frame, hover: Option<Point>) {
     let y = g.rows_bottom();
     let h = g.status_h();
+    let hover_col = status_hover_col(g, hover);
     draw_icon(frame, "sigma", Point::new((g.gutter_w() - 13.0 * g.z) / 2.0, y + (h - 13.0 * g.z) / 2.0), 13.0 * g.z, pal::text_muted());
-    let Some((c0, c1)) = g.visible_cols(session.data.fields.len()) else {
-        frame.fill_rectangle(Point::new(0.0, y), Size::new(g.width, 1.0), pal::border());
-        return;
-    };
-    for c in c0..=c1 {
-        let Some(field) = session.data.fields.get(c) else { continue };
-        let Some(calc) = g.cache.calc.get(c).and_then(|value| value.as_deref()) else { continue };
-        let x = g.cache.col_x[c] - session.view.scroll_x + g.gutter_w();
-        let w = g.cache.col_w[c];
-        let label = format!("{} {}", table_ops::calc_type_label(field.calc_type.as_deref().unwrap_or("")), calc);
-        let size = num_font() * g.z;
-        let text = ellipsize_estimated(&label, w - 2.0 * CELL_PAD_X * g.z, size);
-        fill_text(
-            frame,
-            &text,
-            Point::new(x + CELL_PAD_X * g.z, y + (h - size * LINE_FACTOR) / 2.0),
-            size,
-            mono_font(),
-            pal::text_primary(),
-        );
+    // 行号列与列区之间同样断开，Σ 角格独立成格
+    frame.fill_rectangle(Point::new(g.gutter_w() - 1.0, y), Size::new(1.0, h), pal::border());
+    if let Some((c0, c1)) = g.visible_cols(session.data.fields.len()) {
+        for c in c0..=c1 {
+            let Some(field) = session.data.fields.get(c) else { continue };
+            let x = g.cache.col_x[c] - session.view.scroll_x + g.gutter_w();
+            let w = g.cache.col_w[c];
+            // 滚到行号列下的部分不画：状态栏文字与高亮都不得压到 Σ 角格
+            let left = x.max(g.gutter_w());
+            let right = (x + w).min(g.width);
+            if right <= left {
+                continue;
+            }
+            if hover_col == Some(c) {
+                frame.fill_rectangle(Point::new(left, y), Size::new(right - left, h), pal::hover());
+            }
+            if let Some(calc) = g.cache.calc.get(c).and_then(|value| value.as_deref()) {
+                let label = format!("{} {}", table_ops::calc_type_label(field.calc_type.as_deref().unwrap_or("")), calc);
+                let size = num_font() * g.z;
+                let text = ellipsize_estimated(&label, right - left - 2.0 * CELL_PAD_X * g.z, size);
+                fill_text(
+                    frame,
+                    &text,
+                    Point::new(left + CELL_PAD_X * g.z, y + (h - size * LINE_FACTOR) / 2.0),
+                    size,
+                    mono_font(),
+                    pal::text_primary(),
+                );
+            }
+            // 列格右缘竖线（滚出行号列后的那截才画，与表头分隔线同色）
+            let bx = x + w - 1.0;
+            if bx >= g.gutter_w() && bx <= g.width {
+                frame.fill_rectangle(Point::new(bx, y), Size::new(1.0, h), pal::border());
+            }
+        }
     }
     frame.fill_rectangle(Point::new(0.0, y), Size::new(g.width, 1.0), pal::border());
+}
+
+/// 状态栏悬停列：指针落在状态带内的列区（行号列与列右界外不算）。
+fn status_hover_col(g: &Geo, hover: Option<Point>) -> Option<usize> {
+    let p = hover?;
+    if p.y < g.rows_bottom() || p.y >= g.rows_bottom() + g.status_h() {
+        return None;
+    }
+    if p.x < g.gutter_w() || p.x >= g.cols_viewport_right() {
+        return None;
+    }
+    let cx = g.content_x(p.x);
+    if cx >= g.cols_w() {
+        return None;
+    }
+    g.col_at(cx)
 }
 
 /// 单元格内容（文本 / 数字 / 单选 / 图片）；编辑中的格不再画原值（覆盖阶段草稿为空除外）。
@@ -4901,6 +4935,19 @@ mod tests {
         s.data.rows[0].values.insert("f1".to_string(), serde_json::json!(""));
         s.touch();
         assert_eq!(s.view.layout.as_ref().unwrap().calc[0].as_deref(), Some("2"));
+    }
+
+    /// 状态栏悬停列只认状态带内的列区：行号列、列右界外与表格区都不亮。
+    #[test]
+    fn status_hover_only_inside_column_cells() {
+        let s = text_session(&["a", "b", "c"]);
+        let g = geo(&s, Size::new(800.0, 600.0));
+        let y = g.rows_bottom() + g.status_h() / 2.0;
+        let x0 = g.gutter_w() + g.cache.col_w[0] / 2.0;
+        assert_eq!(status_hover_col(&g, Some(Point::new(x0, y))), Some(0));
+        assert_eq!(status_hover_col(&g, Some(Point::new(g.gutter_w() / 2.0, y))), None);
+        assert_eq!(status_hover_col(&g, Some(Point::new(g.gutter_w() + g.cols_w() + 20.0, y))), None);
+        assert_eq!(status_hover_col(&g, Some(Point::new(x0, g.rows_bottom() - 4.0))), None);
     }
 
     fn layout_facts(s: &TableSession) -> (Vec<f32>, Vec<f32>, f32, Vec<f32>, Vec<f32>, f32) {

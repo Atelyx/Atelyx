@@ -258,8 +258,24 @@ fn format_calc_number(n: f64) -> String {
     format!("{}", (n * 100.0).round() / 100.0 + 0.0)
 }
 
+/// 时长显示：秒数取整后拆成分 / 秒（整分省秒位、不足一分钟只写秒），负值保留符号。
+fn format_calc_duration(secs: f64) -> String {
+    if !secs.is_finite() {
+        return format_calc_number(secs);
+    }
+    let total = secs.abs().round() as u64;
+    let (m, s) = (total / 60, total % 60);
+    let sign = if secs < 0.0 { "-" } else { "" };
+    match (m, s) {
+        (0, s) => format!("{sign}{s}秒"),
+        (m, 0) => format!("{sign}{m}分"),
+        (m, s) => format!("{sign}{m}分{s}秒"),
+    }
+}
+
 /// 状态栏列自动计算：按字段 calcType 统计全列（未设返回 None）。
 /// sum/count 无数据为 0；avg/max/min 无数据为「—」。
+/// 时长字段的数值统计按 `分秒` 显示（计数仍为格数）。
 pub fn compute_column_calc(field: &TableField, rows: &[TableRow]) -> Option<String> {
     let calc = field.calc_type.as_deref()?;
     let values: Vec<Option<&Value>> = rows.iter().map(|r| r.values.get(&field.id)).collect();
@@ -274,7 +290,11 @@ pub fn compute_column_calc(field: &TableField, rows: &[TableRow]) -> Option<Stri
                 "min" if !nums.is_empty() => nums.iter().copied().fold(f64::MAX, f64::min),
                 _ => return Some("—".to_string()),
             };
-            Some(format_calc_number(r))
+            Some(if field.field_type == "duration" {
+                format_calc_duration(r)
+            } else {
+                format_calc_number(r)
+            })
         }
         _ => None,
     }
@@ -1279,6 +1299,34 @@ mod tests {
         assert_eq!(compute_column_calc(&f, &empty).as_deref(), Some("0"));
         f.calc_type = None;
         assert_eq!(compute_column_calc(&f, &rows), None);
+    }
+
+    #[test]
+    fn duration_calc_shows_minutes_and_seconds() {
+        let mut f = field("f", "时长", "duration");
+        let rows = vec![
+            row("r1", vec![("f", serde_json::json!(306.0))]),
+            row("r2", vec![("f", serde_json::json!(54.0))]),
+            row("r3", vec![("f", serde_json::json!(120.0))]),
+        ];
+        f.calc_type = Some("sum".into());
+        assert_eq!(compute_column_calc(&f, &rows).as_deref(), Some("8分"));
+        f.calc_type = Some("max".into());
+        assert_eq!(compute_column_calc(&f, &rows).as_deref(), Some("5分6秒"));
+        f.calc_type = Some("min".into());
+        assert_eq!(compute_column_calc(&f, &rows).as_deref(), Some("54秒"));
+        f.calc_type = Some("avg".into());
+        assert_eq!(compute_column_calc(&f, &rows).as_deref(), Some("2分40秒"));
+        // 计数是格数，不是时长
+        f.calc_type = Some("count".into());
+        assert_eq!(compute_column_calc(&f, &rows).as_deref(), Some("3"));
+        // 小数秒按四舍五入落到整秒
+        let frac = vec![
+            row("r1", vec![("f", serde_json::json!(1.4))]),
+            row("r2", vec![("f", serde_json::json!(9.7))]),
+        ];
+        f.calc_type = Some("sum".into());
+        assert_eq!(compute_column_calc(&f, &frac).as_deref(), Some("11秒"));
     }
 
     #[test]
