@@ -30,6 +30,14 @@ pub trait DocModel: Clone + Serialize + Send + Sync + 'static {
     fn touched_ids(_patch: &Self::Patch) -> Vec<String> {
         Vec::new()
     }
+    /// 回执里的逐项差异行（模型自检用，无需回读全表）；无差异返回空。
+    fn edit_digest(_baseline: &Self, _current: &Self) -> Vec<String> {
+        Vec::new()
+    }
+    /// 操作失败回执里的文档现状（如「仍为 63 行」），让人不必再读一次猜结果。
+    fn state_hint(&self) -> String {
+        String::new()
+    }
     /// 按稳定 id 合并补丁（外部改动落在未触及实体上时保留）。
     fn merge_patch(model: &mut Self, patch: &Self::Patch);
     fn set_title(&mut self, title: &str);
@@ -65,13 +73,30 @@ pub struct EditPlan<M: DocModel> {
     pub summary: String,
 }
 
-/// 一次编辑的落地结果：补丁落地后的仓库相对路径（服务端可能按标题改名）、操作后模型、
-/// 实际上行补丁与摘要。
+/// 一次编辑的落地结果：补丁落地后的仓库相对路径（服务端可能按标题改名）、落地前真源、
+/// 操作后模型、实际上行补丁与摘要。
 pub struct EditOutcome<M: DocModel> {
     pub file: String,
+    pub baseline: M,
     pub after: M,
     pub patch: M::Patch,
     pub summary: String,
+}
+
+/// 空间编排的失败面：操作不合格（整批未写入）与落盘失败分开，调用方按各自措辞回执模型。
+#[derive(Debug)]
+pub enum EditError {
+    Ops(String),
+    Write(String),
+}
+
+impl EditError {
+    /// 失败原因原文（回执由调用方按文档类型加措辞）。
+    pub fn reason(&self) -> &str {
+        match self {
+            Self::Ops(reason) | Self::Write(reason) => reason,
+        }
+    }
 }
 
 /// 计划失败原因：调用方按自己的文档类型给可读文案。
@@ -194,18 +219,44 @@ pub fn patch_error(e: SpaceError, what: &str) -> String {
     }
 }
 
-/// 成功回执：操作数、摘要，以及补丁携带的实体 id（有实体概念的文档才列）。
+/// 成功回执：操作数、摘要、补丁携带的实体 id（有实体概念的文档才列）与逐项差异。
 pub fn edited_receipt<M: DocModel>(
     path: &str,
+    baseline: &M,
+    after: &M,
     ops: usize,
     summary: &str,
     patch: &M::Patch,
 ) -> String {
+    let mut lines = vec![format!("已编辑 {path}（{ops} 项操作：{summary}）")];
     let ids = M::touched_ids(patch);
-    if ids.is_empty() {
-        return format!("已编辑 {path}（{ops} 项操作：{summary}）");
+    if !ids.is_empty() {
+        lines[0].push_str(&format!("；实体：{}", ids.join("、")));
     }
-    format!("已编辑 {path}（{ops} 项操作：{summary}）；实体：{}", ids.join("、"))
+    lines.extend(M::edit_digest(baseline, after).iter().map(|line| format!("- {line}")));
+    lines.push("（改错了：用 read_history 查版本，由用户回滚）".to_string());
+    lines.join("\n")
+}
+
+/// 回执首行（在场胶囊与提示条只用这一行，差异明细留给模型）。
+pub fn receipt_head(receipt: &str) -> &str {
+    receipt.lines().next().unwrap_or(receipt)
+}
+
+/// 空间编辑失败 → 回执文本：操作不合格写「未写入」，落盘失败写「写入失败」。
+pub fn edit_failure<M: DocModel>(e: EditError) -> String {
+    match e {
+        EditError::Ops(reason) => not_applied::<M>(None, &reason),
+        EditError::Write(reason) => write_failed(&reason),
+    }
+}
+
+/// 操作未通过校验：整批未写入，并给出文档现状（模型不必再读一次猜结果）。
+pub fn not_applied<M: DocModel>(model: Option<&M>, reason: &str) -> String {
+    match model.map(M::state_hint) {
+        Some(hint) if !hint.is_empty() => format!("{}未写入（{hint}）：{reason}", M::label()),
+        _ => format!("{}未写入：{reason}", M::label()),
+    }
 }
 
 /// 操作与现值相同：不写盘、不记版本，回执如实说明。
@@ -232,7 +283,7 @@ pub fn receipt_file_matches(current: Option<&str>, file: &str, new_file: &str) -
 ///
 /// 读到不存在时按空模型起算并「只新建」落一个空模型，再上行补丁；建与补丁之间目标被他人
 /// 建出 / 删除（`Conflict` / `NotFound`）时重读重算一次，不整份覆盖他人内容。
-/// 操作未产生变化返回 `None`（不写盘、不记版本）。
+/// 操作未产生变化返回 `None`（不写盘、不记版本）；操作不合格与落盘失败由 [`EditError`] 分开。
 pub async fn apply_space<M: DocModel>(
     client: &SpaceClient,
     space_id: &str,
@@ -241,17 +292,17 @@ pub async fn apply_space<M: DocModel>(
     updated_at: i64,
     ops: &M::Ops,
     what: &str,
-) -> Result<Option<EditOutcome<M>>, String> {
+) -> Result<Option<EditOutcome<M>>, EditError> {
     // 一次重试足够：重试读到的真源已是并发方落地后的内容，再冲突属持续争用，如实报错
     for attempt in 0..2 {
-        let base = match read_space::<M>(client, space_id, rel).await? {
-            Some(model) => model,
-            None => {
+        let base = match read_space::<M>(client, space_id, rel).await {
+            Ok(Some(model)) => model,
+            Ok(None) => {
                 let fresh = M::new_model(title);
                 let planned = match plan(&fresh, &fresh, ops, title, updated_at) {
                     Ok(planned) => planned,
                     Err(PlanError::Unchanged) => return Ok(None),
-                    Err(PlanError::Ops(e)) => return Err(e),
+                    Err(PlanError::Ops(e)) => return Err(EditError::Ops(e)),
                 };
                 match create_space::<M>(client, space_id, rel, &fresh).await {
                     Ok(()) => {}
@@ -259,30 +310,33 @@ pub async fn apply_space<M: DocModel>(
                     Err(SpaceError::Conflict(_)) if attempt == 0 => continue,
                     // 第二次仍冲突：如实回冲突原因，不把「被他人修改」说成新建失败
                     Err(SpaceError::Conflict(_)) => {
-                        return Err(format!("{what}正在被他人修改，请稍后重试"))
+                        return Err(EditError::Write(format!("{what}正在被他人修改，请稍后重试")))
                     }
-                    Err(e) => return Err(format!("新建失败：{e}")),
+                    Err(e) => return Err(EditError::Write(format!("新建失败：{e}"))),
                 }
                 let file = M::submit_patch(client, space_id, rel, &planned.patch)
                     .await
-                    .map_err(|e| patch_error(e, what))?;
+                    .map_err(|e| EditError::Write(patch_error(e, what)))?;
                 return Ok(Some(EditOutcome {
                     file,
+                    baseline: fresh,
                     after: planned.after,
                     patch: planned.patch,
                     summary: planned.summary,
                 }));
             }
+            Err(e) => return Err(EditError::Write(e)),
         };
         let planned = match plan(&base, &base, ops, title, updated_at) {
             Ok(planned) => planned,
             Err(PlanError::Unchanged) => return Ok(None),
-            Err(PlanError::Ops(e)) => return Err(e),
+            Err(PlanError::Ops(e)) => return Err(EditError::Ops(e)),
         };
         match M::submit_patch(client, space_id, rel, &planned.patch).await {
             Ok(file) => {
                 return Ok(Some(EditOutcome {
                     file,
+                    baseline: base,
                     after: planned.after,
                     patch: planned.patch,
                     summary: planned.summary,
@@ -292,9 +346,9 @@ pub async fn apply_space<M: DocModel>(
             Err(SpaceError::NotFound) if attempt == 0 => continue,
             // 第二次仍被删：原因是被删除，重试会按新建处理
             Err(SpaceError::NotFound) => {
-                return Err(format!("{what}已被他人删除，重试将按新建处理"))
+                return Err(EditError::Write(format!("{what}已被他人删除，重试将按新建处理")))
             }
-            Err(e) => return Err(patch_error(e, what)),
+            Err(e) => return Err(EditError::Write(patch_error(e, what))),
         }
     }
     // 两次尝试内所有分支都已返回：循环退出不可达
@@ -340,6 +394,24 @@ impl DocModel for TableFile {
     /// 表格正文 = 字段 + 行；标题随文件名走，不参与落盘判定。
     fn same_content(&self, other: &Self) -> bool {
         self.fields == other.fields && self.rows == other.rows
+    }
+
+    /// 逐格差异复用历史快照的对比口径（`字段 · 第 N 行：旧 → 新`），超量由它自己截断。
+    fn edit_digest(baseline: &Self, current: &Self) -> Vec<String> {
+        crate::history_diff::table_diff(&json(baseline), &json(current))
+            .into_iter()
+            .map(|item| match item {
+                crate::history_diff::TableDiffItem::Line(line) => line.text,
+                crate::history_diff::TableDiffItem::Cell(cell) => format!(
+                    "{} · 第 {} 行：{} → {}",
+                    cell.field, cell.row, cell.from, cell.to
+                ),
+            })
+            .collect()
+    }
+
+    fn state_hint(&self) -> String {
+        format!("仍为 {} 行", self.rows.len())
     }
 
     fn kind() -> HistoryKind {
@@ -429,6 +501,10 @@ impl DocModel for CanvasFile {
         self.title == other.title && self.nodes == other.nodes && self.edges == other.edges
     }
 
+    fn state_hint(&self) -> String {
+        format!("仍为 {} 节点 / {} 连线", self.nodes.len(), self.edges.len())
+    }
+
     fn kind() -> HistoryKind {
         HistoryKind::Canvas
     }
@@ -491,7 +567,7 @@ impl DocModel for CanvasFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::edit_host::{CanvasOp, TableOp};
+    use crate::ai::edit_host::{CanvasOp, RowPlacement, TableOp};
     use crate::history::RecordOpts;
     use serde_json::json;
 
@@ -548,7 +624,7 @@ mod tests {
         base.rows[0]
             .values
             .insert(baseline.fields[0].id.clone(), json!("用户改的"));
-        let ops = vec![TableOp::AddRow { cells: vec![] }];
+        let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
         let planned = plan(&baseline, &base, &ops, "任务", 1).expect("应产出计划");
         assert_eq!(planned.after.rows.len(), 2, "用户未保存的新增与 AI 操作一并落盘");
         assert_eq!(planned.patch.upsert_rows.len(), 2, "补丁覆盖用户改动与 AI 新增");
@@ -568,7 +644,7 @@ mod tests {
         let root = dir.to_path_buf();
         let baseline = table();
         crate::vault::write_table_file(&root.join("表.atb"), &baseline).unwrap();
-        let ops = vec![TableOp::AddRow { cells: vec![] }];
+        let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
         let planned = plan(&baseline, &baseline, &ops, "表", 7).expect("应产出计划");
         // 磁盘在计划之后被外部改过（新增一行）：落盘时应保留外部改动
         let mut external = baseline.clone();
@@ -601,6 +677,65 @@ mod tests {
         assert_eq!(on_disk.rows.len(), 3);
     }
 
+    /// 位置插入必须落到磁盘的同一位置：补丁不带下标，靠 `row_order` 携带 id 序列。
+    #[test]
+    fn commit_local_keeps_inserted_row_position_on_disk() {
+        let dir = crate::vault::test_support::TempDir::new("doc-edit-insert-order");
+        let root = dir.to_path_buf();
+        let mut baseline = table();
+        baseline.rows = ["a", "b", "c"]
+            .iter()
+            .map(|id| vault::TableRow {
+                id: (*id).into(),
+                values: [(baseline.fields[0].id.clone(), json!(id))].into_iter().collect(),
+                height: None,
+                styles: None,
+                ai: None,
+            })
+            .collect();
+        crate::vault::write_table_file(&root.join("表.atb"), &baseline).unwrap();
+        let ops = vec![TableOp::AddRow {
+            cells: vec![("名称".into(), json!("插入"))],
+            placement: RowPlacement::At(2),
+        }];
+        let planned = plan(&baseline, &baseline, &ops, "表", 1).expect("应产出计划");
+        // 磁盘同时被外部追加一行：合并不许把插入行挤到末尾
+        let mut external = baseline.clone();
+        external.rows.push(vault::TableRow {
+            id: "外部".into(),
+            values: Default::default(),
+            height: None,
+            styles: None,
+            ai: None,
+        });
+        crate::vault::write_table_file(&root.join("表.atb"), &external).unwrap();
+        let queue = WriteQueue::new();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime
+            .block_on(commit_local(
+                &queue,
+                &root,
+                "表.atb",
+                &baseline.id,
+                &planned.after,
+                &planned.patch,
+                "表",
+                1,
+            ))
+            .expect("落盘成功");
+        let on_disk = crate::vault::read_table_file(&root.join("表.atb")).unwrap();
+        let order: Vec<&str> = on_disk.rows.iter().map(|r| r.id.as_str()).collect();
+        let inserted = planned
+            .after
+            .rows
+            .iter()
+            .find(|r| r.values.contains_key(&baseline.fields[0].id) && r.values[&baseline.fields[0].id] == json!("插入"))
+            .expect("计划里应有插入行")
+            .id
+            .clone();
+        assert_eq!(order, ["a", inserted.as_str(), "b", "c", "外部"], "插入位置与外部新增都对");
+    }
+
     #[test]
     fn read_local_or_new_distinguishes_missing_from_broken() {
         let dir = crate::vault::test_support::TempDir::new("doc-edit-read");
@@ -621,7 +756,7 @@ mod tests {
         let queue = WriteQueue::new();
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         let baseline = table();
-        let ops = vec![TableOp::AddRow { cells: vec![] }];
+        let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
         let planned = plan(&baseline, &baseline, &ops, "排期", 1).expect("应产出计划");
         // 落点目录不存在：父目录随写盘一并创建
         runtime
@@ -657,13 +792,21 @@ mod tests {
 
     /// 回执文案是工具侧与界面共用的对外文本：改动需同步壳侧断言。
     #[test]
-    fn receipts_keep_existing_text() {
+    fn receipts_state_what_changed() {
         let baseline = table();
-        let ops = vec![TableOp::AddRow { cells: vec![] }];
+        let field = baseline.fields[0].id.clone();
+        let ops = vec![
+            TableOp::SetCell { row_id: "r1".into(), field_id: field, value: json!("写文档") },
+            TableOp::AddRow { cells: vec![], placement: RowPlacement::End },
+        ];
         let planned = plan(&baseline, &baseline, &ops, "任务", 1).expect("应产出计划");
         assert_eq!(
-            edited_receipt::<TableFile>("任务.atb", 1, &planned.summary, &planned.patch),
-            format!("已编辑 任务.atb（1 项操作：{}）", planned.summary)
+            edited_receipt::<TableFile>("任务.atb", &baseline, &planned.after, 2, &planned.summary, &planned.patch),
+            format!(
+                "已编辑 任务.atb（2 项操作：{}）\n- 新增第 2 行\n- {} · 第 1 行：空 → 写文档\n（改错了：用 read_history 查版本，由用户回滚）",
+                planned.summary,
+                baseline.fields[0].name
+            )
         );
         assert_eq!(
             unchanged_receipt::<TableFile>("任务.atb"),
@@ -673,14 +816,30 @@ mod tests {
             unreadable_receipt::<TableFile>("任务.atb", "坏"),
             "表格不存在或不可读：任务.atb（坏）"
         );
+        // 操作不合格：明说未写入与当前行数
+        assert_eq!(
+            not_applied::<TableFile>(Some(&baseline), "第 1 项操作：字段不存在：x"),
+            "表格未写入（仍为 1 行）：第 1 项操作：字段不存在：x"
+        );
+        assert_eq!(
+            not_applied::<TableFile>(None, "第 1 项操作：字段不存在：x"),
+            "表格未写入：第 1 项操作：字段不存在：x"
+        );
 
         let canvas = vault::CanvasFile::new_file("画");
         let ops = vec![CanvasOp::AddTextCard { text: "卡".into(), x: Some(1.0), y: Some(1.0) }];
         let planned = plan(&canvas, &canvas, &ops, "画", 1).expect("应产出计划");
         let ids = planned.patch.upsert_nodes.iter().map(|n| n.id.clone()).collect::<Vec<_>>().join("、");
         assert_eq!(
-            edited_receipt::<CanvasFile>("画.atlx", 1, &planned.summary, &planned.patch),
-            format!("已编辑 画.atlx（1 项操作：{}）；实体：{ids}", planned.summary)
+            edited_receipt::<CanvasFile>("画.atlx", &canvas, &planned.after, 1, &planned.summary, &planned.patch),
+            format!(
+                "已编辑 画.atlx（1 项操作：{}）；实体：{ids}\n（改错了：用 read_history 查版本，由用户回滚）",
+                planned.summary
+            )
+        );
+        assert_eq!(
+            not_applied::<CanvasFile>(Some(&canvas), "第 1 项操作：节点 id 不存在：n1"),
+            "画布未写入（仍为 0 节点 / 0 连线）：第 1 项操作：节点 id 不存在：n1"
         );
         assert_eq!(
             unchanged_receipt::<CanvasFile>("画.atlx"),
@@ -742,7 +901,7 @@ mod tests {
         // 已打开：基线 = 上次落盘，模型 = 含用户未保存编辑；补丁覆盖两者，一次落盘
         let mut opened = baseline.clone();
         opened.rows[0].values.insert(baseline.fields[0].id.clone(), json!("用户改的"));
-        let ops = vec![TableOp::AddRow { cells: vec![] }];
+        let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
         let planned = plan(&baseline, &opened, &ops, "任务", 7).expect("应产出计划");
         let written = runtime
             .block_on(commit_local(

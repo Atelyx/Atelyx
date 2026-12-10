@@ -153,15 +153,21 @@ fn apply_local<M: DocModel>(
             reply.ok(doc_edit::unchanged_receipt::<M>(&path));
             return iced::Task::none();
         }
-        Err(PlanError::Ops(e)) => return fail(app, reply, e),
+        Err(PlanError::Ops(e)) => return fail(app, reply, doc_edit::not_applied::<M>(Some(&base), &e)),
     };
-    let ok_text =
-        doc_edit::edited_receipt::<M>(&path, M::ops_count(&ops), &planned.summary, &planned.patch);
+    let ok_text = doc_edit::edited_receipt::<M>(
+        &path,
+        &base,
+        &planned.after,
+        M::ops_count(&ops),
+        &planned.summary,
+        &planned.patch,
+    );
     // 打开会话先合入：用户未保存编辑保留，随后整份落盘（与既有保存链同口径）
     let merge = (host.merge)(app, &path, &planned.after, &planned.patch, updated_at);
     let author = actor.author.clone();
     let editor = crate::ai_edit::editor_of(&actor);
-    crate::ai_edit::begin_presence_for(app, M::space_kind(), &path, &actor, &ok_text);
+    crate::ai_edit::begin_presence_for(app, M::space_kind(), &path, &actor, doc_edit::receipt_head(&ok_text));
     let queue = app.vault.writes.clone();
     let state = app.vault.clone();
     let rel = path;
@@ -261,10 +267,16 @@ fn apply_space<M: DocModel>(
             reply.ok(doc_edit::unchanged_receipt::<M>(&path));
             return iced::Task::none();
         }
-        Err(PlanError::Ops(e)) => return fail(app, reply, e),
+        Err(PlanError::Ops(e)) => return fail(app, reply, doc_edit::not_applied::<M>(Some(&base), &e)),
     };
-    let ok_text =
-        doc_edit::edited_receipt::<M>(&path, M::ops_count(&ops), &planned.summary, &planned.patch);
+    let ok_text = doc_edit::edited_receipt::<M>(
+        &path,
+        &base,
+        &planned.after,
+        M::ops_count(&ops),
+        &planned.summary,
+        &planned.patch,
+    );
     let patch = planned.patch;
     let after = planned.after;
     let summary = planned.summary;
@@ -272,7 +284,7 @@ fn apply_space<M: DocModel>(
     let content = base_json(&after);
     let author = actor.author.clone();
     let editor = crate::ai_edit::editor_of(&actor);
-    crate::ai_edit::begin_presence_for(app, M::space_kind(), &path, &actor, &ok_text);
+    crate::ai_edit::begin_presence_for(app, M::space_kind(), &path, &actor, doc_edit::receipt_head(&ok_text));
     let rel = path;
     let reply_text = ok_text;
     merge
@@ -349,7 +361,7 @@ fn apply_space_from_server<M: DocModel>(
     let rel = path;
     iced::Task::perform(
         async move {
-            let outcome = async {
+            let outcome: Result<Option<doc_edit::EditOutcome<M>>, doc_edit::EditError> = async {
                 let title = atelyx_core::vault::file_label(&rel);
                 let updated_at = crate::now_secs() as i64;
                 let Some(outcome) = doc_edit::apply_space::<M>(
@@ -363,7 +375,7 @@ fn apply_space_from_server<M: DocModel>(
                 )
                 .await?
                 else {
-                    return Ok::<Option<_>, String>(None);
+                    return Ok(None);
                 };
                 space_history_record(
                     client.clone(),
@@ -383,6 +395,8 @@ fn apply_space_from_server<M: DocModel>(
                 Ok(Some(outcome)) => {
                     reply.ok(doc_edit::edited_receipt::<M>(
                         &outcome.file,
+                        &outcome.baseline,
+                        &outcome.after,
                         M::ops_count(&ops),
                         &outcome.summary,
                         &outcome.patch,
@@ -403,8 +417,9 @@ fn apply_space_from_server<M: DocModel>(
                     Message::AiDocDone(gen)
                 }
                 Err(e) => {
-                    reply.err(doc_edit::write_failed(&e));
-                    Message::AiDocFailed(gen, e)
+                    let text = doc_edit::edit_failure::<M>(e);
+                    reply.err(text.clone());
+                    Message::AiDocFailed(gen, text)
                 }
             }
         },

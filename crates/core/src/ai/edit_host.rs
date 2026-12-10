@@ -40,13 +40,27 @@ pub enum NoteOp {
     Replace { find: String, replace: String, all: bool },
 }
 
-/// 表格编辑操作（行 / 字段按稳定 id 定位；一次调用 = 一个补丁）。
+/// 新行的插入位置（缺省追加末尾）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RowPlacement {
+    /// 追加到末尾。
+    End,
+    /// 插到该行之后（行 id）。
+    After(String),
+    /// 插到第 N 行之前（1 起；超出末行即追加）。
+    At(usize),
+}
+
+/// 表格编辑操作（行 / 字段按稳定 id 定位，字段也可按名称；一次调用 = 一个补丁）。
 #[derive(Debug, Clone, PartialEq)]
 pub enum TableOp {
     /// 写单元格（value 形态随字段类型；null = 清空）。
     SetCell { row_id: String, field_id: String, value: serde_json::Value },
-    /// 新增行（cells 按字段 id 给初值；缺省 = 空行）。
-    AddRow { cells: Vec<(String, serde_json::Value)> },
+    /// 新增行（cells 按字段 id / 名称给初值；缺省 = 空行；可指定插入位置）。
+    AddRow { cells: Vec<(String, serde_json::Value)>, placement: RowPlacement },
+    /// 矩阵写入：从第 `start` 行（1 起）逐行写；该位置已有行只覆盖给定字段（未给的保持不变），
+    /// 超出末行即追加新行。
+    FillRows { start: usize, rows: Vec<Vec<(String, serde_json::Value)>> },
     /// 删除行（稳定 id）。
     DeleteRows { row_ids: Vec<String> },
 }

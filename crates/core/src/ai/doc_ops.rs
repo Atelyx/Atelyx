@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use crate::ai::edit_host::{CanvasOp, TableOp};
+use crate::ai::edit_host::{CanvasOp, RowPlacement, TableOp};
 use crate::table_ops;
 use crate::vault::{CanvasFile, CanvasFileEdge, CanvasFileNode, TableField, TableFile, TableRow};
 
@@ -16,7 +16,8 @@ const DEFAULT_CARD_W: f64 = 360.0;
 const TITLE_MAX_CHARS: usize = 16;
 
 /// 应用一批表格操作，返回受影响的行 id（新增 / 修改 / 删除各记一次）。
-/// 任一项失败即返回可读错误；调用方在克隆上应用，失败丢弃（不产生部分写入）。
+/// 字段按 id 或名称定位、行按 id 或位置定位；任一项失败即返回可读错误；
+/// 调用方在克隆上应用，失败丢弃（不产生部分写入）。
 pub fn apply_table_ops(table: &mut TableFile, ops: &[TableOp]) -> Result<Vec<String>, String> {
     if ops.is_empty() {
         return Err("ops 不能为空".to_string());
@@ -26,41 +27,60 @@ pub fn apply_table_ops(table: &mut TableFile, ops: &[TableOp]) -> Result<Vec<Str
         let at = i + 1;
         match op {
             TableOp::SetCell { row_id, field_id, value } => {
-                let field = table
-                    .fields
-                    .iter()
-                    .find(|f| &f.id == field_id)
-                    .ok_or_else(|| format!("第 {at} 项操作：字段 id 不存在：{field_id}（先用 table_read 查看字段）"))?;
-                let next = coerce_cell_value(field, value).map_err(|e| format!("第 {at} 项操作：{e}"))?;
+                let field = table_ops::find_field(&table.fields, field_id)
+                    .map_err(|e| format!("第 {at} 项操作：{e}"))?
+                    .clone();
+                let next = coerce_cell_value(&field, value).map_err(|e| format!("第 {at} 项操作：{e}"))?;
                 let row = table
                     .rows
                     .iter_mut()
                     .find(|r| &r.id == row_id)
                     .ok_or_else(|| format!("第 {at} 项操作：行 id 不存在：{row_id}（先用 table_read 查看行）"))?;
-                table_ops::set_cell_value(row, field_id, next);
+                table_ops::set_cell_value(row, &field.id, next);
                 push_once(&mut touched, row_id);
             }
-            TableOp::AddRow { cells } => {
-                let mut row = TableRow {
-                    id: nanoid::nanoid!(),
-                    values: Default::default(),
-                    height: None,
-                    styles: None,
-                    ai: None,
-                };
-                for (field_id, value) in cells {
-                    let field = table
-                        .fields
-                        .iter()
-                        .find(|f| &f.id == field_id)
-                        .ok_or_else(|| format!("第 {at} 项操作：字段 id 不存在：{field_id}"))?;
-                    let next = coerce_cell_value(field, value).map_err(|e| format!("第 {at} 项操作：{e}"))?;
-                    if let Some(v) = next {
-                        row.values.insert(field_id.clone(), v);
+            TableOp::AddRow { cells, placement } => {
+                let row = new_row(&table.fields, cells).map_err(|e| format!("第 {at} 项操作：{e}"))?;
+                let index = insert_index(table, placement).map_err(|e| format!("第 {at} 项操作：{e}"))?;
+                touched.push(row.id.clone());
+                table.rows.insert(index, row);
+            }
+            TableOp::FillRows { start, rows } => {
+                if rows.is_empty() {
+                    return Err(format!("第 {at} 项操作：rows 不能为空"));
+                }
+                // 起点最远只能接在末行之后：中间留空会让「第几行」与内容错位
+                if start.saturating_sub(1) > table.rows.len() {
+                    return Err(format!(
+                        "第 {at} 项操作：startRow={start} 超出末行（表里 {} 行，最远从 {} 起）",
+                        table.rows.len(),
+                        table.rows.len() + 1
+                    ));
+                }
+                for (k, cells) in rows.iter().enumerate() {
+                    let values = cell_writes(&table.fields, cells)
+                        .map_err(|e| format!("第 {at} 项操作（第 {} 行）：{e}", k + 1))?;
+                    let target = start.saturating_sub(1) + k;
+                    match table.rows.get_mut(target) {
+                        Some(row) => {
+                            for (field_id, value) in values {
+                                table_ops::set_cell_value(row, &field_id, value);
+                            }
+                            let id = row.id.clone();
+                            push_once(&mut touched, &id);
+                        }
+                        None => {
+                            let mut row = new_row_empty();
+                            for (field_id, value) in values {
+                                if let Some(value) = value {
+                                    row.values.insert(field_id, value);
+                                }
+                            }
+                            touched.push(row.id.clone());
+                            table.rows.push(row);
+                        }
                     }
                 }
-                touched.push(row.id.clone());
-                table.rows.push(row);
             }
             TableOp::DeleteRows { row_ids } => {
                 if row_ids.is_empty() {
@@ -88,6 +108,54 @@ pub fn apply_table_ops(table: &mut TableFile, ops: &[TableOp]) -> Result<Vec<Str
     Ok(touched)
 }
 
+/// 插入位置 → 数组下标：缺省末尾；`after` 的行必须存在；位置按 1 起、越界即追加。
+fn insert_index(table: &TableFile, placement: &RowPlacement) -> Result<usize, String> {
+    match placement {
+        RowPlacement::End => Ok(table.rows.len()),
+        RowPlacement::After(row_id) => table
+            .rows
+            .iter()
+            .position(|r| &r.id == row_id)
+            .map(|pos| pos + 1)
+            .ok_or_else(|| format!("行 id 不存在：{row_id}（先用 table_read 查看行）")),
+        RowPlacement::At(index) => Ok((*index).clamp(1, table.rows.len() + 1) - 1),
+    }
+}
+
+fn new_row_empty() -> TableRow {
+    TableRow {
+        id: nanoid::nanoid!(),
+        values: Default::default(),
+        height: None,
+        styles: None,
+        ai: None,
+    }
+}
+
+/// 新建行：给定单元格按字段类型校验后落值（null = 该格保持为空）。
+fn new_row(fields: &[TableField], cells: &[(String, serde_json::Value)]) -> Result<TableRow, String> {
+    let mut row = new_row_empty();
+    for (field_id, value) in cell_writes(fields, cells)? {
+        if let Some(value) = value {
+            row.values.insert(field_id, value);
+        }
+    }
+    Ok(row)
+}
+
+/// 操作里的单元格 → (字段 id, 磁盘值)：字段按 id / 名称定位，值按字段类型校验。
+fn cell_writes(
+    fields: &[TableField],
+    cells: &[(String, serde_json::Value)],
+) -> Result<Vec<(String, Option<serde_json::Value>)>, String> {
+    let mut out = Vec::with_capacity(cells.len());
+    for (key, value) in cells {
+        let field = table_ops::find_field(fields, key)?;
+        out.push((field.id.clone(), coerce_cell_value(field, value)?));
+    }
+    Ok(out)
+}
+
 /// 工具值 → 磁盘值形态（null / 空文本 = 清空）；按字段类型校验，越界给可读原因。
 fn coerce_cell_value(field: &TableField, value: &Value) -> Result<Option<Value>, String> {
     // AI 字段先拒：null 也属写入（清空），不能走「null = 清空」的通用捷径
@@ -105,27 +173,37 @@ fn coerce_cell_value(field: &TableField, value: &Value) -> Result<Option<Value>,
         "number" | "duration" => {
             let number = match value {
                 Value::Number(_) => value.as_f64(),
+                // 时长另认 `5s` / `0:05`；纯数字字段保持严格拒收非数字
+                Value::String(s) if field.field_type == "duration" => parse_duration_text(s),
                 Value::String(s) => s.trim().parse::<f64>().ok(),
                 _ => None,
             }
             .filter(|n| n.is_finite());
             number
                 .map(|n| Some(table_ops::number_value(n)))
-                .ok_or_else(|| format!("字段「{}」需要数字", field.name))
+                .ok_or_else(|| {
+                    if field.field_type == "duration" {
+                        format!("字段「{}」需要数字（秒），可写 5、5.5、0:05", field.name)
+                    } else {
+                        format!("字段「{}」需要数字", field.name)
+                    }
+                })
         }
         "singleSelect" => {
             let option = value
                 .as_str()
-                .ok_or_else(|| format!("字段「{}」需要文本选项", field.name))?;
-            let known = field
+                .ok_or_else(|| format!("字段「{}」需要文本选项", field.name))?
+                .trim();
+            // 尾随空格不该算「非法选项」：按去空格后的文本对齐，落盘仍用字段里登记的写法
+            let hit = field
                 .options
                 .as_ref()
-                .is_some_and(|options| options.iter().any(|o| o == option));
-            if !known {
+                .and_then(|options| options.iter().find(|o| o.trim() == option));
+            let Some(hit) = hit else {
                 let options = field.options.as_deref().unwrap_or(&[]).join("、");
                 return Err(format!("字段「{}」的可选值：{options}（要给新选项请先在表格里添加）", field.name));
-            }
-            Ok(Some(Value::String(option.to_string())))
+            };
+            Ok(Some(Value::String(hit.clone())))
         }
         _ => {
             let text = value
@@ -134,6 +212,25 @@ fn coerce_cell_value(field: &TableField, value: &Value) -> Result<Option<Value>,
             Ok((!text.is_empty()).then(|| Value::String(text.to_string())))
         }
     }
+}
+
+/// 时长文本：`5` / `5.5` / `5s` / `0:05`（分:秒）→ 秒。
+fn parse_duration_text(text: &str) -> Option<f64> {
+    let mut text = text.trim();
+    if let Some(stripped) = text.strip_suffix('s').or_else(|| text.strip_suffix('S')) {
+        text = stripped.trim();
+    }
+    if let Some((minutes, seconds)) = text.split_once(':') {
+        let minutes: f64 = minutes.trim().parse().ok()?;
+        let seconds: f64 = seconds.trim().parse().ok()?;
+        // 分:秒口径：负值不认，秒必须小于 60
+        if minutes < 0.0 || !(0.0..60.0).contains(&seconds) {
+            return None;
+        }
+        return Some(minutes * 60.0 + seconds);
+    }
+    // 负时长没有意义：同样按「不是数字」拒收
+    text.parse::<f64>().ok().filter(|n| *n >= 0.0)
 }
 
 /// 应用一批画布操作，返回新增 / 修改的节点与连线 id。
@@ -364,7 +461,10 @@ mod tests {
         let ops = vec![
             TableOp::SetCell { row_id: "r1".into(), field_id: "f1".into(), value: json!("写文档") },
             TableOp::SetCell { row_id: "r1".into(), field_id: "f3".into(), value: json!(2.5) },
-            TableOp::AddRow { cells: vec![("f2".into(), json!("完成"))] },
+            TableOp::AddRow {
+                cells: vec![("f2".into(), json!("完成"))],
+                placement: RowPlacement::End,
+            },
         ];
         let touched = apply_table_ops(&mut t, &ops).unwrap();
         assert_eq!(t.rows[0].values["f1"], json!("写文档"));
@@ -380,12 +480,131 @@ mod tests {
         assert!(err.contains("不存在"), "{err}");
     }
 
+    /// 行序是分镜表的生命线：按 after / index 插入必须落到指定位置，且越界不报错只追加。
+    #[test]
+    fn add_row_inserts_at_requested_position() {
+        let mut t = table();
+        t.rows = ["a", "b", "c"]
+            .iter()
+            .map(|id| TableRow { id: (*id).into(), values: Default::default(), height: None, styles: None, ai: None })
+            .collect();
+        let ids = apply_table_ops(
+            &mut t,
+            &[TableOp::AddRow { cells: vec![], placement: RowPlacement::After("a".into()) }],
+        )
+        .unwrap();
+        assert_eq!(t.rows[1].id, ids[0], "after 插到目标行之后");
+        apply_table_ops(
+            &mut t,
+            &[TableOp::AddRow { cells: vec![], placement: RowPlacement::At(1) }],
+        )
+        .unwrap();
+        assert_eq!(t.rows.len(), 5);
+        assert!(t.rows[0].values.is_empty(), "index 按 1 起插到表首之前");
+        // 越界 = 追加；after 指向不存在的行 = 整批报错
+        let before = t.rows.len();
+        apply_table_ops(
+            &mut t,
+            &[TableOp::AddRow { cells: vec![], placement: RowPlacement::At(99) }],
+        )
+        .unwrap();
+        assert_eq!(t.rows.len(), before + 1);
+        let err = apply_table_ops(
+            &mut t,
+            &[TableOp::AddRow { cells: vec![], placement: RowPlacement::After("nope".into()) }],
+        )
+        .unwrap_err();
+        assert!(err.contains("行 id 不存在"), "{err}");
+    }
+
+    /// 矩阵写入：已有行只覆盖给定字段（其余不动），超出末行即补新行；一次调用只产生一条补丁口径。
+    #[test]
+    fn fill_rows_overwrites_existing_and_appends_new() {
+        let mut t = table();
+        t.rows = ["a", "b"]
+            .iter()
+            .map(|id| TableRow { id: (*id).into(), values: Default::default(), height: None, styles: None, ai: None })
+            .collect();
+        t.rows[1].values.insert("f1".into(), json!("原有"));
+        let touched = apply_table_ops(
+            &mut t,
+            &[TableOp::FillRows {
+                start: 1,
+                rows: vec![
+                    vec![("名称".into(), json!("第一镜")), ("状态".into(), json!("完成"))],
+                    vec![("工时".into(), json!("5"))],
+                    vec![("名称".into(), json!("第三镜"))],
+                ],
+            }],
+        )
+        .unwrap();
+        assert_eq!(t.rows.len(), 3, "两条已有行 + 一条新增");
+        assert_eq!(t.rows[0].values["f1"], json!("第一镜"));
+        assert_eq!(t.rows[1].values["f1"], json!("原有"), "未给的字段保持不动");
+        assert_eq!(t.rows[1].values["f3"], json!(5), "数字文本按数字落盘");
+        assert_eq!(t.rows[2].values["f1"], json!("第三镜"));
+        assert_eq!(touched.len(), 3);
+        // 起点越过末行一格以上 = 报错（不把内容静默前移）
+        let err = apply_table_ops(
+            &mut t,
+            &[TableOp::FillRows { start: 6, rows: vec![vec![("名称".into(), json!("错位"))]] }],
+        )
+        .unwrap_err();
+        assert!(err.contains("超出末行"), "{err}");
+        // 从中间起写：位置按 startRow 对齐
+        apply_table_ops(
+            &mut t,
+            &[TableOp::FillRows { start: 2, rows: vec![vec![("名称".into(), json!("改第二行"))]] }],
+        )
+        .unwrap();
+        assert_eq!(t.rows[0].values["f1"], json!("第一镜"));
+        assert_eq!(t.rows[1].values["f1"], json!("改第二行"));
+        assert_eq!(t.rows[2].values["f1"], json!("第三镜"));
+    }
+
+    /// 字段名可直接当 key；选项尾随空格不算非法值；未知字段给出可选名清单。
+    #[test]
+    fn field_names_resolve_and_hints_are_actionable() {
+        let mut t = table();
+        apply_table_ops(
+            &mut t,
+            &[TableOp::SetCell { row_id: "r1".into(), field_id: "状态".into(), value: json!(" 完成 ") }],
+        )
+        .unwrap();
+        assert_eq!(t.rows[0].values["f2"], json!("完成"), "落盘用字段里登记的写法");
+        let err = apply_table_ops(
+            &mut t,
+            &[TableOp::SetCell { row_id: "r1".into(), field_id: "时长".into(), value: json!(1) }],
+        )
+        .unwrap_err();
+        assert!(err.contains("字段不存在：时长") && err.contains("名称、状态、工时"), "{err}");
+    }
+
+    /// 时长文本按秒归一化；纯数字字段不吃这些写法（宁可拒收也不猜单位）。
+    #[test]
+    fn duration_text_parses_to_seconds() {
+        assert_eq!(parse_duration_text("5"), Some(5.0));
+        assert_eq!(parse_duration_text("5.5s"), Some(5.5));
+        assert_eq!(parse_duration_text("0:05"), Some(5.0));
+        assert_eq!(parse_duration_text("1:02.5"), Some(62.5));
+        assert_eq!(parse_duration_text("0:75"), None, "秒必须小于 60");
+        assert_eq!(parse_duration_text("-1"), None);
+        assert_eq!(parse_duration_text("abc"), None);
+        let mut t = table();
+        let err = apply_table_ops(
+            &mut t,
+            &[TableOp::SetCell { row_id: "r1".into(), field_id: "f3".into(), value: json!("0:05") }],
+        )
+        .unwrap_err();
+        assert!(err.contains("需要数字"), "{err}");
+    }
+
     #[test]
     fn table_ops_reject_bad_ids_and_values() {
         let mut t = table();
         for (op, want) in [
             (TableOp::SetCell { row_id: "nope".into(), field_id: "f1".into(), value: json!("x") }, "行 id 不存在"),
-            (TableOp::SetCell { row_id: "r1".into(), field_id: "nope".into(), value: json!("x") }, "字段 id 不存在"),
+            (TableOp::SetCell { row_id: "r1".into(), field_id: "nope".into(), value: json!("x") }, "字段不存在"),
             (TableOp::SetCell { row_id: "r1".into(), field_id: "f3".into(), value: json!("abc") }, "需要数字"),
             (TableOp::SetCell { row_id: "r1".into(), field_id: "f2".into(), value: json!("未定义") }, "可选值"),
         ] {

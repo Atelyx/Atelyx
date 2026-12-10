@@ -315,13 +315,29 @@ fn table_tools() -> Vec<ToolDef> {
             name: "table_read",
             label: "读取表格",
             icon: "table",
-            description: "读取表格（.atb）的表头与行：字段 id / 名称 / 类型、每行 id 与各字段值；分页缺省 50 行、最多 200 行。编辑前先用它取行 id 与字段 id。",
+            description: "读取表格（.atb）：字段名 / 类型 / 选项与每行 id 及各字段值（行内按字段名取值）；fields 只取指定列，aggregate.sum 直接给全表合计；分页缺省 50 行、最多 200 行。编辑前先用它取行 id 与字段名。",
             parameters: json!({
                 "type": "object",
                 "properties": {
                     "path": { "type": "string", "description": "仓库相对路径（.atb）" },
                     "offset": { "type": "integer", "description": "起始行（1 起，缺省 1）" },
-                    "limit": { "type": "integer", "description": "行数（缺省 50，上限 200）" }
+                    "limit": { "type": "integer", "description": "行数（缺省 50，上限 200）" },
+                    "fields": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "只返回这些列（字段名或 id）；不给 = 全部列"
+                    },
+                    "aggregate": {
+                        "type": "object",
+                        "properties": {
+                            "sum": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "要合计的数字 / 时长字段（字段名或 id）"
+                            }
+                        },
+                        "description": "全表合计（不受分页影响）"
+                    }
                 },
                 "required": ["path"]
             }),
@@ -333,7 +349,7 @@ fn table_tools() -> Vec<ToolDef> {
             name: "table_edit",
             label: "编辑表格",
             icon: "pencil",
-            description: "编辑表格（.atb）：一次提交一批 ops，整批落成一个补丁（任一失败整批不生效）；文件不存在时按给定路径新建（标题取文件名）。",
+            description: "编辑表格（.atb）：一次提交一批 ops，整批落成一个补丁；任一失败整批不生效（回执会说明未写入与当前行数），成功回执列出逐格改动。字段按名称或 id 定位；新行可指定插入位置（after / index）；fill 按行矩阵批量写入；文件不存在时按给定路径新建（标题取文件名）。",
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -344,11 +360,19 @@ fn table_tools() -> Vec<ToolDef> {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "op": { "type": "string", "enum": ["set_cell", "add_row", "delete_rows"], "description": "操作类型" },
+                                "op": { "type": "string", "enum": ["set_cell", "add_row", "fill", "delete_rows"], "description": "操作类型" },
                                 "rowId": { "type": "string", "description": "set_cell：行 id" },
-                                "fieldId": { "type": "string", "description": "set_cell：字段 id" },
+                                "fieldId": { "type": "string", "description": "set_cell：字段名或 id" },
                                 "value": { "description": "set_cell：值（文本 / 数字 / 单选项；null 清空；AI 字段不可写）" },
-                                "cells": { "type": "object", "description": "add_row：字段 id → 值" },
+                                "cells": { "type": "object", "description": "add_row：字段名或 id → 值" },
+                                "after": { "type": "string", "description": "add_row：插到该行 id 之后（缺省追加末尾）" },
+                                "index": { "type": "integer", "description": "add_row：插到第 N 行之前（1 起；超出末行即追加）" },
+                                "startRow": { "type": "integer", "description": "fill：起始行（1 起，缺省 1）" },
+                                "rows": {
+                                    "type": "array",
+                                    "description": "fill：按行的对象数组（字段名或 id → 值）；该位置已有行只覆盖给定字段，超出末行即追加",
+                                    "items": { "type": "object" }
+                                },
                                 "rowIds": { "type": "array", "items": { "type": "string" }, "description": "delete_rows：行 id 列表" }
                             },
                             "required": ["op"]
@@ -1331,13 +1355,22 @@ async fn table_read(ctx: &ToolCtx, args: &Value) -> ToolResult {
         return e;
     }
     match read_table_model(ctx, &rel).await {
-        Ok(table) => ToolResult::ok(render_table(&table, args, &rel)),
+        Ok(table) => match render_table(&table, args, &rel) {
+            Ok(text) => ToolResult::ok(text),
+            Err(e) => ToolResult::err(e),
+        },
         Err(e) => ToolResult::err(format!("表格不存在或不可读：{rel}（{e}）")),
     }
 }
 
-/// 表格结果文本：字段（id / 名称 / 类型）、行（id + 按字段 id 的值）、总行数与续读位。
-fn render_table(table: &vault::TableFile, args: &Value, rel: &str) -> String {
+/// 表格结果文本：字段（名称 / 类型 / 选项）、行（id + 按字段名取的值）、合计、总行数与续读位。
+fn render_table(table: &vault::TableFile, args: &Value, rel: &str) -> Result<String, String> {
+    let keys = column_keys(table);
+    let picked = pick_fields(table, args)?;
+    let columns: Vec<&vault::TableField> = match &picked {
+        Some(fields) => fields.clone(),
+        None => table.fields.iter().collect(),
+    };
     let offset = args
         .get("offset")
         .and_then(Value::as_u64)
@@ -1358,11 +1391,19 @@ fn render_table(table: &vault::TableFile, args: &Value, rel: &str) -> String {
     if table.fields.is_empty() {
         out.push_str("字段：（无，表格没有列）\n");
     } else {
-        out.push_str("字段：\n");
-        for f in &table.fields {
+        if picked.is_some() {
+            out.push_str(&format!(
+                "字段（只显示 {} / {} 列）：\n",
+                columns.len(),
+                table.fields.len()
+            ));
+        } else {
+            out.push_str("字段：\n");
+        }
+        for f in &columns {
             // AI 字段的值由模型生成、工具不可写：表头行直接标出来，避免模型先撞一次失败调用
             if f.field_type == crate::table_ai::FIELD_TYPE {
-                out.push_str(&format!("- {} {}（ai：由模型生成，工具只读）\n", f.id, f.name));
+                out.push_str(&format!("- {}（ai：由模型生成，工具只读）\n", keys[&f.id]));
                 continue;
             }
             let options = f
@@ -1371,18 +1412,21 @@ fn render_table(table: &vault::TableFile, args: &Value, rel: &str) -> String {
                 .filter(|o| !o.is_empty())
                 .map(|o| format!("：{}", o.join(" / ")))
                 .unwrap_or_default();
-            out.push_str(&format!("- {} {}（{}{options}）\n", f.id, f.name, f.field_type));
+            out.push_str(&format!("- {}（{}{options}）\n", keys[&f.id], f.field_type));
         }
+    }
+    if let Some(sum) = render_sum(table, args, &keys)? {
+        out.push_str(&sum);
     }
     let total = table.rows.len();
     if total == 0 {
         out.push_str("行：（无）");
-        return out;
+        return Ok(out);
     }
     let start = offset.min(total);
     if start >= total {
         out.push_str(&format!("（共 {total} 行，offset 超出范围：从 1 起）"));
-        return out;
+        return Ok(out);
     }
     let end = (start + limit).min(total);
     out.push_str(&format!("行 {}-{}/共 {total}：\n", start + 1, end));
@@ -1390,8 +1434,8 @@ fn render_table(table: &vault::TableFile, args: &Value, rel: &str) -> String {
     let mut chars = out.chars().count();
     for (idx, row) in table.rows[start..end].iter().enumerate() {
         let mut line = format!("- {}", row.id);
-        for f in &table.fields {
-            line.push_str(&format!(" | {}={}", f.id, cell_text(row.values.get(&f.id))));
+        for f in &columns {
+            line.push_str(&format!(" | {}={}", keys[&f.id], cell_text(row.values.get(&f.id))));
         }
         chars += line.chars().count() + 1;
         out.push_str(&line);
@@ -1409,7 +1453,77 @@ fn render_table(table: &vault::TableFile, args: &Value, rel: &str) -> String {
         out.push_str("（已到末行）");
     }
     out.push_str(&format!("\n文件：{rel}"));
-    out
+    Ok(out)
+}
+
+/// 行里的列名：字段名全表唯一时直接用名称，重名才退化成「名称[id]」（模型不必记 id）。
+fn column_keys(table: &vault::TableFile) -> std::collections::HashMap<String, String> {
+    table
+        .fields
+        .iter()
+        .map(|f| {
+            let duplicated = table.fields.iter().filter(|o| o.name == f.name).count() > 1;
+            let key = if duplicated {
+                format!("{}[{}]", f.name, f.id)
+            } else {
+                f.name.clone()
+            };
+            (f.id.clone(), key)
+        })
+        .collect()
+}
+
+/// `fields` 过滤：按字段名 / id 取列（保持请求顺序、去重）；不给或空数组 = 全部列。
+fn pick_fields<'a>(
+    table: &'a vault::TableFile,
+    args: &Value,
+) -> Result<Option<Vec<&'a vault::TableField>>, String> {
+    let Some(value) = args.get("fields") else {
+        return Ok(None);
+    };
+    let names = value.as_array().ok_or("fields 需要字段名数组")?;
+    if names.is_empty() {
+        return Ok(None);
+    }
+    let mut out: Vec<&vault::TableField> = Vec::new();
+    for name in names {
+        let key = name.as_str().ok_or("fields 需要字段名数组")?;
+        let field = crate::table_ops::find_field(&table.fields, key)?;
+        if !out.iter().any(|f| f.id == field.id) {
+            out.push(field);
+        }
+    }
+    Ok(Some(out))
+}
+
+/// `aggregate.sum` 的全表合计（只认数字 / 时长字段；不受分页影响）。
+fn render_sum(
+    table: &vault::TableFile,
+    args: &Value,
+    keys: &std::collections::HashMap<String, String>,
+) -> Result<Option<String>, String> {
+    let Some(list) = args.get("aggregate").and_then(|a| a.get("sum")) else {
+        return Ok(None);
+    };
+    let list = list.as_array().ok_or("aggregate.sum 需要字段名数组")?;
+    if list.is_empty() {
+        return Ok(None);
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for name in list {
+        let key = name.as_str().ok_or("aggregate.sum 需要字段名数组")?;
+        let field = crate::table_ops::find_field(&table.fields, key)?;
+        if !matches!(field.field_type.as_str(), "number" | "duration") {
+            return Err(format!("字段「{}」不是数字 / 时长，不能求和", field.name));
+        }
+        let total: f64 = table
+            .rows
+            .iter()
+            .filter_map(|r| r.values.get(&field.id).and_then(Value::as_f64))
+            .sum();
+        parts.push(format!("{}={}", keys[&field.id], crate::table_ops::number_text(total)));
+    }
+    Ok(Some(format!("合计：{}\n", parts.join(" · "))))
 }
 
 /// 单元格值 → 单行文本（图片按占位、字符串带引号便于区分空值）。
@@ -1588,7 +1702,7 @@ async fn table_edit(ctx: &ToolCtx, args: &Value) -> ToolResult {
     };
     let mut next = base.clone();
     if let Err(e) = crate::ai::doc_ops::apply_table_ops(&mut next, &ops) {
-        return ToolResult::err(e);
+        return ToolResult::err(crate::ai::doc_edit::not_applied(Some(&base), &e));
     }
     let Some(patch) = vault::compute_table_patch(&base, &next) else {
         return ToolResult::ok(crate::ai::doc_edit::unchanged_receipt::<vault::TableFile>(&rel));
@@ -1599,7 +1713,14 @@ async fn table_edit(ctx: &ToolCtx, args: &Value) -> ToolResult {
         &base_json(&base),
         &base_json(&next),
     );
-    let receipt = crate::ai::doc_edit::edited_receipt::<vault::TableFile>(&rel, ops.len(), &summary, &patch);
+    let receipt = crate::ai::doc_edit::edited_receipt::<vault::TableFile>(
+        &rel,
+        &base,
+        &next,
+        ops.len(),
+        &summary,
+        &patch,
+    );
     match &ctx.repo {
         RepoAccess::Local { root, queue } => {
             // 写盘队列内重读磁盘并按 id 合并补丁：与宿主保存链同一口径，不整份覆盖他方改动
@@ -1635,12 +1756,14 @@ async fn table_edit(ctx: &ToolCtx, args: &Value) -> ToolResult {
                 // 回执必须按服务端实际补丁生成：本地模型的新行 id 在服务端不存在
                 Ok(Some(outcome)) => ToolResult::ok(crate::ai::doc_edit::edited_receipt::<vault::TableFile>(
                     &rel,
+                    &outcome.baseline,
+                    &outcome.after,
                     ops.len(),
                     &outcome.summary,
                     &outcome.patch,
                 )),
                 Ok(None) => ToolResult::ok(crate::ai::doc_edit::unchanged_receipt::<vault::TableFile>(&rel)),
-                Err(e) => ToolResult::err(crate::ai::doc_edit::write_failed(&e)),
+                Err(e) => ToolResult::err(crate::ai::doc_edit::edit_failure::<vault::TableFile>(e)),
             }
         }
     }
@@ -1669,7 +1792,7 @@ async fn canvas_edit(ctx: &ToolCtx, args: &Value) -> ToolResult {
     };
     let mut next = base.clone();
     if let Err(e) = crate::ai::doc_ops::apply_canvas_ops(&mut next, &ops) {
-        return ToolResult::err(e);
+        return ToolResult::err(crate::ai::doc_edit::not_applied(Some(&base), &e));
     }
     let Some(patch) = vault::compute_canvas_patch(&base, &next) else {
         return ToolResult::ok(crate::ai::doc_edit::unchanged_receipt::<vault::CanvasFile>(&rel));
@@ -1680,7 +1803,14 @@ async fn canvas_edit(ctx: &ToolCtx, args: &Value) -> ToolResult {
         &base_json(&base),
         &base_json(&next),
     );
-    let receipt = crate::ai::doc_edit::edited_receipt::<vault::CanvasFile>(&rel, ops.len(), &summary, &patch);
+    let receipt = crate::ai::doc_edit::edited_receipt::<vault::CanvasFile>(
+        &rel,
+        &base,
+        &next,
+        ops.len(),
+        &summary,
+        &patch,
+    );
     match &ctx.repo {
         RepoAccess::Local { root, queue } => {
             // 写盘队列内重读磁盘并按 id 合并补丁：与宿主保存链同一口径，不整份覆盖他方改动
@@ -1716,12 +1846,14 @@ async fn canvas_edit(ctx: &ToolCtx, args: &Value) -> ToolResult {
                 // 回执必须按服务端实际补丁生成：本地模型的新节点 id 在服务端不存在
                 Ok(Some(outcome)) => ToolResult::ok(crate::ai::doc_edit::edited_receipt::<vault::CanvasFile>(
                     &rel,
+                    &outcome.baseline,
+                    &outcome.after,
                     ops.len(),
                     &outcome.summary,
                     &outcome.patch,
                 )),
                 Ok(None) => ToolResult::ok(crate::ai::doc_edit::unchanged_receipt::<vault::CanvasFile>(&rel)),
-                Err(e) => ToolResult::err(crate::ai::doc_edit::write_failed(&e)),
+                Err(e) => ToolResult::err(crate::ai::doc_edit::edit_failure::<vault::CanvasFile>(e)),
             }
         }
     }
@@ -1764,14 +1896,29 @@ fn parse_table_ops(args: &Value) -> Result<Vec<crate::ai::edit_host::TableOp>, S
                 ops.push(TableOp::SetCell { row_id, field_id, value });
             }
             "add_row" => {
-                let cells = match item.get("cells") {
-                    None | Some(Value::Null) => Vec::new(),
-                    Some(Value::Object(map)) => {
-                        map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
-                    }
-                    Some(_) => return Err(format!("第 {at} 项操作：cells 需要对象（字段 id → 值）")),
-                };
-                ops.push(TableOp::AddRow { cells });
+                let cells = cells_object(item, "cells", at)?;
+                ops.push(TableOp::AddRow { cells, placement: placement_of(item, at)? });
+            }
+            "fill" => {
+                let start = item.get("startRow").and_then(Value::as_u64).unwrap_or(1) as usize;
+                let rows = item
+                    .get("rows")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| format!("第 {at} 项操作缺少 rows（按行给对象数组）"))?
+                    .iter()
+                    .enumerate()
+                    .map(|(k, row)| {
+                        row.as_object()
+                            .map(|obj| obj.iter().map(|(f, v)| (f.clone(), v.clone())).collect())
+                            .ok_or_else(|| {
+                                format!("第 {at} 项操作：rows 第 {} 项需要对象（字段 → 值）", k + 1)
+                            })
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                if rows.is_empty() {
+                    return Err(format!("第 {at} 项操作：rows 不能为空"));
+                }
+                ops.push(TableOp::FillRows { start, rows });
             }
             "delete_rows" => {
                 let row_ids = strings_of(item.get("rowIds"))
@@ -1783,12 +1930,37 @@ fn parse_table_ops(args: &Value) -> Result<Vec<crate::ai::edit_host::TableOp>, S
             }
             other => {
                 return Err(format!(
-                    "第 {at} 项操作：未知操作 {other}（set_cell / add_row / delete_rows）"
+                    "第 {at} 项操作：未知操作 {other}（set_cell / add_row / fill / delete_rows）"
                 ));
             }
         }
     }
     Ok(ops)
+}
+
+/// `add_row` 的插入位置：`after` 与 `index` 只能给一个，都不给 = 追加末尾。
+fn placement_of(
+    item: &Value,
+    at: usize,
+) -> Result<crate::ai::edit_host::RowPlacement, String> {
+    use crate::ai::edit_host::RowPlacement;
+    let after = item.get("after").and_then(Value::as_str).filter(|s| !s.is_empty());
+    let index = item.get("index").and_then(Value::as_u64);
+    match (after, index) {
+        (Some(_), Some(_)) => Err(format!("第 {at} 项操作：after 与 index 只能给一个")),
+        (Some(row_id), None) => Ok(RowPlacement::After(row_id.to_string())),
+        (None, Some(index)) => Ok(RowPlacement::At(index as usize)),
+        (None, None) => Ok(RowPlacement::End),
+    }
+}
+
+/// 单元格对象（字段名 / id → 值）：缺省或 null = 空；非对象即报错。
+fn cells_object(item: &Value, key: &str, at: usize) -> Result<Vec<(String, Value)>, String> {
+    match item.get(key) {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Object(map)) => Ok(map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()),
+        Some(_) => Err(format!("第 {at} 项操作：{key} 需要对象（字段名或 id → 值）")),
+    }
 }
 
 /// 画布 ops 参数解析（口径同 parse_table_ops）。
@@ -2471,32 +2643,33 @@ mod tests {
         .unwrap();
         let r = execute(&ctx, "table_read", json!({ "path": "表.atb" })).await;
         assert!(!r.is_error, "{}", r.text);
-        assert!(r.text.contains("f1 名称（text）"), "{}", r.text);
-        assert!(r.text.contains("f2 状态（singleSelect：待办 / 完成）"), "{}", r.text);
-        assert!(r.text.contains("r1 | f1=null | f2=null"), "{}", r.text);
+        assert!(r.text.contains("名称（text）"), "{}", r.text);
+        assert!(r.text.contains("状态（singleSelect：待办 / 完成）"), "{}", r.text);
+        assert!(r.text.contains("r1 | 名称=null | 状态=null"), "{}", r.text);
         assert!(r.text.contains("已到末行"), "{}", r.text);
         // 编辑：写单元格 + 新增行，落盘后行数变化
         let r = execute(
             &ctx,
             "table_edit",
             json!({ "path": "表.atb", "ops": [
-                { "op": "set_cell", "rowId": "r1", "fieldId": "f1", "value": "写文档" },
-                { "op": "add_row", "cells": { "f2": "完成" } }
+                { "op": "set_cell", "rowId": "r1", "fieldId": "名称", "value": "写文档" },
+                { "op": "add_row", "cells": { "状态": "完成" } }
             ] }),
         )
         .await;
         assert!(!r.is_error, "{}", r.text);
         assert!(r.text.contains("2 项操作"), "{}", r.text);
+        assert!(r.text.contains("名称 · 第 1 行：空 → 写文档"), "{}", r.text);
         queue_of(&ctx).drain().await.unwrap();
         let saved: crate::vault::TableFile =
             serde_json::from_str(&std::fs::read_to_string(dir.join("表.atb")).unwrap()).unwrap();
         assert_eq!(saved.rows.len(), 2);
         assert_eq!(saved.rows[0].values["f1"], json!("写文档"));
         assert_eq!(saved.rows[1].values["f2"], json!("完成"));
-        // 错误路径：行 / 字段 id 不存在、类型不符、扩展名不符
+        // 错误路径：行 / 字段不存在、类型不符、扩展名不符（回执要说明未写入与当前行数）
         for (args, want) in [
             (json!({ "path": "表.atb", "ops": [{ "op": "set_cell", "rowId": "nope", "fieldId": "f1", "value": "x" }] }), "行 id 不存在"),
-            (json!({ "path": "表.atb", "ops": [{ "op": "set_cell", "rowId": "r1", "fieldId": "nope", "value": "x" }] }), "字段 id 不存在"),
+            (json!({ "path": "表.atb", "ops": [{ "op": "set_cell", "rowId": "r1", "fieldId": "nope", "value": "x" }] }), "字段不存在"),
             (json!({ "path": "表.atb", "ops": [{ "op": "set_cell", "rowId": "r1", "fieldId": "f2", "value": "未定义" }] }), "可选值"),
             (json!({ "path": "表.atb", "ops": [{ "op": "boom" }] }), "未知操作"),
             (json!({ "path": "表.atb" }), "缺少 ops"),
@@ -2505,6 +2678,13 @@ mod tests {
             let r = execute(&ctx, "table_edit", args).await;
             assert!(r.is_error && r.text.contains(want), "期望「{want}」，实际：{}", r.text);
         }
+        let r = execute(
+            &ctx,
+            "table_edit",
+            json!({ "path": "表.atb", "ops": [{ "op": "set_cell", "rowId": "r1", "fieldId": "nope", "value": "x" }] }),
+        )
+        .await;
+        assert!(r.text.contains("表格未写入（仍为 2 行）"), "{}", r.text);
         // 编辑不存在的表格 = 按路径新建（读仍然要求文件存在）
         let r = execute(&ctx, "table_edit", json!({ "path": "新表.atb", "ops": [{ "op": "add_row" }] })).await;
         assert!(!r.is_error, "{}", r.text);
@@ -2512,6 +2692,89 @@ mod tests {
         assert!(dir.join("新表.atb").is_file());
         let r = execute(&ctx, "table_read", json!({ "path": "无此表.atb" })).await;
         assert!(r.is_error && r.text.contains("不存在或不可读"), "{}", r.text);
+    }
+
+    /// 分镜式写入：只取需要的列 + 合计、按位置插行、矩阵 fill。
+    #[tokio::test]
+    async fn table_read_columns_aggregate_and_positional_writes() {
+        let dir = TempDir::new("ai-table-columns");
+        let ctx = ctx(&dir);
+        let field = |id: &str, name: &str, field_type: &str| crate::vault::TableField {
+            id: id.into(),
+            name: name.into(),
+            field_type: field_type.into(),
+            options: None,
+            width: None,
+            calc_type: None,
+            ai: None,
+        };
+        let row = |id: &str, values: Vec<(&str, Value)>| crate::vault::TableRow {
+            id: id.into(),
+            values: values.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+            height: None,
+            styles: None,
+            ai: None,
+        };
+        let table = crate::vault::TableFile {
+            schema: crate::vault::TABLE_SCHEMA.into(),
+            id: "t1".into(),
+            title: "分镜".into(),
+            fields: vec![
+                field("f1", "镜号", "number"),
+                field("f2", "台词", "text"),
+                field("f3", "时长", "duration"),
+            ],
+            rows: vec![
+                row("r1", vec![("f1", json!(1)), ("f2", json!("第一句")), ("f3", json!(4))]),
+                row("r2", vec![("f1", json!(2)), ("f2", json!("第二句")), ("f3", json!(3.5))]),
+            ],
+            created_at: 0,
+            updated_at: 0,
+        };
+        std::fs::write(dir.join("分镜.atb"), serde_json::to_string_pretty(&table).unwrap()).unwrap();
+        // 只取两列 + 求和：不再整表回读
+        let r = execute(
+            &ctx,
+            "table_read",
+            json!({ "path": "分镜.atb", "fields": ["台词", "时长"], "aggregate": { "sum": ["时长"] } }),
+        )
+        .await;
+        assert!(!r.is_error, "{}", r.text);
+        assert!(r.text.contains("只显示 2 / 3 列"), "{}", r.text);
+        assert!(r.text.contains("合计：时长=7.5"), "{}", r.text);
+        assert!(r.text.contains("台词=\"第一句\""), "{}", r.text);
+        assert!(!r.text.contains("镜号="), "{}", r.text);
+        // 未知列 / 非数字求和：给可读错误，不静默忽略
+        let r = execute(&ctx, "table_read", json!({ "path": "分镜.atb", "fields": ["镜头"] })).await;
+        assert!(r.is_error && r.text.contains("表里有：镜号、台词、时长"), "{}", r.text);
+        let r = execute(&ctx, "table_read", json!({ "path": "分镜.atb", "aggregate": { "sum": ["台词"] } })).await;
+        assert!(r.is_error && r.text.contains("不能求和"), "{}", r.text);
+        // 按位置插行 + 矩阵 fill 续写：行序即内容顺序
+        let r = execute(
+            &ctx,
+            "table_edit",
+            json!({ "path": "分镜.atb", "ops": [
+                { "op": "add_row", "index": 2, "cells": { "镜号": 3, "台词": "插进中间的第三句", "时长": "5s" } },
+                { "op": "fill", "startRow": 4, "rows": [
+                    { "镜号": 4, "台词": "第四句", "时长": 2.5 },
+                    { "镜号": 5, "台词": "第五句" }
+                ] }
+            ] }),
+        )
+        .await;
+        assert!(!r.is_error, "{}", r.text);
+        assert!(r.text.contains("新增行「插进中间的第三句」"), "{}", r.text);
+        queue_of(&ctx).drain().await.unwrap();
+        let saved: crate::vault::TableFile =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("分镜.atb")).unwrap()).unwrap();
+        let lines: Vec<&str> = saved
+            .rows
+            .iter()
+            .map(|r| r.values["f2"].as_str().unwrap_or(""))
+            .collect();
+        assert_eq!(lines, ["第一句", "插进中间的第三句", "第二句", "第四句", "第五句"]);
+        assert_eq!(saved.rows[1].values["f3"], json!(5), "5s 归一化成秒");
+        assert_eq!(saved.rows[3].values["f3"], json!(2.5));
     }
 
     #[tokio::test]
@@ -2559,7 +2822,7 @@ mod tests {
         .unwrap();
         let r = execute(&ctx, "table_read", json!({ "path": "表.atb" })).await;
         assert!(!r.is_error, "{}", r.text);
-        assert!(r.text.contains("f2 摘要（ai：由模型生成，工具只读）"), "{}", r.text);
+        assert!(r.text.contains("摘要（ai：由模型生成，工具只读）"), "{}", r.text);
         assert!(r.text.contains("模型生成的结果"), "{}", r.text);
         // AI 字段不能经工具写入，也不能用 null 清空：整批失败、不落盘
         for value in [json!("手写"), json!(null)] {

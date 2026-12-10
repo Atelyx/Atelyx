@@ -546,7 +546,7 @@ async fn 空间画布编辑新建后按补丁上行() {
 #[tokio::test]
 async fn 空间文档补丁矩阵按基线合入并如实报错() {
     use atelyx_core::ai::doc_edit::{self, DocModel};
-    use atelyx_core::ai::edit_host::{CanvasOp, TableOp};
+    use atelyx_core::ai::edit_host::{CanvasOp, RowPlacement, TableOp};
     use atelyx_core::vault::{CanvasFile, TableFile};
 
     let state = Arc::new(FakeSpace::default());
@@ -555,7 +555,7 @@ async fn 空间文档补丁矩阵按基线合入并如实报错() {
     let path = "表/排期.atb";
 
     // 未打开（服务端无文件）：先只新建再按补丁上行
-    let ops = vec![TableOp::AddRow { cells: vec![] }];
+    let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
     let outcome = doc_edit::apply_space::<TableFile>(&client, "s1", path, "排期", 7, &ops, "表格")
         .await
         .expect("未打开应成功")
@@ -567,7 +567,7 @@ async fn 空间文档补丁矩阵按基线合入并如实报错() {
     let baseline: TableFile = serde_json::from_str(state.files.lock().unwrap()[path].as_str()).unwrap();
     let mut opened = baseline.clone();
     opened.rows[0].values.insert(baseline.fields[0].id.clone(), json!("用户改的"));
-    let ops = vec![TableOp::AddRow { cells: vec![] }];
+    let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
     let planned = doc_edit::plan(&baseline, &opened, &ops, "排期", 8).expect("应产出计划");
     let file = <TableFile as DocModel>::submit_patch(&client, "s1", path, &planned.patch)
         .await
@@ -591,7 +591,7 @@ async fn 空间文档补丁矩阵按基线合入并如实报错() {
 
     // 补丁 id 与文件不符（他端已换入另一份表）：按「已被他人修改」回执，内容不覆盖
     let foreign = TableFile::new_file("别的");
-    let ops = vec![TableOp::AddRow { cells: vec![] }];
+    let ops = vec![TableOp::AddRow { cells: vec![], placement: RowPlacement::End }];
     let planned = doc_edit::plan(&foreign, &foreign, &ops, "别的", 1).expect("应产出计划");
     let err = <TableFile as DocModel>::submit_patch(&client, "s1", path, &planned.patch)
         .await
@@ -606,7 +606,7 @@ async fn 空间文档补丁矩阵按基线合入并如实报错() {
     state.files.lock().unwrap().insert("表/坏.atb".into(), "{不是 JSON".into());
     let err = match doc_edit::apply_space::<TableFile>(&client, "s1", "表/坏.atb", "坏", 1, &ops, "表格").await {
         Ok(_) => panic!("坏文件应报错"),
-        Err(e) => e,
+        Err(e) => e.reason().to_string(),
     };
     assert!(err.contains("表格解析失败"), "实际：{err}");
     assert_eq!(state.files.lock().unwrap()["表/坏.atb"], "{不是 JSON");

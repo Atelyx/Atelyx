@@ -26,6 +26,47 @@ pub fn calc_types_for(field_type: &str) -> &'static [&'static str] {
     }
 }
 
+/// 数值显示：整数不带小数位（与单元格里的数值形态一致）。
+pub fn number_text(number: f64) -> String {
+    if number.fract() == 0.0 && number.abs() < 9.0e15 {
+        format!("{}", number as i64)
+    } else {
+        format!("{number}")
+    }
+}
+
+/// 按字段 id 或名称定位：名称须全表唯一，未找到 / 重名都给可读原因（回执直接可纠错）。
+pub fn find_field<'a>(fields: &'a [TableField], key: &str) -> Result<&'a TableField, String> {
+    if let Some(field) = fields.iter().find(|f| f.id == key) {
+        return Ok(field);
+    }
+    let name = key.trim();
+    let mut hits = fields.iter().filter(|f| f.name == name);
+    match (hits.next(), hits.next()) {
+        (Some(field), None) => Ok(field),
+        (Some(_), Some(_)) => Err(format!("字段名「{name}」重名，请改用字段 id")),
+        _ => Err(format!("字段不存在：{key}（表里有：{}）", field_names(fields))),
+    }
+}
+
+/// 字段名清单（提示用；超长按前 12 个收口）。
+pub fn field_names(fields: &[TableField]) -> String {
+    const NAME_LIST_CAP: usize = 12;
+    if fields.is_empty() {
+        return "无字段".to_string();
+    }
+    let mut out = fields
+        .iter()
+        .take(NAME_LIST_CAP)
+        .map(|f| f.name.as_str())
+        .collect::<Vec<_>>()
+        .join("、");
+    if fields.len() > NAME_LIST_CAP {
+        out.push_str(&format!(" 等 {} 个", fields.len()));
+    }
+    out
+}
+
 /// 列宽拖拽调整的下限 / 上限（px）。
 pub const MIN_COL_WIDTH: f64 = 120.0;
 pub const MAX_COL_WIDTH: f64 = 360.0;

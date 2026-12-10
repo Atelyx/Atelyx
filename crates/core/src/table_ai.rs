@@ -135,11 +135,7 @@ pub fn cell_text(field: &TableField, row: &TableRow) -> String {
 }
 
 fn format_number(number: f64) -> String {
-    if number.fract() == 0.0 && number.abs() < 9.0e15 {
-        format!("{}", number as i64)
-    } else {
-        format!("{number}")
-    }
+    crate::table_ops::number_text(number)
 }
 
 fn truncate(text: &str) -> String {
