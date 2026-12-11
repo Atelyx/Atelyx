@@ -189,7 +189,7 @@ pub struct ChatState {
     pub compacting: Option<String>,
     /// 请求级错误（顶部行展示；X 清除）。
     pub error: Option<String>,
-    /// 展开的步骤块（键 = 「消息 id:步骤序号」；思考与工具步共用）。
+    /// 展开集（键 = 消息 id + 块标识：步骤块「:步骤序」、用户气泡「:user」、助手正文「:body」）。
     pub expanded: HashSet<String>,
     /// 落盘失败（写链观察者回填；恢复自动清除）。
     pub persist_error: Option<(String, i64)>,
@@ -406,8 +406,8 @@ pub enum ChatMsg {
     RollbackCancel,
     /// 输入区 `/` 命令：压缩会话历史（先摘掉触发段再走压缩）。
     SlashCompact,
-    /// 展开 / 收起一个步骤块（思考 / 工具）。
-    ToggleStep(String),
+    /// 展开 / 收起一个折叠块（步骤块与长正文共用；键见展开集）。
+    ToggleFold(String),
     /// 面板级模型选择（None = 清除选择）。
     ModelPicked(Option<(String, String)>),
     /// 面板级推理等级覆盖（None = 清除覆盖，跟随默认不发送）。
@@ -871,7 +871,7 @@ fn update_inner(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
             | ChatMsg::ContentPress
             | ChatMsg::RegenTitle
             | ChatMsg::ScrollToBottom
-            | ChatMsg::ToggleStep(..)
+            | ChatMsg::ToggleFold(..)
             | ChatMsg::ClearError
             | ChatMsg::FlushDone(..)
             | ChatMsg::ToggleSidebar
@@ -986,7 +986,7 @@ fn on_panel(app: &mut App, msg: ChatMsg) -> iced::Task<Message> {
             app.chat.follow_bottom = true;
             scroll_flow_bottom()
         }
-        ChatMsg::ToggleStep(key) => {
+        ChatMsg::ToggleFold(key) => {
             if !app.chat.expanded.remove(&key) {
                 app.chat.expanded.insert(key);
             }

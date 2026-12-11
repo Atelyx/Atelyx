@@ -880,3 +880,5 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 读取失败：{e}	Read failed: {e}
 字幕文件不是 UTF-8 编码，请转存后重试	Subtitle file is not UTF-8; convert it and retry
 导入 SRT 字幕	Import SRT subtitles
+展开全部	Show all
+收起	Collapse

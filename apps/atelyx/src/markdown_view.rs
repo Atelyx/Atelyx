@@ -1485,7 +1485,7 @@ impl Render<'_> {
             panel_col = panel_col.push(
                 container(
                     button(
-                        text(if expanded { "收起" } else { "展开全部" })
+                        text(if expanded { i18n::t("收起") } else { i18n::t("展开全部") })
                             .size(11.0 * self.scale)
                             .color(self.pal.muted),
                     )

@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use iced::widget::text::{Span, Wrapping};
-use iced::widget::{button, column, container, row};
+use iced::widget::{button, column, container, row, space};
 use iced::{border, Length, Padding};
 use serde_json::{json, Value};
 
@@ -129,6 +129,28 @@ pub struct StreamCtx<'a> {
     pub selection: Option<&'a ChatSelection>,
 }
 
+/// 正文渲染的只读参数（不含操作钩子与展开集）：可整体拷进 `responsive` 闭包按实际宽度重排。
+#[derive(Clone, Copy)]
+struct BodyCtx<'a> {
+    docs: &'a HashMap<u64, atelyx_core::markdown::MarkdownDocument>,
+    theme: &'a iced::Theme,
+    scale: f32,
+    selectable: bool,
+    selection: Option<&'a ChatSelection>,
+}
+
+impl<'a> StreamCtx<'a> {
+    fn body(&self) -> BodyCtx<'a> {
+        BodyCtx {
+            docs: self.docs,
+            theme: self.theme,
+            scale: self.scale,
+            selectable: self.selectable,
+            selection: self.selection,
+        }
+    }
+}
+
 /// 渲染消息列内容（无滚动容器，调用方自包 `scrollable`）：压缩标记 + 逐条消息。
 pub fn message_column<'a>(
     messages: &'a [Value],
@@ -148,10 +170,12 @@ pub fn message_column<'a>(
         let is_streaming_msg =
             ctx.streaming_id == Some(m.get("id").and_then(Value::as_str).unwrap_or(""));
         let message_id = m.get("id").and_then(Value::as_str).unwrap_or("");
+        // 最新一条不折叠：正在读的回复（含刚发出的提问）不被收起
+        let is_last = i + 1 == messages.len();
         match m["role"].as_str() {
-            Some("user") => col = col.push(user_bubble(m, part_scope(message_id, 0), &ctx)),
+            Some("user") => col = col.push(user_bubble(m, message_id, is_last, &ctx)),
             Some("assistant") => {
-                col = col.push(assistant_block(m, is_streaming_msg, message_id, &ctx))
+                col = col.push(assistant_block(m, is_streaming_msg, message_id, is_last, &ctx))
             }
             _ => {}
         }
@@ -229,8 +253,13 @@ fn compaction_marker(session: &Value, scale: f32) -> Option<iced::Element<'stati
 }
 
 /// user 气泡（右对齐、按内容收缩、上限 560px、displayContent 优先；引用标签按
-/// mention 胶囊渲染，图片附件出缩略图行）。
-fn user_bubble<'a>(m: &'a Value, scope: u64, ctx: &StreamCtx<'a>) -> iced::Element<'a, Message> {
+/// mention 胶囊渲染，图片附件出缩略图行；非末条的超长正文折叠到 [`USER_FOLD`] 行）。
+fn user_bubble<'a>(
+    m: &'a Value,
+    message_id: &str,
+    is_last: bool,
+    ctx: &StreamCtx<'a>,
+) -> iced::Element<'a, Message> {
     // displayContent 存在即以它为正文（可为空——纯图消息）；缺失（旧消息）回落 content
     let source = match m.get("displayContent") {
         Some(Value::String(s)) => s.as_str(),
@@ -239,15 +268,18 @@ fn user_bubble<'a>(m: &'a Value, scope: u64, ctx: &StreamCtx<'a>) -> iced::Eleme
     // 引用标签签名与解析缓存同源（前缀：标签），命中才走 mention 胶囊文档
     let sig = crate::chat_actions::mention_sig(m);
     let s = ctx.scale;
+    let scope = part_scope(message_id, 0);
     let mut col = column![].spacing(4.0 * s);
     // 正文：单行纯文本直接按文本渲染（Markdown 整段渲染恒撑满宽度，短句会得到
     // 一个巨大的空盒子）；带引用的消息用 mention 候选解析（胶囊高亮）
     let body: iced::Element<'a, Message> = if !sig.is_empty() {
-        doc_by_key(ctx, source, crate::chat_actions::doc_key(source, &sig), scope)
+        let doc_key = crate::chat_actions::doc_key(source, &sig);
+        foldable_doc(ctx, !is_last, user_key(message_id), source, doc_key, scope, USER_FOLD)
     } else if is_plain_line(source) {
-        plain_body(ctx, source, scope)
+        plain_body(ctx.body(), source, scope)
     } else {
-        markdown_doc(ctx, source, scope)
+        let doc_key = crate::chat_actions::source_hash(source);
+        foldable_doc(ctx, !is_last, user_key(message_id), source, doc_key, scope, USER_FOLD)
     };
     col = col.push(
         container(body)
@@ -328,10 +360,12 @@ fn attachment_thumb<'a>(ctx: &StreamCtx<'a>, rel: &str) -> iced::Element<'a, Mes
 }
 
 /// assistant 块（无气泡全宽）：步骤块（思考 / 工具可折叠 / 叙述行）+ 最终正文 + 操作。
+/// 非末条且非流式的超长正文折叠到 [`REPLY_FOLD`] 行。
 fn assistant_block<'a>(
     m: &'a Value,
     streaming: bool,
     message_id: &str,
+    is_last: bool,
     ctx: &StreamCtx<'a>,
 ) -> iced::Element<'a, Message> {
     let content = m.get("content").and_then(Value::as_str).unwrap_or("");
@@ -350,7 +384,7 @@ fn assistant_block<'a>(
                 Some("text") => {
                     let t = s.get("text").and_then(Value::as_str).unwrap_or("");
                     if !t.is_empty() {
-                        col = col.push(markdown_doc(ctx, t, part_scope(message_id, idx + 1)));
+                        col = col.push(markdown_doc(ctx.body(), t, part_scope(message_id, idx + 1)));
                     }
                 }
                 Some("tool") => col = col.push(tool_block(ctx, s, &key)),
@@ -365,7 +399,16 @@ fn assistant_block<'a>(
         col = col.push(controls::h_divider_subtle());
     }
     if !content.is_empty() {
-        col = col.push(markdown_doc(ctx, content, final_scope));
+        let doc_key = crate::chat_actions::source_hash(content);
+        col = col.push(foldable_doc(
+            ctx,
+            !streaming && !is_last,
+            reply_key(message_id),
+            content,
+            doc_key,
+            final_scope,
+            REPLY_FOLD,
+        ));
     }
     // 重试行只挂在流式末条消息上（历史消息即便存在等待态也不重绘）
     if let Some(notice) = ctx.retry.filter(|_| streaming) {
@@ -548,12 +591,7 @@ fn details_block<'a>(
             mono_summary,
         ));
     }
-    let toggle_msg = match ctx.toggle {
-        ToggleRoute::Panel => Message::Chat(ChatMsg::ToggleStep(key.to_string())),
-        ToggleRoute::Canvas => {
-            Message::Canvas(crate::canvas_view::CanvasMsg::StreamToggle(key.to_string()))
-        }
-    };
+    let toggle_msg = toggle_message(ctx.toggle, key.to_string());
     let header = button(container(head).width(Length::Fill))
         .width(Length::Fill)
         .padding(Padding::ZERO.vertical(5.0 * s))
@@ -602,6 +640,172 @@ fn details_block<'a>(
         .into()
 }
 
+// ===== 长正文折叠 =====
+
+/// 折叠规格：折叠后的可见行数 + 承载面（`card` = 正文在 bg_tertiary 卡片上，悬停叠色取卡片档）。
+#[derive(Clone, Copy)]
+struct FoldSpec {
+    lines: f32,
+    card: bool,
+}
+
+/// 用户气泡收紧看上下文；助手正文给足一屏可读量。
+const USER_FOLD: FoldSpec = FoldSpec { lines: 6.0, card: true };
+const REPLY_FOLD: FoldSpec = FoldSpec { lines: 18.0, card: false };
+
+/// 折叠开合键：用户气泡与助手正文各占一条（步骤块的键是「消息 id:步骤序」）。
+fn user_key(message_id: &str) -> String {
+    format!("{message_id}:user")
+}
+
+fn reply_key(message_id: &str) -> String {
+    format!("{message_id}:body")
+}
+
+/// 折叠块开合的消息路由：面板落 `ChatMsg::ToggleFold`，画布卡落 `CanvasMsg::StreamToggle`。
+fn toggle_message(route: ToggleRoute, key: String) -> Message {
+    match route {
+        ToggleRoute::Panel => Message::Chat(ChatMsg::ToggleFold(key)),
+        ToggleRoute::Canvas => Message::Canvas(crate::canvas_view::CanvasMsg::StreamToggle(key)),
+    }
+}
+
+/// 正文渲染入口：`fold` 为假直出 Markdown 文档（键由调用方定：普通 = 源哈希，带引用 = 源 + 引用签名）；
+/// 为真按实际宽度判长、超出可见行数即裁剪。
+fn foldable_doc<'a>(
+    ctx: &StreamCtx<'a>,
+    fold: bool,
+    key: String,
+    source: &'a str,
+    doc_key: u64,
+    scope: u64,
+    spec: FoldSpec,
+) -> iced::Element<'a, Message> {
+    if fold {
+        fold_body(ctx, key, source, doc_key, scope, spec)
+    } else {
+        doc_by_key(ctx.body(), source, doc_key, scope)
+    }
+}
+
+/// 长正文折叠体：估高超过可见行数即按行高整数倍裁剪，底部给「展开全部 / 收起」；
+/// 正文在 `responsive` 里按实际宽度重建，折叠点随栏宽移动。
+fn fold_body<'a>(
+    ctx: &StreamCtx<'a>,
+    key: String,
+    source: &'a str,
+    doc_key: u64,
+    scope: u64,
+    spec: FoldSpec,
+) -> iced::Element<'a, Message> {
+    let body = ctx.body();
+    let scale = ctx.scale;
+    let max_h = (spec.lines * pal::fs_body() * scale * crate::markdown_view::LINE_HEIGHT).round();
+    let open = ctx.expanded.contains(&key);
+    let toggle = toggle_message(ctx.toggle, key);
+    iced::widget::responsive(move |bounds| {
+        let doc = doc_by_key(body, source, doc_key, scope);
+        if estimate_body_height(source, bounds.width.max(1.0), body.scale, max_h) <= max_h {
+            return container(doc).width(Length::Fill).into();
+        }
+        let shown = if open {
+            container(doc).width(Length::Fill)
+        } else {
+            // 裁剪走 stack 的绘制图层：container 的 clip 只收窄视口，块底色与表格线的 quad 仍会
+            // 画到折叠线以下；stack 从第二个子项起画进裁剪层（首子项只作基准层，故垫一个空位）
+            container(
+                iced::widget::stack![space(), doc]
+                    .width(Length::Fill)
+                    .height(Length::Fixed(max_h))
+                    .clip(true),
+            )
+            .width(Length::Fill)
+        };
+        column![shown, fold_footer(toggle.clone(), open, scale, spec.card)]
+            .width(Length::Fill)
+            .into()
+    })
+    .width(Length::Fill)
+    .height(Length::Shrink)
+    .into()
+}
+
+/// 折叠钮行：细线 + 文本按钮（折叠态「展开全部」、展开态「收起」）。
+fn fold_footer<'a>(
+    toggle: Message,
+    open: bool,
+    scale: f32,
+    card: bool,
+) -> iced::Element<'a, Message> {
+    // 悬停叠色分两档：bg_tertiary 卡片（用户气泡）用卡片档，深色档普通 hover() 与卡片同色看不见
+    if card {
+        fold_row(toggle, open, scale, controls::card_row_style(false, pal::RADIUS_XS))
+    } else {
+        fold_row(toggle, open, scale, controls::row_style(false, pal::RADIUS_XS))
+    }
+}
+
+fn fold_row<'a>(
+    toggle: Message,
+    open: bool,
+    scale: f32,
+    style: impl Fn(&iced::Theme, button::Status) -> button::Style + 'a,
+) -> iced::Element<'a, Message> {
+    let (label, chevron) = if open {
+        (i18n::t("收起"), "chevron-up")
+    } else {
+        (i18n::t("展开全部"), "chevron-down")
+    };
+    let ink = pal::text_muted();
+    column![
+        controls::h_divider_subtle(),
+        container(
+            button(
+                row![
+                    text(label).size(pal::fs_micro() * scale).color(ink),
+                    icon(chevron, 11.0 * scale, ink),
+                ]
+                .spacing(4.0 * scale)
+                .align_y(iced::alignment::Vertical::Center),
+            )
+            .padding(Padding::new(6.0 * scale).vertical(4.0 * scale))
+            .style(style)
+            .on_press(toggle),
+        )
+        .width(Length::Fill)
+        .padding(Padding::ZERO.top(4.0 * scale)),
+    ]
+    .width(Length::Fill)
+    .into()
+}
+
+/// 正文高度估算（折叠判定）：源码逐行按估宽折行 + 行高折算；围栏代码块在块内滚动不折行，
+/// 空行按半个行距算。累积超过 `limit` 即停——判定只关心「是否超限」，超长源码不会每帧全量估宽。
+fn estimate_body_height(source: &str, width: f32, scale: f32, limit: f32) -> f32 {
+    let size = pal::fs_body() * scale;
+    let line_h = size * crate::markdown_view::LINE_HEIGHT;
+    let mut rows = 0.0f32;
+    let mut fenced = false;
+    for line in source.lines() {
+        let lead = line.trim_start();
+        if lead.starts_with("```") || lead.starts_with("~~~") {
+            fenced = !fenced;
+            rows += 1.0;
+        } else if fenced {
+            rows += 1.0;
+        } else if lead.is_empty() {
+            rows += 0.5;
+        } else {
+            let w = crate::ui::text::estimate_width(line.trim_end(), size);
+            rows += (w / width).ceil().max(1.0);
+        }
+        if rows * line_h > limit {
+            break;
+        }
+    }
+    rows * line_h
+}
+
 /// 单行纯文本判定（无换行、无 Markdown 结构记号、短行）= 可直接按文本渲染并按内容收缩。
 fn is_plain_line(source: &str) -> bool {
     !source.contains('\n')
@@ -613,10 +817,10 @@ fn is_plain_line(source: &str) -> bool {
 const PLAIN_LINE_HEIGHT: f32 = 1.3;
 
 /// 单行纯文本消息体（气泡按内容收缩）：可拖选档用单片段自绘，其余走轻量文本。
-fn plain_body<'a>(ctx: &StreamCtx<'a>, source: &'a str, scope: u64) -> iced::Element<'a, Message> {
-    if !ctx.selectable {
+fn plain_body<'a>(body: BodyCtx<'a>, source: &'a str, scope: u64) -> iced::Element<'a, Message> {
+    if !body.selectable {
         return text(source.to_string())
-            .size(pal::fs_body() * ctx.scale)
+            .size(pal::fs_body() * body.scale)
             .color(pal::text_primary())
             .into();
     }
@@ -626,26 +830,26 @@ fn plain_body<'a>(ctx: &StreamCtx<'a>, source: &'a str, scope: u64) -> iced::Ele
         vec![Span::<LinkTarget, iced::Font>::new(source).font(crate::ui::regular())],
         vec![SelectRun::new((0, source.len()), source.len())],
     )
-    .size(pal::fs_body() * ctx.scale)
+    .size(pal::fs_body() * body.scale)
     .line_height(PLAIN_LINE_HEIGHT)
     .color_maybe(Some(pal::text_primary()))
     .width(Length::Shrink)
-    .chat_selection(scope, ctx.selection)
+    .chat_selection(scope, body.selection)
     .into()
 }
 
 /// 消息 markdown 渲染（复用阅读面管线；解析缓存由调用方维护，未命中回落纯文本）。
 fn markdown_doc<'a>(
-    ctx: &StreamCtx<'a>,
+    body: BodyCtx<'a>,
     source: &'a str,
     scope: u64,
 ) -> iced::Element<'a, Message> {
-    doc_by_key(ctx, source, crate::chat_actions::source_hash(source), scope)
+    doc_by_key(body, source, crate::chat_actions::source_hash(source), scope)
 }
 
 /// 按缓存键取解析文档渲染（键由调用方决定：普通 = 源哈希；带引用 = 源 + 引用签名）。
 fn doc_by_key<'a>(
-    ctx: &StreamCtx<'a>,
+    body: BodyCtx<'a>,
     source: &'a str,
     key: u64,
     scope: u64,
@@ -653,23 +857,50 @@ fn doc_by_key<'a>(
     static EMPTY_IMAGES: std::sync::OnceLock<crate::markdown_view::ImageHandles> =
         std::sync::OnceLock::new();
     let images = EMPTY_IMAGES.get_or_init(std::collections::HashMap::new);
-    let doc = ctx.docs.get(&key);
+    let doc = body.docs.get(&key);
     match doc {
-        Some(doc) if ctx.selectable => crate::markdown_view::document_body_select(
+        Some(doc) if body.selectable => crate::markdown_view::document_body_select(
             doc,
-            ctx.theme,
+            body.theme,
             images,
             true,
-            ctx.scale,
+            body.scale,
             SelectScope { id: scope, doc_key: key },
-            ctx.selection,
+            body.selection,
         ),
         Some(doc) => {
-            crate::markdown_view::document_body_scaled(doc, ctx.theme, images, true, ctx.scale)
+            crate::markdown_view::document_body_scaled(doc, body.theme, images, true, body.scale)
         }
         None => text(source.to_string())
-            .size(pal::fs_body() * ctx.scale)
+            .size(pal::fs_body() * body.scale)
             .color(pal::text_primary())
             .into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 估高折算回行数（单位：正文行高；`f32::INFINITY` 关闭提前退出）。
+    fn rows(source: &str, width: f32) -> f32 {
+        estimate_body_height(source, width, 1.0, f32::INFINITY)
+            / (pal::fs_body() * crate::markdown_view::LINE_HEIGHT)
+    }
+
+    /// 空行折半行、围栏代码块内不折行（块内横向滚动）。
+    #[test]
+    fn estimate_counts_rows_like_the_renderer() {
+        assert!((rows("一行", 600.0) - 1.0).abs() < 0.01);
+        assert!((rows("一\n\n二", 600.0) - 2.5).abs() < 0.01);
+        assert!((rows("```\n{}\n```", 40.0) - 3.0).abs() < 0.01);
+    }
+
+    /// 同一段落窄栏折行更多：宽栏装得下 18 行，窄栏超出——折叠钮只在后者出现。
+    #[test]
+    fn estimate_wraps_at_the_given_width() {
+        let paragraph = "很长的一段话".repeat(60);
+        assert!(rows(&paragraph, 600.0) < REPLY_FOLD.lines);
+        assert!(rows(&paragraph, 200.0) > REPLY_FOLD.lines);
     }
 }
