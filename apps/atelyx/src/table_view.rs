@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use iced::widget::canvas::{self, Canvas, LineCap, LineDash, LineJoin, Path, Stroke};
 use iced::widget::text_editor;
-use iced::widget::{column, container, opaque, row, space};
+use iced::widget::{button, column, container, opaque, row, space};
 use iced::{alignment, Color, Element, Length, Point, Rectangle, Size, Vector};
 
 use crate::table_text::{measure_live_lines, TextLine, WrapCache, LINE_FACTOR};
@@ -88,6 +88,12 @@ const BAR_SWATCH_GAP: f32 = 3.0;
 const BAR_ERASER_ICON: f32 = 13.0;
 const BAR_DIVIDER_W: f32 = 1.0;
 const BAR_ITEM_GAP: f32 = 4.0;
+// SRT 字幕弹窗（导出 / 导入共用同一张卡）
+const SRT_CARD_W: f32 = 460.0;
+/// 字段标签列宽（px）：两行选择器左缘对齐。
+const SRT_LABEL_W: f32 = 56.0;
+/// 起始时间默认值（导出弹窗初值，同作输入框占位）。
+const SRT_OFFSET_DEFAULT: &str = "00:00:00,000";
 // 图片单元格
 const IMAGE_CAROUSEL_H: f32 = 96.0;
 const IMAGE_QUEUE_H: f32 = 36.0;
@@ -511,6 +517,72 @@ impl TableSession {
     }
 }
 
+/// 导出 SRT 弹窗的会话态：文案列 / 时长列 / 起始偏移 + 最近一次预览结论。
+/// 预览随三输入重算并缓存（大表格下避免每帧重排）；表格关掉随会话丢弃。
+pub struct SrtExportDialog {
+    pub text_field: Option<String>,
+    pub duration_field: Option<String>,
+    pub offset_text: String,
+    preview: Result<atelyx_core::table_srt::SrtPreview, String>,
+}
+
+impl SrtExportDialog {
+    pub fn new(table: &TableFile) -> Self {
+        let mut dialog = Self {
+            text_field: atelyx_core::table_srt::pick_default_text_field(table),
+            duration_field: atelyx_core::table_srt::pick_default_duration_field(table),
+            offset_text: SRT_OFFSET_DEFAULT.to_string(),
+            preview: Err(String::new()),
+        };
+        dialog.refresh(table);
+        dialog
+    }
+
+    /// 按当前三输入重算预览。
+    pub fn refresh(&mut self, table: &TableFile) {
+        self.preview = match (&self.text_field, &self.duration_field) {
+            (Some(text), Some(duration)) => {
+                atelyx_core::table_srt::preview_srt(table, text, duration, &self.offset_text)
+            }
+            _ => Err(i18n::t("缺少文案列或时长列").to_string()),
+        };
+    }
+
+    /// 预览结论（Err = 起始时间格式不对或缺列）。
+    pub fn preview(&self) -> &Result<atelyx_core::table_srt::SrtPreview, String> {
+        &self.preview
+    }
+}
+
+/// 导入 SRT 弹窗的会话态：解析结果 + 目标列 + 是否先清空现有行。
+/// 目标列为空时导入按列名新建（表格本来没有字幕列也能直接接收）。
+pub struct SrtImportDialog {
+    pub file_name: String,
+    pub parsed: atelyx_core::table_srt::ParsedSrt,
+    pub text_field: Option<String>,
+    pub duration_field: Option<String>,
+    pub clear_rows: bool,
+}
+
+impl SrtImportDialog {
+    pub fn new(file_name: String, parsed: atelyx_core::table_srt::ParsedSrt, table: &TableFile) -> Self {
+        Self {
+            file_name,
+            parsed,
+            text_field: atelyx_core::table_srt::pick_default_text_field(table),
+            duration_field: atelyx_core::table_srt::pick_default_duration_field(table),
+            clear_rows: false,
+        }
+    }
+
+    /// 解析结果首末时间（弹窗摘要用）。
+    pub fn span_ms(&self) -> (u64, u64) {
+        let first = self.parsed.cues.first().map(|c| c.start_ms).unwrap_or(0);
+        let end = self.parsed.cues.last().map(|c| c.end_ms).unwrap_or(0);
+        (first, end)
+    }
+}
+
 #[derive(Default)]
 pub struct TableViewState {
     /// 面板内展示的视图：`None` = 内置网格；`Some` = 插件表格视图的壳侧 kind。
@@ -577,6 +649,10 @@ pub struct TableViewState {
     pub ai: crate::table_ai::TableAiState,
     /// 本批按压来自表格面（画布或其菜单，不失焦；供全局 Press 区分；同事件批内 widget 消息先于 subscription 消息）。
     pub press_seen: bool,
+    /// 导出 SRT 弹窗（None = 未打开；会话级，关表格即丢）。
+    pub srt_export: Option<SrtExportDialog>,
+    /// 导入 SRT 弹窗。
+    pub srt_import: Option<SrtImportDialog>,
 }
 
 impl TableViewState {
@@ -1072,7 +1148,30 @@ pub enum TableMsg {
     ExportPathPicked(Option<std::path::PathBuf>),
     /// 导出 xlsx 完成（Ok = 无法嵌入的图片数）。
     Exported(Result<usize, String>),
-    /// 打开 ··· 菜单（历史 / 导出）。
+    /// 打开导出 SRT 字幕弹窗（列选择 + 起始偏移）。
+    SrtDialogOpen,
+    SrtDialogClose,
+    SrtPickTextField(String),
+    SrtPickDurationField(String),
+    /// 起始时间输入（原文，导出时解析；预览随之重算）。
+    SrtOffsetInput(String),
+    /// 弹窗确认导出 → 系统保存对话框。
+    SrtExportPick,
+    SrtPathPicked(Option<std::path::PathBuf>),
+    /// 导出 SRT 完成（Ok = 条数与跳过行数）。
+    SrtExported(Result<atelyx_core::table_srt::SrtExport, String>),
+    /// 导入 SRT：选文件 → 读盘解析 → 弹窗确认。
+    SrtImportPick,
+    SrtImportPathPicked(Option<std::path::PathBuf>),
+    /// 读取 + 解析完成（Ok = 文件名与解析结果）。
+    SrtImportRead(Result<(String, atelyx_core::table_srt::ParsedSrt), String>),
+    SrtImportClose,
+    SrtImportPickTextField(String),
+    SrtImportPickDurationField(String),
+    SrtImportToggleClear(bool),
+    /// 弹窗确认导入（追加；勾选时先清空现有行）。
+    SrtImportConfirm,
+    /// 打开 ··· 菜单（历史 / 导出 / 字幕）。
     OpenMoreMenu(iced::window::Id),
     /// 打开格式气泡的下拉（字体 / 字号 / 字色 / 底色）。
     OpenFontMenu(iced::window::Id),
@@ -3349,10 +3448,10 @@ pub fn table_view<'a>(app: &'a crate::App, window: iced::window::Id) -> Element<
         } else {
             toolbar(app, &members, session, window)
         };
-        return column![chrome, crate::plugin_view::surface_view(app, window, kind, "表格视图")]
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .into();
+        let mut stack = iced::widget::Stack::new()
+            .push(column![chrome, crate::plugin_view::surface_view(app, window, kind, "表格视图")]);
+        stack = push_srt_overlays(stack, session, window);
+        return stack.width(Length::Fill).height(Length::Fill).into();
     }
 
     let remote = app
@@ -3380,7 +3479,23 @@ pub fn table_view<'a>(app: &'a crate::App, window: iced::window::Id) -> Element<
     if let Some(lb) = &session.view.lightbox {
         root = root.push(lightbox_overlay(session, lb, window));
     }
+    root = push_srt_overlays(root, session, window);
     root.width(Length::Fill).height(Length::Fill).into()
+}
+
+/// 字幕弹窗压在最上层（导出与导入互斥：同一时刻只会有一个打开）。
+fn push_srt_overlays<'a>(
+    mut stack: iced::widget::Stack<'a, Message>,
+    session: &'a TableSession,
+    window: iced::window::Id,
+) -> iced::widget::Stack<'a, Message> {
+    if let Some(dialog) = &session.view.srt_export {
+        stack = stack.push(srt_export_overlay(session, dialog, window));
+    }
+    if let Some(dialog) = &session.view.srt_import {
+        stack = stack.push(srt_import_overlay(session, dialog, window));
+    }
+    stack
 }
 
 /// 在场协作者：名册里打开了当前表格的空间成员（颜色 + 昵称）。
@@ -3858,6 +3973,258 @@ pub fn lightbox_image<'a>(session: &'a TableSession, lb: &Lightbox) -> Option<&'
         .map(table_ops::image_entries)?;
     let index = lb.index.min(images.len().checked_sub(1)?);
     session.view.images.get(images[index])
+}
+
+// ===== SRT 字幕弹窗（导出 / 导入共用一张卡） =====
+
+/// 导出 SRT：文案列 / 时长列胶囊选择 + 起始时间 + 实时预览。
+fn srt_export_overlay<'a>(
+    session: &'a TableSession,
+    dialog: &'a SrtExportDialog,
+    window: iced::window::Id,
+) -> Element<'a, Message> {
+    let text_chips = srt_chip_row(
+        atelyx_core::table_srt::text_field_candidates(&session.data)
+            .into_iter()
+            .map(|f| (f.name.clone(), f.id.clone(), dialog.text_field.as_deref() == Some(f.id.as_str())))
+            .collect(),
+        TableMsg::SrtPickTextField,
+        i18n::t("无可用列"),
+    );
+    let duration_chips = srt_chip_row(
+        atelyx_core::table_srt::duration_field_candidates(&session.data)
+            .into_iter()
+            .map(|f| (f.name.clone(), f.id.clone(), dialog.duration_field.as_deref() == Some(f.id.as_str())))
+            .collect(),
+        TableMsg::SrtPickDurationField,
+        i18n::t("无可用列"),
+    );
+    let offset_input = iced::widget::text_input(SRT_OFFSET_DEFAULT, &dialog.offset_text)
+        .on_input(|s| Message::Table(TableMsg::SrtOffsetInput(s)))
+        .size(pal::fs_caption())
+        .padding(iced::Padding::ZERO.horizontal(8.0).vertical(5.0))
+        .width(Length::Fixed(150.0))
+        .style(|_t, status| controls::form_input_style(status));
+    let mut body = iced::widget::Column::new().spacing(10);
+    body = body.push(srt_field_row(i18n::t("文案列"), text_chips));
+    body = body.push(srt_field_row(i18n::t("时长列"), duration_chips));
+    body = body.push(srt_field_row(i18n::t("起始时间"), offset_input.into()));
+    body = body.push(srt_span_text(
+        dialog.preview(),
+        i18n::t("没有可导出的字幕"),
+        i18n::t("跳过 {n} 行有文案无时长"),
+    ));
+    let can_export = matches!(dialog.preview(), Ok(p) if p.cues > 0);
+    let cancel = Message::Table(TableMsg::SrtDialogClose);
+    let footer = srt_footer(
+        controls::btn(i18n::t("取消"), &controls::btn_sm(), controls::Variant::Ghost, Some(cancel)).into(),
+        controls::btn(
+            i18n::t("导出…"),
+            &controls::btn_md(),
+            controls::Variant::Primary,
+            can_export.then(|| Message::Table(TableMsg::SrtExportPick)),
+        )
+        .into(),
+    );
+    srt_card(
+        i18n::t("导出 SRT 字幕"),
+        Message::Table(TableMsg::SrtDialogClose),
+        window,
+        body.into(),
+        footer,
+    )
+}
+
+/// 导入 SRT：解析摘要 + 目标列选择 + 是否先清空现有行。
+fn srt_import_overlay<'a>(
+    session: &'a TableSession,
+    dialog: &'a SrtImportDialog,
+    window: iced::window::Id,
+) -> Element<'a, Message> {
+    let text_chips = srt_chip_row(
+        atelyx_core::table_srt::text_field_candidates(&session.data)
+            .into_iter()
+            .map(|f| (f.name.clone(), f.id.clone(), dialog.text_field.as_deref() == Some(f.id.as_str())))
+            .collect(),
+        TableMsg::SrtImportPickTextField,
+        i18n::t("无可用列，导入时新建"),
+    );
+    let duration_chips = srt_chip_row(
+        atelyx_core::table_srt::duration_field_candidates(&session.data)
+            .into_iter()
+            .map(|f| (f.name.clone(), f.id.clone(), dialog.duration_field.as_deref() == Some(f.id.as_str())))
+            .collect(),
+        TableMsg::SrtImportPickDurationField,
+        i18n::t("无可用列，导入时新建"),
+    );
+    let mut body = iced::widget::Column::new().spacing(10);
+    body = body.push(
+        text(i18n::fmt(
+            "{name} · 共 {n} 条字幕 · {from} → {to}",
+            &[
+                ("name", &dialog.file_name),
+                ("n", &dialog.parsed.cues.len().to_string()),
+                ("from", &atelyx_core::table_srt::format_timecode(dialog.span_ms().0)),
+                ("to", &atelyx_core::table_srt::format_timecode(dialog.span_ms().1)),
+            ],
+        ))
+        .size(pal::fs_caption())
+        .color(pal::text_secondary()),
+    );
+    if dialog.parsed.skipped > 0 {
+        body = body.push(
+            text(i18n::fmt("跳过 {n} 行无法识别", &[("n", &dialog.parsed.skipped.to_string())]))
+                .size(pal::fs_micro())
+                .color(pal::text_muted()),
+        );
+    }
+    body = body.push(srt_field_row(i18n::t("文案列"), text_chips));
+    body = body.push(srt_field_row(i18n::t("时长列"), duration_chips));
+    let clear_state = if dialog.clear_rows { controls::CheckState::On } else { controls::CheckState::Off };
+    body = body.push(
+        button(
+            row![
+                controls::checkbox::<Message>(clear_state, None),
+                text(i18n::t("导入前清空现有行")).size(pal::fs_caption()).color(pal::text_secondary()),
+            ]
+            .spacing(6)
+            .align_y(iced::alignment::Vertical::Center),
+        )
+        .padding(iced::Padding::ZERO.vertical(2.0))
+        .style(controls::row_style(false, pal::RADIUS_SM))
+        .on_press(Message::Table(TableMsg::SrtImportToggleClear(!dialog.clear_rows))),
+    );
+    let cancel = Message::Table(TableMsg::SrtImportClose);
+    let footer = srt_footer(
+        controls::btn(i18n::t("取消"), &controls::btn_sm(), controls::Variant::Ghost, Some(cancel)).into(),
+        controls::btn(
+            i18n::t("导入"),
+            &controls::btn_md(),
+            controls::Variant::Primary,
+            Some(Message::Table(TableMsg::SrtImportConfirm)),
+        )
+        .into(),
+    );
+    srt_card(
+        i18n::t("导入 SRT 字幕"),
+        Message::Table(TableMsg::SrtImportClose),
+        window,
+        body.into(),
+        footer,
+    )
+}
+
+/// 弹窗摘要行：有效条目数 + 起止时间；无条目或格式错误给红字。
+fn srt_span_text(
+    preview: &Result<atelyx_core::table_srt::SrtPreview, String>,
+    empty: &'static str,
+    skipped: &'static str,
+) -> Element<'static, Message> {
+    let mut col: iced::widget::Column<'static, Message> = iced::widget::Column::new().spacing(4);
+    match preview {
+        Ok(p) if p.cues > 0 => {
+            col = col.push(
+                text(i18n::fmt(
+                    "共 {n} 条字幕 · {from} → {to}",
+                    &[
+                        ("n", &p.cues.to_string()),
+                        ("from", &atelyx_core::table_srt::format_timecode(p.first_ms)),
+                        ("to", &atelyx_core::table_srt::format_timecode(p.end_ms)),
+                    ],
+                ))
+                .size(pal::fs_caption())
+                .color(pal::text_secondary()),
+            );
+            if p.skipped > 0 {
+                col = col.push(
+                    text(i18n::fmt(skipped, &[("n", &p.skipped.to_string())]))
+                        .size(pal::fs_micro())
+                        .color(pal::text_muted()),
+                );
+            }
+        }
+        Ok(_) => col = col.push(text(empty.to_string()).size(pal::fs_caption()).color(pal::danger())),
+        Err(e) => col = col.push(text(e.clone()).size(pal::fs_caption()).color(pal::danger())),
+    }
+    col.into()
+}
+
+/// 选择器行：左固定宽标签 + 右侧内容（胶囊行横向滚动兜底）。
+fn srt_field_row<'a>(label: &'a str, content: Element<'a, Message>) -> Element<'a, Message> {
+    row![
+        container(text(label).size(pal::fs_caption()).color(pal::text_muted())).width(Length::Fixed(SRT_LABEL_W)),
+        content,
+    ]
+    .spacing(8)
+    .align_y(iced::alignment::Vertical::Center)
+    .into()
+}
+
+/// 列选择胶囊行：选中 = 强调淡底；候选为空时显示占位文案（导入可新建列）。
+fn srt_chip_row(
+    options: Vec<(String, String, bool)>,
+    pick: fn(String) -> TableMsg,
+    empty: &'static str,
+) -> Element<'static, Message> {
+    if options.is_empty() {
+        return text(empty).size(pal::fs_caption()).color(pal::text_muted()).into();
+    }
+    let mut items: iced::widget::Row<'static, Message> = iced::widget::Row::new().spacing(6);
+    for (name, id, selected) in options {
+        let variant = if selected { controls::Variant::AccentSoft } else { controls::Variant::Soft };
+        items = items.push(controls::btn(name, &controls::btn_sm(), variant, Some(Message::Table(pick(id)))));
+    }
+    crate::ui::scroll::h(items).width(Length::Fill).into()
+}
+
+/// 弹窗底栏：右侧动作按钮组。
+fn srt_footer<'a>(cancel: Element<'a, Message>, confirm: Element<'a, Message>) -> Element<'a, Message> {
+    container(row![space().width(Length::Fill), cancel, confirm].spacing(8))
+        .width(Length::Fill)
+        .padding(iced::Padding::ZERO.horizontal(12.0).vertical(10.0))
+        .into()
+}
+
+/// 弹窗外壳：标题 + 关闭钮 + 内容 + 底栏（居中模态，遮罩点击走同一个关闭消息）。
+fn srt_card<'a>(
+    title: &'a str,
+    close: Message,
+    window: iced::window::Id,
+    body: Element<'a, Message>,
+    footer: Element<'a, Message>,
+) -> Element<'a, Message> {
+    let header = container(
+        row![
+            text(title).size(pal::fs_body()).color(pal::text_primary()).font(crate::ui::bold()),
+            space().width(Length::Fill),
+            controls::icon_button(
+                "x",
+                14.0,
+                26.0,
+                controls::Variant::Ghost,
+                Some(close.clone()),
+                Some((window, i18n::t("关闭").into())),
+            ),
+        ]
+        .spacing(8)
+        .align_y(iced::alignment::Vertical::Center),
+    )
+    .width(Length::Fill)
+    .padding(iced::Padding::ZERO.horizontal(12.0).vertical(10.0));
+    let card = container(column![
+        header,
+        controls::h_divider_subtle(),
+        container(body).width(Length::Fill).padding(iced::Padding::ZERO.horizontal(12.0).vertical(12.0)),
+        controls::h_divider_subtle(),
+        footer,
+    ])
+    .width(Length::Fixed(SRT_CARD_W))
+    .style(|_t| iced::widget::container::Style {
+        background: Some(pal::bg_overlay().into()),
+        border: iced::border::rounded(pal::RADIUS_MD).color(pal::border()).width(1.0),
+        ..Default::default()
+    });
+    crate::ui::popup::modal_overlay_with(close, card.into())
 }
 
 /// 灯箱：共享灯箱层（缩放 / 平移 / 双击复位 / 点图片外关闭 / 右键菜单 / 多图翻页）。

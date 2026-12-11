@@ -858,3 +858,25 @@ API key 随仓库保存	Save the API key with the vault
 API key 写入密钥链失败，已取消保存：{e}	Failed to write the API key to the keychain; save cancelled: {e}
 YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the properties panel is read-only for now.
 维护	Maintenance
+导出 SRT 字幕	Export SRT subtitles
+导入 SRT 字幕…	Import SRT subtitles…
+文案列	Text column
+时长列	Duration column
+起始时间	Start offset
+无可用列	No available column
+无可用列，导入时新建	No available column; created on import
+共 {n} 条字幕 · {from} → {to}	{n} subtitles · {from} → {to}
+{name} · 共 {n} 条字幕 · {from} → {to}	{name} · {n} subtitles · {from} → {to}
+跳过 {n} 行有文案无时长	Skipped {n} rows with text but no duration
+跳过 {n} 行无法识别	Skipped {n} unrecognized entries
+没有可导出的字幕	No subtitles to export
+缺少文案列或时长列	Missing text or duration column
+导出…	Export…
+导入	Import
+导入前清空现有行	Clear existing rows before import
+已导出 {n} 条字幕	Exported {n} subtitles
+已导出 {n} 条字幕（跳过 {m} 行有文案无时长）	Exported {n} subtitles (skipped {m} rows with text but no duration)
+已导入 {n} 条字幕	Imported {n} subtitles
+读取失败：{e}	Read failed: {e}
+字幕文件不是 UTF-8 编码，请转存后重试	Subtitle file is not UTF-8; convert it and retry
+导入 SRT 字幕	Import SRT subtitles

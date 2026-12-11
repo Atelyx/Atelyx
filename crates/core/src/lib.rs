@@ -35,6 +35,7 @@ pub mod space_frame;
 pub mod table_ai;
 pub mod time;
 pub mod table_ops;
+pub mod table_srt;
 pub mod table_xlsx;
 pub mod text_stats;
 pub mod updater;

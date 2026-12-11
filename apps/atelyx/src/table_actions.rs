@@ -86,10 +86,13 @@ fn dispatch(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
         }
         return on_msg_open(app, *inner);
     }
-    // 键盘来源的消息在弹层 / 灯箱打开时一律不接（前者自管输入，后者为模态预览）；
-    // 表中各分支为键盘唯一入口，画布/菜单/回执来源不受限
-    let lightbox_open = app.table.as_ref().is_some_and(|t| t.view.lightbox.is_some());
-    if app.popup.is_some() || lightbox_open {
+    // 键盘来源的消息在弹层 / 模态浮层（灯箱、SRT 字幕弹窗）打开时一律不接：
+    // 前者自管输入，后者的遮罩挡住了鼠标但键盘事件仍会广播到这里；表中各分支为键盘唯一入口，
+    // 画布 / 菜单 / 回执来源不受限
+    let modal_open = app.table.as_ref().is_some_and(|t| {
+        t.view.lightbox.is_some() || t.view.srt_export.is_some() || t.view.srt_import.is_some()
+    });
+    if app.popup.is_some() || modal_open {
         match msg {
             tv::TableMsg::CharKey(_)
             | tv::TableMsg::NavKey(_)
@@ -121,7 +124,13 @@ fn on_msg_open(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             | tv::TableMsg::Downloaded(..)
             | tv::TableMsg::ExportXlsxPick
             | tv::TableMsg::ExportPathPicked(..)
-            | tv::TableMsg::Exported(..)) => on_load(app, m),
+            | tv::TableMsg::Exported(..)
+            | tv::TableMsg::SrtExportPick
+            | tv::TableMsg::SrtPathPicked(..)
+            | tv::TableMsg::SrtExported(..)
+            | tv::TableMsg::SrtImportPick
+            | tv::TableMsg::SrtImportPathPicked(..)
+            | tv::TableMsg::SrtImportRead(..)) => on_load(app, m),
         m @ (tv::TableMsg::Press { .. }
             | tv::TableMsg::PanPress { .. }
             | tv::TableMsg::PanRelease(..)
@@ -150,6 +159,16 @@ fn on_msg_open(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             | tv::TableMsg::OpenFontMenu(..)
             | tv::TableMsg::OpenSizeMenu(..)
             | tv::TableMsg::OpenColorMenu { .. }
+            | tv::TableMsg::SrtDialogOpen
+            | tv::TableMsg::SrtDialogClose
+            | tv::TableMsg::SrtPickTextField(..)
+            | tv::TableMsg::SrtPickDurationField(..)
+            | tv::TableMsg::SrtOffsetInput(..)
+            | tv::TableMsg::SrtImportClose
+            | tv::TableMsg::SrtImportPickTextField(..)
+            | tv::TableMsg::SrtImportPickDurationField(..)
+            | tv::TableMsg::SrtImportToggleClear(..)
+            | tv::TableMsg::SrtImportConfirm
             | tv::TableMsg::Noop) => on_gesture(app, m),
         m @ (tv::TableMsg::Edited(..)
             | tv::TableMsg::CommitEnter
@@ -340,6 +359,89 @@ fn on_load(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             }
             Task::none()
         }
+        tv::TableMsg::SrtExportPick => {
+            let Some(s) = app.table.as_ref() else { return Task::none() };
+            // 默认名同 xlsx：取文件名主名（文件名是唯一真源）
+            let title = crate::layout_view::file_label(&s.file);
+            Task::perform(
+                async move {
+                    rfd::AsyncFileDialog::new()
+                        .add_filter("SRT 字幕", &["srt"])
+                        .set_file_name(format!("{title}.srt"))
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf())
+                },
+                |path| Message::Table(tv::TableMsg::SrtPathPicked(path)),
+            )
+        }
+        tv::TableMsg::SrtPathPicked(path) => export_srt(app, path),
+        tv::TableMsg::SrtExported(result) => {
+            match result {
+                Ok(out) => {
+                    let (level, text) = if out.skipped == 0 {
+                        (
+                            NoticeLevel::Success,
+                            i18n::fmt("已导出 {n} 条字幕", &[("n", &out.cues.to_string())]),
+                        )
+                    } else {
+                        (
+                            NoticeLevel::Warning,
+                            i18n::fmt(
+                                "已导出 {n} 条字幕（跳过 {m} 行有文案无时长）",
+                                &[("n", &out.cues.to_string()), ("m", &out.skipped.to_string())],
+                            ),
+                        )
+                    };
+                    app.notify(level, text);
+                    if let Some(s) = app.table.as_mut() {
+                        s.view.srt_export = None;
+                    }
+                }
+                Err(e) => app.notify(NoticeLevel::Error, e),
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtImportPick => Task::perform(
+            async move {
+                rfd::AsyncFileDialog::new()
+                    .add_filter("SRT 字幕", &["srt"])
+                    .pick_file()
+                    .await
+                    .map(|h| h.path().to_path_buf())
+            },
+            |path| Message::Table(tv::TableMsg::SrtImportPathPicked(path)),
+        ),
+        tv::TableMsg::SrtImportPathPicked(path) => {
+            let Some(path) = path else { return Task::none() };
+            Task::perform(
+                async move {
+                    let name = path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_else(|| path.display().to_string());
+                    let bytes = tokio::fs::read(&path)
+                        .await
+                        .map_err(|e| i18n::fmt("读取失败：{e}", &[("e", &e.to_string())]))?;
+                    let raw = String::from_utf8(bytes)
+                        .map_err(|_| i18n::t("字幕文件不是 UTF-8 编码，请转存后重试").to_string())?;
+                    atelyx_core::table_srt::parse_srt(&raw).map(|parsed| (name, parsed))
+                },
+                |r| Message::Table(tv::TableMsg::SrtImportRead(r)),
+            )
+        }
+        tv::TableMsg::SrtImportRead(result) => {
+            match result {
+                Ok((name, parsed)) => {
+                    if let Some(s) = app.table.as_mut() {
+                        let dialog = tv::SrtImportDialog::new(name, parsed, &s.data);
+                        s.view.srt_import = Some(dialog);
+                    }
+                }
+                Err(e) => app.notify(NoticeLevel::Error, e),
+            }
+            Task::none()
+        }
         _ => Task::none(),
     }
 }
@@ -470,6 +572,78 @@ fn on_gesture(app: &mut App, msg: tv::TableMsg) -> Task<Message> {
             crate::color_picker_actions::open_table(app, window, bg);
             Task::none()
         }
+        tv::TableMsg::SrtDialogOpen => {
+            app.dismiss_popup();
+            if let Some(s) = app.table.as_mut() {
+                let dialog = tv::SrtExportDialog::new(&s.data);
+                s.view.srt_export = Some(dialog);
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtDialogClose => {
+            if let Some(s) = app.table.as_mut() {
+                s.view.srt_export = None;
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtPickTextField(id) => {
+            if let Some(s) = app.table.as_mut() {
+                if let Some(d) = s.view.srt_export.as_mut() {
+                    d.text_field = Some(id);
+                    d.refresh(&s.data);
+                }
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtPickDurationField(id) => {
+            if let Some(s) = app.table.as_mut() {
+                if let Some(d) = s.view.srt_export.as_mut() {
+                    d.duration_field = Some(id);
+                    d.refresh(&s.data);
+                }
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtOffsetInput(text) => {
+            if let Some(s) = app.table.as_mut() {
+                if let Some(d) = s.view.srt_export.as_mut() {
+                    d.offset_text = text;
+                    d.refresh(&s.data);
+                }
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtImportClose => {
+            if let Some(s) = app.table.as_mut() {
+                s.view.srt_import = None;
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtImportPickTextField(id) => {
+            if let Some(s) = app.table.as_mut() {
+                if let Some(d) = s.view.srt_import.as_mut() {
+                    d.text_field = Some(id);
+                }
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtImportPickDurationField(id) => {
+            if let Some(s) = app.table.as_mut() {
+                if let Some(d) = s.view.srt_import.as_mut() {
+                    d.duration_field = Some(id);
+                }
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtImportToggleClear(clear) => {
+            if let Some(s) = app.table.as_mut() {
+                if let Some(d) = s.view.srt_import.as_mut() {
+                    d.clear_rows = clear;
+                }
+            }
+            Task::none()
+        }
+        tv::TableMsg::SrtImportConfirm => import_srt(app),
         tv::TableMsg::Noop => Task::none(),
         _ => Task::none(),
     }
@@ -3322,6 +3496,101 @@ fn export_xlsx(app: &App, path: Option<std::path::PathBuf>) -> Task<Message> {
         },
         |r| Message::Table(tv::TableMsg::Exported(r)),
     )
+}
+
+/// 导出 SRT（core 纯逻辑 + 写盘；列与偏移取自弹窗当前选择）。
+fn export_srt(app: &App, path: Option<std::path::PathBuf>) -> Task<Message> {
+    let Some(s) = app.table.as_ref() else { return Task::none() };
+    let Some(dialog) = s.view.srt_export.as_ref() else { return Task::none() };
+    let (Some(text_field), Some(duration_field)) = (dialog.text_field.clone(), dialog.duration_field.clone()) else {
+        return Task::none();
+    };
+    let Some(target) = path else { return Task::none() };
+    let offset = dialog.offset_text.clone();
+    let table = s.data.clone();
+    Task::perform(
+        async move {
+            tokio::task::spawn_blocking(move || {
+                atelyx_core::table_srt::export_table_srt(&table, &text_field, &duration_field, &offset, &target)
+            })
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r)
+        },
+        |r| Message::Table(tv::TableMsg::SrtExported(r)),
+    )
+}
+
+/// 导入 SRT：按弹窗选择建行（条目间的空隙由 core 生成为空文案占位行）。
+/// 目标列缺省时按语义名新建；勾选清空则先清掉现有行（整段导入仍是一次撤销步）。
+fn import_srt(app: &mut App) -> Task<Message> {
+    let Some(dialog) = app.table.as_ref().and_then(|s| s.view.srt_import.as_ref()) else {
+        return Task::none();
+    };
+    let rows = atelyx_core::table_srt::import_rows(&dialog.parsed);
+    let clear = dialog.clear_rows;
+    let picked_text = dialog.text_field.clone();
+    let picked_duration = dialog.duration_field.clone();
+    let imported = rows.iter().filter(|r| !r.text.is_empty()).count();
+    let mut with_text: Vec<String> = Vec::new();
+    let changed = mutate_table(app, |s| {
+        // 弹窗打开期间列可能被远端删掉：选中的 id 已不存在就按缺列处理（重建语义列）
+        let picked_text = picked_text.filter(|id| s.data.fields.iter().any(|f| f.id == *id));
+        let picked_duration = picked_duration.filter(|id| s.data.fields.iter().any(|f| f.id == *id));
+        let text_id = picked_text.unwrap_or_else(|| ensure_srt_field(s, "台词", "text"));
+        let duration_id = picked_duration.unwrap_or_else(|| ensure_srt_field(s, "时长", "duration"));
+        if clear {
+            s.data.rows.clear();
+            // 整表换内容：选区 / 编辑会话 / 样式条都指向已不存在的行
+            s.view.selection = None;
+            s.view.editing = None;
+            s.view.bar_shown = false;
+        }
+        for r in &rows {
+            let mut values = serde_json::Map::new();
+            if !r.text.is_empty() {
+                values.insert(text_id.clone(), serde_json::Value::String(r.text.clone()));
+            }
+            values.insert(duration_id.clone(), serde_json::json!(r.duration_secs));
+            let id = nanoid::nanoid!();
+            if !r.text.is_empty() {
+                with_text.push(id.clone());
+            }
+            s.data.rows.push(vault::TableRow { id, values, height: None, styles: None, ai: None });
+        }
+        true
+    });
+    if !changed {
+        return Task::none();
+    }
+    if let Some(s) = app.table.as_mut() {
+        s.view.srt_import = None;
+    }
+    // 空文案占位行不触发 AI 自动生成（它们只是节奏占位，没有可计算内容）
+    crate::table_ai::note_new_rows(app, &with_text);
+    app.notify(NoticeLevel::Success, i18n::fmt("已导入 {n} 条字幕", &[("n", &imported.to_string())]));
+    Task::none()
+}
+
+/// 导入需要的列在表里没有时新建（重名加序号，返回新字段 id）。
+fn ensure_srt_field(s: &mut tv::TableSession, base: &str, field_type: &str) -> String {
+    let mut name = base.to_string();
+    let mut n = 2;
+    while s.data.fields.iter().any(|f| f.name == name) {
+        name = format!("{base}{n}");
+        n += 1;
+    }
+    let id = nanoid::nanoid!();
+    s.data.fields.push(vault::TableField {
+        id: id.clone(),
+        name,
+        field_type: field_type.to_string(),
+        options: None,
+        width: None,
+        calc_type: None,
+        ai: None,
+    });
+    id
 }
 
 // ===== 图片句柄缓存 =====

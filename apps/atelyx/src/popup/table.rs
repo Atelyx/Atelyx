@@ -446,6 +446,17 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
         ],
         PopupState::TableMoreMenu => {
             let table_open = app.ui.last_table_file.clone();
+            let table_ready = app.table.is_some();
+            // 空间 viewer 只读：导入是写操作（保存时会被服务端拒绝），界面级先禁掉
+            let can_write = !matches!(&app.repo_kind, crate::RepoKind::Space(s) if !s.role.can_write());
+            // 导出要表里已有字幕两列可选；导入缺列时按语义名新建，故只看是否打开表格
+            let srt_ready = app.table.as_ref().is_some_and(|s| {
+                !atelyx_core::table_srt::text_field_candidates(&s.data).is_empty()
+                    && !atelyx_core::table_srt::duration_field_candidates(&s.data).is_empty()
+            });
+            let srt_hint = if table_ready { "缺少文案列或时长列" } else { "未打开表格" };
+            let import_ready = table_ready && can_write;
+            let import_hint = if !table_ready { "未打开表格" } else { "只读空间不可导入" };
             vec![
                 (
                     0,
@@ -466,6 +477,24 @@ pub(super) fn entries<'a>(app: &'a App, state: &PopupState, window: iced::window
                     },
                 ),
                 (0, MenuEntry::action_icon(i18n::t("导出 xlsx"), "download", Message::Table(crate::table_view::TableMsg::ExportXlsxPick))),
+                (0, MenuEntry::Action {
+                    label: i18n::t("导出 SRT 字幕").to_string(),
+                    icon: Some("download".into()),
+                    danger: false,
+                    disabled: !srt_ready,
+                    on_press: srt_ready.then(|| Message::Table(crate::table_view::TableMsg::SrtDialogOpen)),
+                    note: None,
+                    hint: (!srt_ready).then(|| srt_hint.to_string()),
+                }),
+                (0, MenuEntry::Action {
+                    label: i18n::t("导入 SRT 字幕…").to_string(),
+                    icon: Some("arrow-up".into()),
+                    danger: false,
+                    disabled: !import_ready,
+                    on_press: import_ready.then(|| Message::Table(crate::table_view::TableMsg::SrtImportPick)),
+                    note: None,
+                    hint: (!import_ready).then(|| import_hint.to_string()),
+                }),
             ]
         }
         PopupState::TableSizeMenu => {
