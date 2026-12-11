@@ -882,3 +882,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 导入 SRT 字幕	SRT 자막 가져오기
 展开全部	전체 펼치기
 收起	접기
+工作过程	작업 과정
+{n} 个步骤	{n}단계
+发送（Enter）	전송(Enter)
+插话	끼어들기
+插话发送（Enter）	끼어들기 전송(Enter)
+插话只支持纯文字	끼어들기는 텍스트만 지원합니다
+插话未送达，请重试	끼어들기가 전달되지 않았습니다. 다시 시도하세요
+已插话，下一步生效	끼어들었습니다. 다음 단계부터 반영됩니다
+输入消息，Enter 发送，Shift+Enter 换行	메시지를 입력하세요. Enter 전송, Shift+Enter 줄바꿈
+输入消息，Enter 插话发送，Shift+Enter 换行	메시지를 입력하세요. Enter 끼어들기 전송, Shift+Enter 줄바꿈

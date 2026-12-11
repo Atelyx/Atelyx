@@ -112,6 +112,12 @@ pub enum RunEvent {
     },
     /// 直写模式的占位消息移除（空回复中断；编排方据此删掉空气泡）。
     MessageRemoved { session_id: String, message_id: String },
+    /// 用户插话已进当前 run（编排方据此刷新消息，展示插话块）。
+    Steered {
+        session_id: String,
+        message_id: String,
+        text: String,
+    },
     /// 失败后即将重试：编排方展示等待态，不写会话。
     Retrying {
         session_id: String,
@@ -142,6 +148,8 @@ enum Step {
     Reasoning(String),
     Narration(String),
     Tool(ToolRow),
+    /// 用户插话（run 中途插入；按步骤顺序回填成 `role: user`）。
+    Steer(String),
 }
 
 impl Step {
@@ -150,6 +158,7 @@ impl Step {
             Step::Reasoning(text) => json!({ "kind": "reasoning", "text": text }),
             Step::Narration(text) => json!({ "kind": "text", "text": text }),
             Step::Tool(row) => row.to_value(),
+            Step::Steer(text) => json!({ "kind": "steer", "text": text }),
         }
     }
 }
@@ -298,89 +307,110 @@ fn expand_assistant(content: &str, steps: Option<&Value>, out: &mut Vec<LlmMessa
         }
         return;
     };
-    // 分组：每轮 = 思考/叙述段 + 其后连续工具行；末轮（无工具行）为最终正文候选
-    let mut rounds: Vec<(String, Vec<&Value>)> = Vec::new();
+    // 同一轮的连续工具调用必须归进同一条 assistant(tool_calls)：拆开会让续聊请求的历史形状
+    // 与实时请求不一致。叙述行是该轮 assistant 的正文；插话是独立的 user 消息，
+    // 按步骤顺序落在前后两轮之间——顺序错一步，模型看到的因果就反了。
     let mut narration = String::new();
-    // 当前轮是否已收工具：同一轮的连续工具调用必须归进同一条 assistant(tool_calls)，
-    // 拆成多条会与实时请求形状不一致（下一轮请求的历史保真度受损）
-    let mut round_open = false;
+    let mut round_tools: Vec<&Value> = Vec::new();
     for s in steps {
         match s.get("kind").and_then(Value::as_str) {
             Some("text") => {
-                if let Some(t) = s.get("text").and_then(Value::as_str) {
-                    narration.push_str(t);
-                }
-                round_open = false; // 叙述之后再有工具 = 新一轮
+                flush_round(&mut narration, &mut round_tools, out, false);
+                narration.push_str(s.get("text").and_then(Value::as_str).unwrap_or(""));
             }
-            Some("tool") => {
-                if round_open {
-                    if let Some(last) = rounds.last_mut() {
-                        last.1.push(s);
-                    }
-                } else {
-                    rounds.push((std::mem::take(&mut narration), vec![s]));
-                    round_open = true;
+            Some("tool") => round_tools.push(s),
+            Some("steer") => {
+                // 无工具的纯叙述段也要先落成 assistant：否则叙述会排到插话之后
+                flush_round(&mut narration, &mut round_tools, out, true);
+                let text = s.get("text").and_then(Value::as_str).unwrap_or("");
+                if !text.is_empty() {
+                    out.push(LlmMessage::User {
+                        parts: vec![text.to_string()],
+                        images: Vec::new(),
+                    });
                 }
             }
             _ => {} // reasoning 不进上下文
         }
     }
-    rounds.push((narration, Vec::new()));
-    let last = rounds.len() - 1;
-    for (i, (texts, tools)) in rounds.into_iter().enumerate() {
-        let calls: Vec<ToolCall> = tools
-            .iter()
-            .filter_map(|t| {
-                let run = t.get("run")?;
-                let id = run.get("id").and_then(Value::as_str)?;
-                if id.starts_with(PENDING_RUN_ID_PREFIX) {
-                    return None; // 合成行不可发送
-                }
-                Some(ToolCall {
-                    id: id.to_string(),
-                    name: run.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
-                    arguments: run
-                        .get("args")
-                        .map(|a| a.to_string())
-                        .unwrap_or_else(|| "{}".to_string()),
-                })
-            })
-            .collect();
-        if !calls.is_empty() {
+    flush_round(&mut narration, &mut round_tools, out, false);
+    if visible_content(content) {
+        out.push(LlmMessage::Assistant {
+            content: Some(content.to_string()),
+            tool_calls: Vec::new(),
+        });
+    } else if !narration.is_empty() {
+        out.push(LlmMessage::Assistant {
+            content: Some(narration),
+            tool_calls: Vec::new(),
+        });
+    }
+}
+
+/// 落一轮工具段：叙述行作 assistant 正文，逐个工具行跟 `role:tool` 回执。
+/// 合成行（pending）不可发送；整轮只剩合成行时退化为纯叙述轮。
+/// `flush_narration` = 无工具也把叙述落成 assistant（插话切段处必须落，否则顺序颠倒）。
+fn flush_round(
+    narration: &mut String,
+    tools: &mut Vec<&Value>,
+    out: &mut Vec<LlmMessage>,
+    flush_narration: bool,
+) {
+    if tools.is_empty() {
+        if flush_narration && !narration.is_empty() {
             out.push(LlmMessage::Assistant {
-                // 纯工具轮正文置 null（空串部分网关 500）
-                content: if texts.is_empty() { None } else { Some(texts) },
-                tool_calls: calls,
-            });
-            for t in tools {
-                if let Some(run) = t.get("run") {
-                    let id = run.get("id").and_then(Value::as_str).unwrap_or("");
-                    if id.is_empty() || id.starts_with(PENDING_RUN_ID_PREFIX) {
-                        continue;
-                    }
-                    let text = run
-                        .get("result")
-                        .and_then(Value::as_str)
-                        .or_else(|| run.get("resultSummary").and_then(Value::as_str))
-                        .unwrap_or("（无结果）");
-                    out.push(LlmMessage::Tool {
-                        tool_call_id: id.to_string(),
-                        content: text.to_string(),
-                    });
-                }
-            }
-        } else if i == last && visible_content(content) {
-            out.push(LlmMessage::Assistant {
-                content: Some(content.to_string()),
-                tool_calls: Vec::new(),
-            });
-        } else if !texts.is_empty() {
-            out.push(LlmMessage::Assistant {
-                content: Some(texts),
+                content: Some(std::mem::take(narration)),
                 tool_calls: Vec::new(),
             });
         }
+        return;
     }
+    let calls: Vec<ToolCall> = tools.iter().filter_map(|t| tool_call_of(t)).collect();
+    if calls.is_empty() {
+        if !narration.is_empty() {
+            out.push(LlmMessage::Assistant {
+                content: Some(std::mem::take(narration)),
+                tool_calls: Vec::new(),
+            });
+        }
+    } else {
+        out.push(LlmMessage::Assistant {
+            // 纯工具轮正文置 null（空串部分网关 500）
+            content: if narration.is_empty() { None } else { Some(std::mem::take(narration)) },
+            tool_calls: calls,
+        });
+        for t in tools.iter() {
+            let Some(run) = t.get("run") else { continue };
+            let id = run.get("id").and_then(Value::as_str).unwrap_or("");
+            if id.is_empty() || id.starts_with(PENDING_RUN_ID_PREFIX) {
+                continue;
+            }
+            let text = run
+                .get("result")
+                .and_then(Value::as_str)
+                .or_else(|| run.get("resultSummary").and_then(Value::as_str))
+                .unwrap_or("（无结果）");
+            out.push(LlmMessage::Tool {
+                tool_call_id: id.to_string(),
+                content: text.to_string(),
+            });
+        }
+    }
+    tools.clear();
+}
+
+/// 工具行 → 线上调用；合成行（未定 id 的流式占位）返回 None。
+fn tool_call_of(t: &Value) -> Option<ToolCall> {
+    let run = t.get("run")?;
+    let id = run.get("id").and_then(Value::as_str)?;
+    if id.starts_with(PENDING_RUN_ID_PREFIX) {
+        return None;
+    }
+    Some(ToolCall {
+        id: id.to_string(),
+        name: run.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+        arguments: run.get("args").map(|a| a.to_string()).unwrap_or_else(|| "{}".to_string()),
+    })
 }
 
 fn visible_content(content: &str) -> bool {
@@ -389,10 +419,18 @@ fn visible_content(content: &str) -> bool {
 
 // ===== 运行枢纽 =====
 
-/// run 注册表：会话 → (取消信号, run 身份)。收尾摘除按身份比对，
+/// run 注册表：会话 → 运行登记（取消信号 + run 身份 + 插话通道）。收尾摘除按身份比对，
 /// 防止旧 run 的收尾摘掉其后继 run 的登记（击穿单 run 不变量）。
 pub struct AgentHub {
-    runs: std::sync::Mutex<HashMap<String, (watch::Sender<bool>, String)>>,
+    runs: std::sync::Mutex<HashMap<String, RunEntry>>,
+}
+
+/// 一次 run 的登记项。
+struct RunEntry {
+    cancel: watch::Sender<bool>,
+    run_id: String,
+    /// 用户插话通道：run 在下一步边界取走，进步骤与线上历史。
+    steer: tokio::sync::mpsc::UnboundedSender<String>,
 }
 
 impl Default for AgentHub {
@@ -415,19 +453,36 @@ impl AgentHub {
 
     /// 停止会话的活跃 run（在途流被截断、未启动的工具不再执行）。返回是否有 run 被停。
     pub fn stop(&self, session_id: &str) -> bool {
-        let tx = self
+        let entry = self
             .runs
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(session_id);
-        tx.map(|(tx, _)| tx.send(true).is_ok()).unwrap_or(false)
+        entry.map(|e| e.cancel.send(true).is_ok()).unwrap_or(false)
     }
 
     /// 停止全部活跃 run（换仓 / 脱离仓库时调用）。
     pub fn stop_all(&self) {
-        for (_, (tx, _)) in self.runs.lock().unwrap_or_else(|e| e.into_inner()).drain() {
-            let _ = tx.send(true);
+        for (_, e) in self.runs.lock().unwrap_or_else(|e| e.into_inner()).drain() {
+            let _ = e.cancel.send(true);
         }
+    }
+
+    /// 向会话的活跃 run 插话（用户运行中再发的消息）。run 在下一步边界取走：进了步骤与线上历史，
+    /// 模型下一次请求即可见。没有活跃 run / 已在收尾时返回可读原因。
+    pub fn steer(&self, session_id: &str, text: &str) -> Result<(), String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err("插话内容为空".to_string());
+        }
+        let runs = self.runs.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(entry) = runs.get(session_id) else {
+            return Err("当前没有进行中的回复，无法插话".to_string());
+        };
+        entry
+            .steer
+            .send(text.to_string())
+            .map_err(|_| "回复正在收尾，插话未送达".to_string())
     }
 
     /// 启动 run：注册取消信号 → 占位 assistant 消息落真源（存储模式）或随 Started 下发快照（直写模式）
@@ -444,6 +499,7 @@ impl AgentHub {
         ctx: ToolCtx,
     ) -> Result<String, String> {
         let (cancel_tx, cancel_rx) = watch::channel(false);
+        let (steer_tx, steer_rx) = tokio::sync::mpsc::unbounded_channel();
         let message_id = uuid_v4();
         let run_id = uuid_v4();
         {
@@ -451,7 +507,10 @@ impl AgentHub {
             if runs.contains_key(&session_id) {
                 return Err("该会话已有回复进行中，无法开始".to_string());
             }
-            runs.insert(session_id.clone(), (cancel_tx, run_id.clone()));
+            runs.insert(
+                session_id.clone(),
+                RunEntry { cancel: cancel_tx, run_id: run_id.clone(), steer: steer_tx },
+            );
         }
         let created_at = now_ms();
         let placeholder = json!({
@@ -504,13 +563,14 @@ impl AgentHub {
                 compaction,
                 ctx,
                 cancel: cancel_rx,
+                steer: steer_rx,
             })
             .await;
             // 收尾按 run 身份摘除：仅当仍是本 run 时移除（防摘掉后继 run 的登记）
             hub.runs
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .retain(|_, (_, rid)| rid != &run_id);
+                .retain(|_, e| e.run_id != run_id);
         });
         Ok(reply_message_id)
     }
@@ -527,6 +587,7 @@ struct RunParams {
     compaction: Option<Value>,
     ctx: ToolCtx,
     cancel: watch::Receiver<bool>,
+    steer: tokio::sync::mpsc::UnboundedReceiver<String>,
 }
 
 /// 一轮 run 的步骤累积态（内容 / 步骤行 / 补丁 rev）。
@@ -610,6 +671,7 @@ async fn run_loop(p: RunParams) {
         compaction,
         mut ctx,
         mut cancel,
+        mut steer,
     } = p;
     // 执行侧与声明同口径：模型返回的未勾选插件工具不得被派发
     ctx.plugin_tools
@@ -658,6 +720,17 @@ async fn run_loop(p: RunParams) {
         if *cancel.borrow() {
             break Err(ABORTED.to_string());
         }
+        // 插话在下一步边界生效：先把已到达的插话收进步骤与线上历史，本轮请求即可见
+        absorb_steers(
+            take_steers(&mut steer),
+            &mut state,
+            &mut llm_history,
+            &persist,
+            &events,
+            &session_id,
+            &message_id,
+            created_at,
+        );
         let steps_base = state.steps.len(); // 本轮工具行的起点（回填线上历史用）
         let mut last_commit = std::time::Instant::now() - std::time::Duration::from_millis(50);
         state.rev += 1;
@@ -744,11 +817,36 @@ async fn run_loop(p: RunParams) {
         let done_calls: Vec<(usize, ToolCall)> =
             std::mem::take(&mut *calls.lock().unwrap_or_else(|e| e.into_inner()));
         if done_calls.is_empty() {
-            // 最终轮：正文 = 本轮叙述增量
-            state.content = std::mem::take(&mut *round_text.lock().unwrap_or_else(|e| e.into_inner()));
-            state.rev += 1;
-            state.commit_patch(&persist, &events, &session_id, &message_id, created_at);
-            break Ok(());
+            let text = std::mem::take(&mut *round_text.lock().unwrap_or_else(|e| e.into_inner()));
+            let steers = take_steers(&mut steer);
+            if steers.is_empty() {
+                // 最终轮：正文 = 本轮叙述增量
+                state.content = text;
+                state.rev += 1;
+                state.commit_patch(&persist, &events, &session_id, &message_id, created_at);
+                break Ok(());
+            }
+            // 收尾前刚好有插话：本轮文本先固化为叙述步（否则会被下一轮正文覆盖），
+            // 再收插话跑下一步——用户插话就该让模型再答一次，而不是被丢掉
+            if !text.is_empty() {
+                state.steps.push(Step::Narration(text.clone()));
+                llm_history.push(LlmMessage::Assistant {
+                    content: Some(text),
+                    tool_calls: Vec::new(),
+                });
+            }
+            state.content.clear();
+            absorb_steers(
+                steers,
+                &mut state,
+                &mut llm_history,
+                &persist,
+                &events,
+                &session_id,
+                &message_id,
+                created_at,
+            );
+            continue;
         }
         // 叙述增量固化为叙述步：插到本轮首个工具行之前（保持发生顺序）
         let narration = std::mem::take(&mut *round_text.lock().unwrap_or_else(|e| e.into_inner()));
@@ -827,6 +925,53 @@ async fn run_loop(p: RunParams) {
                 });
             }
         }
+    }
+}
+
+/// 取走已到达的插话（按到达顺序；空白丢弃）。
+fn take_steers(steer: &mut tokio::sync::mpsc::UnboundedReceiver<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    while let Ok(text) = steer.try_recv() {
+        let text = text.trim().to_string();
+        if !text.is_empty() {
+            out.push(text);
+        }
+    }
+    out
+}
+
+/// 收下插话：进步骤（界面按发生顺序展示）+ 进线上历史（下一步请求即可见），并落一次补丁。
+/// 补丁先落再发事件：编排方收到 `Steered` 就重取消息，晚发会读到还没写进插话块的旧消息。
+fn absorb_steers(
+    steers: Vec<String>,
+    state: &mut RunState,
+    llm_history: &mut Vec<LlmMessage>,
+    persist: &RunPersist,
+    events: &tokio::sync::mpsc::UnboundedSender<RunEvent>,
+    session_id: &str,
+    message_id: &str,
+    created_at: i64,
+) {
+    if steers.is_empty() {
+        return;
+    }
+    let mut absorbed = Vec::with_capacity(steers.len());
+    for text in steers {
+        llm_history.push(LlmMessage::User {
+            parts: vec![text.clone()],
+            images: Vec::new(),
+        });
+        state.steps.push(Step::Steer(text.clone()));
+        absorbed.push(text);
+    }
+    state.rev += 1;
+    state.commit_patch(persist, events, session_id, message_id, created_at);
+    for text in absorbed {
+        let _ = events.send(RunEvent::Steered {
+            session_id: session_id.to_string(),
+            message_id: message_id.to_string(),
+            text,
+        });
     }
 }
 
@@ -1511,6 +1656,78 @@ mod tests {
         }
         let bad = json!({ "summary": "x", "upToMessageId": "不存在" });
         assert_eq!(history_to_llm_messages(&history, Some(&bad)).len(), 3);
+    }
+
+    #[test]
+    fn steer_lands_between_the_rounds_it_split() {
+        // 插话的历史回填必须落在它插入的位置：前一轮工具结果之后、后一轮请求之前
+        let history = vec![json!({
+            "id": "a1", "role": "assistant", "content": "好了", "createdAt": 2,
+            "steps": [
+                { "kind": "text", "text": "先看 a" },
+                { "kind": "tool", "run": { "id": "c1", "name": "read_file", "status": "done",
+                    "args": { "path": "a.md" }, "result": "A", "resultSummary": "a.md" } },
+                { "kind": "steer", "text": "顺便看下 b.md" },
+                { "kind": "tool", "run": { "id": "c2", "name": "read_file", "status": "done",
+                    "args": { "path": "b.md" }, "result": "B", "resultSummary": "b.md" } },
+            ]
+        })];
+        let msgs = history_to_llm_messages(&history, None);
+        // assistant(先看 a + c1) → tool c1 → user(插话) → assistant(c2) → tool c2 → 最终正文
+        assert_eq!(msgs.len(), 6);
+        match &msgs[3] {
+            LlmMessage::Assistant { content, tool_calls } => {
+                assert!(content.is_none(), "纯工具轮正文置 null");
+                assert_eq!(tool_calls[0].id, "c2");
+            }
+            other => panic!("{other:?}"),
+        }
+        match &msgs[2] {
+            LlmMessage::User { parts, .. } => assert_eq!(parts, &["顺便看下 b.md".to_string()]),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(&msgs[1], LlmMessage::Tool { tool_call_id, .. } if tool_call_id == "c1"));
+        assert!(matches!(&msgs[4], LlmMessage::Tool { tool_call_id, .. } if tool_call_id == "c2"));
+        match &msgs[5] {
+            LlmMessage::Assistant { content, .. } => assert_eq!(content.as_deref(), Some("好了")),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn narration_before_steer_keeps_its_order() {
+        // 插话前只有叙述、没有工具：叙述仍要作为 assistant 落在插话之前
+        let history = vec![json!({
+            "id": "a1", "role": "assistant", "content": "好了", "createdAt": 2,
+            "steps": [
+                { "kind": "text", "text": "我看看" },
+                { "kind": "steer", "text": "改成看 b" },
+            ]
+        })];
+        let msgs = history_to_llm_messages(&history, None);
+        assert_eq!(msgs.len(), 3);
+        match &msgs[0] {
+            LlmMessage::Assistant { content, tool_calls } => {
+                assert_eq!(content.as_deref(), Some("我看看"));
+                assert!(tool_calls.is_empty());
+            }
+            other => panic!("{other:?}"),
+        }
+        match &msgs[1] {
+            LlmMessage::User { parts, .. } => assert_eq!(parts, &["改成看 b".to_string()]),
+            other => panic!("{other:?}"),
+        }
+        match &msgs[2] {
+            LlmMessage::Assistant { content, .. } => assert_eq!(content.as_deref(), Some("好了")),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn steer_without_running_reply_is_rejected() {
+        let hub = AgentHub::new();
+        assert!(hub.steer("s1", "看看这个").is_err());
+        assert!(hub.steer("s1", "   ").is_err(), "空白插话不该进 run");
     }
 
     #[test]

@@ -114,6 +114,8 @@ pub fn composer<'a>(
         ComposerScope::Card { node } => crate::canvas_chat::is_streaming(app, node),
         ComposerScope::Panel => crate::chat_view::is_streaming(app),
     };
+    // 运行中面板输入即插话：占位文案跟着换，免得用户以为按 Enter 会被丢
+    let steer = streaming && steer_supported(app, scope);
     // 斜杠命令只挂面板输入区：画布卡的压缩入口在卡头，卡片输入保持纯文本
     let slash_open =
         matches!(scope, ComposerScope::Panel) && slash_command(draft).is_some();
@@ -129,7 +131,11 @@ pub fn composer<'a>(
     let surface = crate::chat_input::Input::new(draft, TagSource::Refs(refs), route)
         .picker_open(picker.is_some())
         .command_open(slash_open)
-        .placeholder("输入消息，Enter 发送，Shift+Enter 换行")
+        .placeholder(if steer {
+            i18n::t("输入消息，Enter 插话发送，Shift+Enter 换行")
+        } else {
+            i18n::t("输入消息，Enter 发送，Shift+Enter 换行")
+        })
         .scale(s);
     inner = inner.push(
         container(iced::Element::new(surface))
@@ -161,7 +167,8 @@ pub fn composer<'a>(
     Some(col.into())
 }
 
-/// 工具排（输入盒内底部）：左 + / Agent / 模型·等级；右 发送 / 停止。
+/// 工具排（输入盒内底部）：左 + / Agent / 模型·等级；右 停止 / 发送。
+/// 运行中支持插话的作用域多一个发送钮（插话发送），停止钮另占一格。
 /// 宽度按容器实测分配：标签够放给满、不够先截断、再窄整段隐藏，更窄时触发钮一并收起。
 fn tool_row<'a>(
     app: &'a App,
@@ -172,15 +179,16 @@ fn tool_row<'a>(
 ) -> iced::Element<'a, Message> {
     let config = config_scope(app, scope);
     let scope = scope.clone();
-    let fixed = tool_row_fixed_width(s);
+    let steer = streaming && steer_supported(app, &scope);
+    let fixed = tool_row_fixed_width(s, steer);
     let label_size = label_font_size(s);
     iced::widget::responsive(move |size| {
-        // 连两个触发钮的图标列都放不下：只留 + 与发送，避免把发送钮挤出画面
+        // 连两个触发钮的图标列都放不下：只留 + 与尾部动作钮，避免把发送钮挤出画面
         if size.width < fixed {
             return row![
                 plus_trigger(app, window, &scope, s),
                 Space::new().width(Length::Fill),
-                send_trigger(window, &scope, streaming, s),
+                tail_actions(window, &scope, streaming, steer, s),
             ]
             .spacing(TOOL_ROW_GAP * s)
             .width(Length::Fill)
@@ -197,7 +205,7 @@ fn tool_row<'a>(
             agent_trigger(app, window, &config, s, agent_w),
             model_trigger(app, window, &config, s, model_w),
             Space::new().width(Length::Fill),
-            send_trigger(window, &scope, streaming, s),
+            tail_actions(window, &scope, streaming, steer, s),
         ]
         .spacing(TOOL_ROW_GAP * s)
         .width(Length::Fill)
@@ -207,6 +215,36 @@ fn tool_row<'a>(
     // responsive 默认双轴 Fill，不限高会把工具排拉满输入盒剩余高度
     .height(Length::Shrink)
     .into()
+}
+
+/// 运行中能否插话：面板会话可以，画布卡会话（卡片输入或面板绑定卡会话）不行——
+/// 卡的消息真源在节点上，run 中插话没有可追加的会话侧记录。
+fn steer_supported(app: &App, scope: &ComposerScope) -> bool {
+    matches!(scope, ComposerScope::Panel)
+        && app
+            .chat
+            .active
+            .as_deref()
+            .and_then(crate::canvas_chat::node_of_session)
+            .is_none()
+}
+
+/// 工具排尾部动作：运行中是「停止（+ 插话发送）」，空闲只有发送。
+fn tail_actions<'a>(
+    window: iced::window::Id,
+    scope: &ComposerScope,
+    streaming: bool,
+    steer: bool,
+    s: f32,
+) -> iced::Element<'a, Message> {
+    let mut actions = row![].spacing(TOOL_ROW_GAP * s).align_y(iced::alignment::Vertical::Center);
+    if streaming {
+        actions = actions.push(stop_trigger(window, scope, s));
+    }
+    if !streaming || steer {
+        actions = actions.push(send_trigger(window, scope, steer, s));
+    }
+    actions.into()
 }
 
 fn send_stop_msg(scope: &ComposerScope, stop: bool) -> Message {
@@ -229,17 +267,18 @@ fn send_stop_msg(scope: &ComposerScope, stop: bool) -> Message {
     }
 }
 
-/// 只留 `+` 与发送钮时的不可压缩宽（三个子项两段间距），再窄的位置连这两个钮都放不下。
-fn tool_row_min_width(s: f32) -> f32 {
+/// 只留 `+` 与尾部动作钮时的不可压缩宽（子项间距随动作钮个数变化）。
+fn tool_row_min_width(s: f32, steer: bool) -> f32 {
     let plus = (PLUS_ICON_PX * s).max(8.0) + 2.0 * TOOL_BTN_PAD_X * s;
     let send = (SEND_BOX_PX * s).max(18.0);
-    plus + send + 2.0 * TOOL_ROW_GAP * s
+    // 运行中：停止钮 + 插话发送钮，三段间距；空闲：只有发送钮，两段间距
+    plus + send + 2.0 * TOOL_ROW_GAP * s + if steer { send + TOOL_ROW_GAP * s } else { 0.0 }
 }
 
 /// 工具排里不可压缩的宽度合计：最小排布 + 两个触发钮的宽度与间距。
 /// 标签只能在这之外的余量里分配（漏算任一项都会把发送钮挤出面板）。
-fn tool_row_fixed_width(s: f32) -> f32 {
-    tool_row_min_width(s) + 2.0 * TOOL_ROW_GAP * s + 2.0 * trigger_chrome_width(s)
+fn tool_row_fixed_width(s: f32, steer: bool) -> f32 {
+    tool_row_min_width(s, steer) + 2.0 * TOOL_ROW_GAP * s + 2.0 * trigger_chrome_width(s)
 }
 
 fn trigger_icon_px(s: f32) -> f32 {
@@ -315,33 +354,43 @@ fn plus_trigger<'a>(
     .into()
 }
 
-/// 发送 / 停止圆钮。
+/// 发送圆钮；运行中即插话发送（进当前回复的下一步边界）。
 fn send_trigger<'a>(
     window: iced::window::Id,
     scope: &ComposerScope,
-    streaming: bool,
+    steer: bool,
     s: f32,
 ) -> iced::Element<'a, Message> {
     let box_px = (SEND_BOX_PX * s).max(18.0);
-    if streaming {
-        controls::icon_button(
-            "square",
-            (14.0 * s).max(9.0),
-            box_px,
-            controls::Variant::Secondary,
-            Some(send_stop_msg(scope, true)),
-            Some((window, "停止生成".to_string())),
-        )
+    let tip = if steer {
+        i18n::t("插话发送（Enter）")
     } else {
-        controls::icon_button(
-            "arrow-up",
-            (14.0 * s).max(9.0),
-            box_px,
-            controls::Variant::Primary,
-            Some(send_stop_msg(scope, false)),
-            Some((window, "发送（Enter）".to_string())),
-        )
-    }
+        i18n::t("发送（Enter）")
+    };
+    controls::icon_button(
+        "arrow-up",
+        (14.0 * s).max(9.0),
+        box_px,
+        controls::Variant::Primary,
+        Some(send_stop_msg(scope, false)),
+        Some((window, tip.to_string())),
+    )
+}
+
+/// 停止生成圆钮（只在运行中出现）。
+fn stop_trigger<'a>(
+    window: iced::window::Id,
+    scope: &ComposerScope,
+    s: f32,
+) -> iced::Element<'a, Message> {
+    controls::icon_button(
+        "square",
+        (14.0 * s).max(9.0),
+        (SEND_BOX_PX * s).max(18.0),
+        controls::Variant::Secondary,
+        Some(send_stop_msg(scope, true)),
+        Some((window, i18n::t("停止生成").to_string())),
+    )
 }
 
 /// 标签被截断时给触发钮挂悬停全文，未截断不挂（避免多余提示）。
@@ -908,13 +957,16 @@ mod tests {
         assert!(estimate_width(&shown, size) <= 20.0, "{shown}");
     }
 
-    /// 固定占用 = `+` 钮 + 发送钮 + 四个行间距 + 两个触发钮的图形列；
+    /// 固定占用 = `+` 钮 + 发送钮 + 四个行间距 + 两个触发钮的图形列（运行中再加停止钮与其间距）；
     /// 漏算任一项，标签就会把发送钮挤出面板；最窄兜底只看最小排布（这条锁住核算公式）。
     #[test]
     fn fixed_width_accounts_for_every_tool() {
         // 1x：plus 13+12、send 28、间距 4×6、触发钮 (12+12+10+8)
-        assert!((tool_row_fixed_width(1.0) - 161.0).abs() < 1e-3);
+        assert!((tool_row_fixed_width(1.0, false) - 161.0).abs() < 1e-3);
+        // 运行中多一个停止钮 + 一段间距
+        assert!((tool_row_fixed_width(1.0, true) - 195.0).abs() < 1e-3);
         // 收掉两个触发钮后只剩 plus + send + 两段间距，最窄面板也要放得下
-        assert!((tool_row_min_width(1.0) - 65.0).abs() < 1e-3);
+        assert!((tool_row_min_width(1.0, false) - 65.0).abs() < 1e-3);
+        assert!((tool_row_min_width(1.0, true) - 99.0).abs() < 1e-3);
     }
 }

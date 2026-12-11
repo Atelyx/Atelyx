@@ -882,3 +882,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 导入 SRT 字幕	SRT 字幕を読み込む
 展开全部	すべて表示
 收起	折りたたむ
+工作过程	作業プロセス
+{n} 个步骤	{n} ステップ
+发送（Enter）	送信（Enter）
+插话	割り込み
+插话发送（Enter）	割り込み送信（Enter）
+插话只支持纯文字	割り込みはテキストのみ対応です
+插话未送达，请重试	割り込みを送信できませんでした。再試行してください
+已插话，下一步生效	割り込み済み。次のステップで反映されます
+输入消息，Enter 发送，Shift+Enter 换行	メッセージを入力、Enter で送信、Shift+Enter で改行
+输入消息，Enter 插话发送，Shift+Enter 换行	メッセージを入力、Enter で割り込み送信、Shift+Enter で改行

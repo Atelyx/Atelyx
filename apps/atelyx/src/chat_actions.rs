@@ -288,7 +288,11 @@ impl ChatState {
                     }
                     if let Some(steps) = m.get("steps").and_then(Value::as_array) {
                         for st in steps {
-                            if st.get("kind").and_then(Value::as_str) == Some("text") {
+                            // 叙述行与插话块都按 Markdown 渲染
+                            if matches!(
+                                st.get("kind").and_then(Value::as_str),
+                                Some("text") | Some("steer")
+                            ) {
                                 if let Some(text) = st.get("text").and_then(Value::as_str) {
                                     if !text.is_empty() {
                                         let key = source_hash(text);
@@ -611,7 +615,8 @@ fn collect_doc_keys(messages: &[Value], keys: &mut HashSet<u64>) {
         }
         if let Some(steps) = m.get("steps").and_then(Value::as_array) {
             for st in steps {
-                if st.get("kind").and_then(Value::as_str) == Some("text") {
+                // 叙述行与插话块都按 Markdown 渲染
+                if matches!(st.get("kind").and_then(Value::as_str), Some("text") | Some("steer")) {
                     if let Some(text) = st.get("text").and_then(Value::as_str) {
                         if !text.is_empty() {
                             keys.insert(source_hash(text));
@@ -1494,6 +1499,12 @@ fn send_now(app: &mut App, space_prompt: Option<String>) -> iced::Task<Message> 
         restore!();
         return iced::Task::none();
     }
+    // 运行中再发 = 插话：进当前 run 的下一步边界（另起 run 会撞「同会话单 run」不变量）
+    if let Some(session_id) = app.chat.active.clone() {
+        if app.chat.streaming.contains(&session_id) || hub().is_running(&session_id) {
+            return steer_now(app, &session_id, display, images, refs);
+        }
+    }
     // 压缩按会话单飞：别的会话在压缩不应阻塞本会话发送
     if app
         .chat
@@ -1600,6 +1611,36 @@ fn send_now(app: &mut App, space_prompt: Option<String>) -> iced::Task<Message> 
             }),
         },
     )
+}
+
+/// 运行中再发：正文插进当前 run 的下一步边界。
+/// 带图 / 引用的消息无法在 run 中重放（图片要落盘、引用要注入界面态），直接拒绝并保留输入。
+fn steer_now(
+    app: &mut App,
+    session_id: &str,
+    text: String,
+    images: Vec<PendingImage>,
+    refs: Vec<ai_refs::RefEntry>,
+) -> iced::Task<Message> {
+    if !images.is_empty() || !refs.is_empty() {
+        app.chat.pending_images = images;
+        app.chat.mention_refs = refs;
+        app.notify(crate::NoticeLevel::Warning, i18n::t("插话只支持纯文字"));
+        return iced::Task::none();
+    }
+    match hub().steer(session_id, &text) {
+        Ok(()) => {
+            app.chat.input.clear();
+            // 插话要等到下一步边界才进消息，先给一次受理反馈，免得像是被吞掉
+            app.notify(crate::NoticeLevel::Info, i18n::t("已插话，下一步生效"));
+            iced::Task::none()
+        }
+        // 失败不清输入：内容还在，用户可直接改走重新发送
+        Err(_) => {
+            app.notify(crate::NoticeLevel::Warning, i18n::t("插话未送达，请重试"));
+            iced::Task::none()
+        }
+    }
 }
 
 /// 两段式发送的续跑包（附件落盘回执后消费）。
@@ -2197,6 +2238,7 @@ fn track_retry(app: &mut App, event: &RunEvent) {
         | RunEvent::Finished { message_id, .. }
         | RunEvent::Failed { message_id, .. }
         | RunEvent::Retrying { message_id, .. }
+        | RunEvent::Steered { message_id, .. }
         | RunEvent::Snapshot { message_id, .. }
         | RunEvent::MessageRemoved { message_id, .. } => message_id,
     };
@@ -2231,8 +2273,8 @@ fn track_retry(app: &mut App, event: &RunEvent) {
         | RunEvent::Failed { .. } => {
             app.chat.retrying.remove(message_id);
         }
-        // 直写快照不表示重试结束（本轮起点提交也会发快照）
-        RunEvent::Snapshot { .. } | RunEvent::MessageRemoved { .. } => {}
+        // 直写快照不表示重试结束（本轮起点提交也会发快照）；插话也不结束等待中的重试
+        RunEvent::Snapshot { .. } | RunEvent::MessageRemoved { .. } | RunEvent::Steered { .. } => {}
     }
 }
 
@@ -2310,6 +2352,11 @@ fn on_run_event(app: &mut App, event: RunEvent) -> iced::Task<Message> {
         }
         // 重试等待态已由 track_retry 落状态：只需贴底跟随，让等待行可见
         RunEvent::Retrying { .. } => tail(follow),
+        // 插话已进步骤：立即投影（不必等下一次流式节流拍）
+        RunEvent::Steered { .. } => {
+            app.chat.refresh_session(&session_id);
+            tail(follow)
+        }
         // 直写快照（画布卡会话）：面板投影不消费，由画布侧应用
         RunEvent::Snapshot { .. } | RunEvent::MessageRemoved { .. } => iced::Task::none(),
     }
@@ -2325,6 +2372,7 @@ fn event_session(event: &RunEvent) -> &str {
         | RunEvent::Finished { session_id, .. }
         | RunEvent::Failed { session_id, .. }
         | RunEvent::Retrying { session_id, .. }
+        | RunEvent::Steered { session_id, .. }
         | RunEvent::Snapshot { session_id, .. }
         | RunEvent::MessageRemoved { session_id, .. } => session_id,
     }
@@ -3117,6 +3165,7 @@ fn forward_plugin_event(app: &mut App, event: &RunEvent, due: bool) {
         | RunEvent::Finished { message_id, .. }
         | RunEvent::Failed { message_id, .. }
         | RunEvent::Retrying { message_id, .. }
+        | RunEvent::Steered { message_id, .. }
         | RunEvent::Snapshot { message_id, .. }
         | RunEvent::MessageRemoved { message_id, .. } => message_id.clone(),
     };

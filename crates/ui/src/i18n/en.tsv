@@ -882,3 +882,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 导入 SRT 字幕	Import SRT subtitles
 展开全部	Show all
 收起	Collapse
+工作过程	Process
+{n} 个步骤	{n} steps
+发送（Enter）	Send (Enter)
+插话	Steer
+插话发送（Enter）	Steer (Enter)
+插话只支持纯文字	Steer accepts text only
+插话未送达，请重试	Steer was not delivered, try again
+已插话，下一步生效	Steered; applies from the next step
+输入消息，Enter 发送，Shift+Enter 换行	Message, Enter to send, Shift+Enter for a new line
+输入消息，Enter 插话发送，Shift+Enter 换行	Message, Enter to steer, Shift+Enter for a new line

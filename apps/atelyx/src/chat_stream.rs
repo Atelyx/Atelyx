@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use iced::widget::text::{Span, Wrapping};
 use iced::widget::{button, column, container, row, space};
 use iced::{border, Length, Padding};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::chat_actions::ChatMsg;
 use crate::markdown_select::{ChatSelection, SelectRun, SelectScope, SelectableRich};
@@ -95,8 +95,12 @@ fn retry_block<'a>(
             title: if notice.ready { "等待服务就绪" } else { "请求重试" }.to_string(),
             summary: notice.summary(),
             mono_summary: false,
-            body: format!("{waits}\n\n失败原因：{}", notice.reason),
+            body: Some(step_text_body(
+                &format!("{waits}\n\n失败原因：{}", notice.reason),
+                ctx.scale,
+            )),
             empty_hint: "",
+            card: true,
         },
     )
 }
@@ -175,7 +179,7 @@ pub fn message_column<'a>(
         match m["role"].as_str() {
             Some("user") => col = col.push(user_bubble(m, message_id, is_last, &ctx)),
             Some("assistant") => {
-                col = col.push(assistant_block(m, is_streaming_msg, message_id, is_last, &ctx))
+                col = col.push(assistant_block(m, is_streaming_msg, message_id, &ctx))
             }
             _ => {}
         }
@@ -253,7 +257,7 @@ fn compaction_marker(session: &Value, scale: f32) -> Option<iced::Element<'stati
 }
 
 /// user 气泡（右对齐、按内容收缩、上限 560px、displayContent 优先；引用标签按
-/// mention 胶囊渲染，图片附件出缩略图行；非末条的超长正文折叠到 [`USER_FOLD`] 行）。
+/// mention 胶囊渲染，图片附件出缩略图行；非末条的超长正文折叠到 [`USER_FOLD_LINES`] 行）。
 fn user_bubble<'a>(
     m: &'a Value,
     message_id: &str,
@@ -274,12 +278,12 @@ fn user_bubble<'a>(
     // 一个巨大的空盒子）；带引用的消息用 mention 候选解析（胶囊高亮）
     let body: iced::Element<'a, Message> = if !sig.is_empty() {
         let doc_key = crate::chat_actions::doc_key(source, &sig);
-        foldable_doc(ctx, !is_last, user_key(message_id), source, doc_key, scope, USER_FOLD)
+        foldable_doc(ctx, !is_last, user_key(message_id), source, doc_key, scope, USER_FOLD_LINES)
     } else if is_plain_line(source) {
         plain_body(ctx.body(), source, scope)
     } else {
         let doc_key = crate::chat_actions::source_hash(source);
-        foldable_doc(ctx, !is_last, user_key(message_id), source, doc_key, scope, USER_FOLD)
+        foldable_doc(ctx, !is_last, user_key(message_id), source, doc_key, scope, USER_FOLD_LINES)
     };
     col = col.push(
         container(body)
@@ -359,13 +363,13 @@ fn attachment_thumb<'a>(ctx: &StreamCtx<'a>, rel: &str) -> iced::Element<'a, Mes
     }
 }
 
-/// assistant 块（无气泡全宽）：步骤块（思考 / 工具可折叠 / 叙述行）+ 最终正文 + 操作。
-/// 非末条且非流式的超长正文折叠到 [`REPLY_FOLD`] 行。
+/// assistant 块（无气泡全宽）：步骤块（思考 / 工具可折叠 / 叙述行 / 插话）+ 最终正文 + 操作。
+/// 回复结束且有正文时工作步骤收进「工作过程」折叠行（默认收起），正文本身不折叠。
+/// 插话把工作步骤切成多段：每段各自聚合，插话块始终可见。
 fn assistant_block<'a>(
     m: &'a Value,
     streaming: bool,
     message_id: &str,
-    is_last: bool,
     ctx: &StreamCtx<'a>,
 ) -> iced::Element<'a, Message> {
     let content = m.get("content").and_then(Value::as_str).unwrap_or("");
@@ -373,42 +377,60 @@ fn assistant_block<'a>(
     let s = ctx.scale;
     let final_scope = part_scope(message_id, steps.map_or(0, |s| s.len()) + 1);
     let mut col = column![].spacing(6.0 * s);
+    // 流式中工作行平铺（看得见正在做什么）；回复结束且有正文才收起——中途还有工具调用时不藏
+    let folded = !streaming && !content.is_empty();
+    let mut rows: Vec<iced::Element<'a, Message>> = Vec::new();
+    let mut seg = 0usize;
+    let mut flat_rows = false;
     if let Some(steps) = steps {
         let last_step = steps.len().saturating_sub(1);
-        for (idx, s) in steps.iter().enumerate() {
+        for (idx, st) in steps.iter().enumerate() {
             let key = format!("{message_id}:{idx}");
-            match s.get("kind").and_then(Value::as_str) {
-                Some("reasoning") => {
-                    col = col.push(reasoning_block(ctx, s, streaming && idx == last_step, &key))
+            match st.get("kind").and_then(Value::as_str) {
+                Some("steer") => {
+                    // 插话是用户新输入：先收掉它之前的工作行，插话块本身不进折叠
+                    if !rows.is_empty() {
+                        let seg_rows = std::mem::take(&mut rows);
+                        flat_rows |= !folded;
+                        col = col.push(pack_segment(
+                            ctx,
+                            &process_key(message_id, seg),
+                            seg_rows,
+                            folded,
+                        ));
+                        seg += 1;
+                    }
+                    let text = st.get("text").and_then(Value::as_str).unwrap_or("");
+                    col = col.push(steer_block(
+                        ctx,
+                        text,
+                        steer_key(message_id, idx),
+                        part_scope(message_id, idx + 1),
+                    ));
                 }
+                Some("reasoning") => rows
+                    .push(reasoning_block(ctx, st, streaming && idx == last_step, &key)),
                 Some("text") => {
-                    let t = s.get("text").and_then(Value::as_str).unwrap_or("");
+                    let t = st.get("text").and_then(Value::as_str).unwrap_or("");
                     if !t.is_empty() {
-                        col = col.push(markdown_doc(ctx.body(), t, part_scope(message_id, idx + 1)));
+                        rows.push(markdown_doc(ctx.body(), t, part_scope(message_id, idx + 1)));
                     }
                 }
-                Some("tool") => col = col.push(tool_block(ctx, s, &key)),
+                Some("tool") => rows.push(tool_block(ctx, st, &key)),
                 _ => {}
             }
         }
     }
-    let has_tools = steps
-        .map(|ss| ss.iter().any(|s| s.get("kind") == Some(&json!("tool"))))
-        .unwrap_or(false);
-    if has_tools && !content.is_empty() {
+    if !rows.is_empty() {
+        flat_rows |= !folded;
+        col = col.push(pack_segment(ctx, &process_key(message_id, seg), rows, folded));
+    }
+    if flat_rows && !content.is_empty() {
         col = col.push(controls::h_divider_subtle());
     }
     if !content.is_empty() {
         let doc_key = crate::chat_actions::source_hash(content);
-        col = col.push(foldable_doc(
-            ctx,
-            !streaming && !is_last,
-            reply_key(message_id),
-            content,
-            doc_key,
-            final_scope,
-            REPLY_FOLD,
-        ));
+        col = col.push(doc_by_key(ctx.body(), content, doc_key, final_scope));
     }
     // 重试行只挂在流式末条消息上（历史消息即便存在等待态也不重绘）
     if let Some(notice) = ctx.retry.filter(|_| streaming) {
@@ -443,8 +465,9 @@ fn reasoning_block<'a>(
             title: "思考过程".to_string(),
             summary: summary.to_string(),
             mono_summary: false,
-            body: full.to_string(),
+            body: (!full.is_empty()).then(|| step_text_body(full, ctx.scale)),
             empty_hint: "思考内容为空",
+            card: true,
         },
     )
 }
@@ -494,8 +517,9 @@ fn tool_block<'a>(ctx: &StreamCtx<'a>, s: &'a Value, key: &str) -> iced::Element
             title: atelyx_core::ai::tools::tool_label(&name).to_string(),
             summary,
             mono_summary: true,
-            body: detail,
+            body: Some(step_text_body(&detail, ctx.scale)),
             empty_hint: "",
+            card: true,
         },
     )
 }
@@ -511,8 +535,27 @@ struct StepBlock<'a> {
     summary: String,
     /// 摘要是否等宽字体（工具参数 / 结果摘要用）。
     mono_summary: bool,
-    body: String,
+    /// 展开态正文；`None` = 无正文（展开只显示 `empty_hint`）。
+    body: Option<iced::Element<'a, Message>>,
     empty_hint: &'a str,
+    /// 是否画卡片底与边框（步骤块自成卡片；工作过程只是承载层，内里步骤已各自成卡）。
+    card: bool,
+}
+
+/// 步骤块展开态正文：小字次要色，超高在块内滚动（160px，随 scale 缩放）。
+fn step_text_body<'a>(body: &str, s: f32) -> iced::Element<'a, Message> {
+    scroll::v_scaled(
+        container(
+            text(body.to_string())
+                .size(pal::fs_micro() * s)
+                .color(pal::text_secondary()),
+        )
+        .width(Length::Fill)
+        .padding(Padding::ZERO.vertical(6.0 * s)),
+        s,
+    )
+    .height(160.0 * s)
+    .into()
 }
 
 /// 折叠块摘要单行化：换行与制表并成空格、其余控制符丢弃（工具结果天然多行）。
@@ -565,6 +608,7 @@ fn details_block<'a>(
         mono_summary,
         body,
         empty_hint,
+        card,
     } = spec;
     let open = ctx.expanded.contains(key);
     let s = ctx.scale;
@@ -599,21 +643,9 @@ fn details_block<'a>(
         .on_press(toggle_msg);
     let mut col = column![header];
     if open {
-        if !body.is_empty() {
+        if let Some(body) = body {
             col = col.push(controls::h_divider_subtle());
-            col = col.push(
-                scroll::v_scaled(
-                    container(
-                        text(body.to_string())
-                            .size(pal::fs_micro() * s)
-                            .color(pal::text_secondary()),
-                    )
-                    .width(Length::Fill)
-                    .padding(Padding::ZERO.vertical(6.0 * s)),
-                    s,
-                )
-                .height(160.0 * s),
-            );
+            col = col.push(body);
         } else if !empty_hint.is_empty() {
             col = col.push(
                 container(
@@ -626,40 +658,127 @@ fn details_block<'a>(
         }
     }
     // 卡片与回复正文同宽同位：正文已无根留白，卡片无需额外内缩（消息列边距即两者共同边界）
-    container(col)
-        .width(Length::Fill)
+    let shell = container(col).width(Length::Fill);
+    if card {
+        shell
+            .style(|_| container::Style {
+                background: Some(pal::bg_sunken().into()),
+                border: border::Border {
+                    width: 0.5,
+                    radius: pal::RADIUS_SM.into(),
+                    color: pal::border(),
+                },
+                ..Default::default()
+            })
+            .into()
+    } else {
+        shell.into()
+    }
+}
+
+/// 工作过程聚合行的开合键（内含的步骤块各自另有「消息 id:步骤序」键）。
+/// 插话把工作行切成多段，每段的聚合行各占一个键。
+fn process_key(message_id: &str, seg: usize) -> String {
+    if seg == 0 {
+        format!("{message_id}:process")
+    } else {
+        format!("{message_id}:process:{seg}")
+    }
+}
+
+/// 一段连续工作行：结束态收进一条「工作过程」折叠行，流式中平铺。
+fn pack_segment<'a>(
+    ctx: &StreamCtx<'a>,
+    key: &str,
+    rows: Vec<iced::Element<'a, Message>>,
+    folded: bool,
+) -> iced::Element<'a, Message> {
+    let mut body = column![].spacing(6.0 * ctx.scale);
+    let count = rows.len();
+    for r in rows {
+        body = body.push(r);
+    }
+    if folded {
+        process_block(ctx, key, count, body.into())
+    } else {
+        body.into()
+    }
+}
+
+/// 插话块：正文之上的用户新输入，左侧强调条标出「这是你中途说的」，不参与折叠。
+/// 插话本身也是用户写的话，超长同样收起到 [`USER_FOLD_LINES`] 行。
+fn steer_block<'a>(
+    ctx: &StreamCtx<'a>,
+    body_text: &'a str,
+    key: String,
+    scope: u64,
+) -> iced::Element<'a, Message> {
+    let s = ctx.scale;
+    let label = row![
+        icon("message-square", 12.0 * s, pal::text_muted()),
+        text(i18n::t("插话"))
+            .size(pal::fs_micro() * s)
+            .color(pal::text_muted()),
+    ]
+    .spacing(6.0 * s)
+    .align_y(iced::alignment::Vertical::Center);
+    let bar = container(iced::widget::space())
+        .width(Length::Fixed(2.0 * s))
+        .height(Length::Fill)
         .style(|_| container::Style {
-            background: Some(pal::bg_sunken().into()),
-            border: border::Border {
-                width: 0.5,
-                radius: pal::RADIUS_SM.into(),
-                color: pal::border(),
-            },
+            background: Some(pal::accent().into()),
             ..Default::default()
-        })
+        });
+    let body = foldable_doc(
+        ctx,
+        true,
+        key,
+        body_text,
+        crate::chat_actions::source_hash(body_text),
+        scope,
+        USER_FOLD_LINES,
+    );
+    row![bar, column![label, body].spacing(4.0 * s)]
+        .spacing(8.0 * s)
         .into()
 }
 
-// ===== 长正文折叠 =====
-
-/// 折叠规格：折叠后的可见行数 + 承载面（`card` = 正文在 bg_tertiary 卡片上，悬停叠色取卡片档）。
-#[derive(Clone, Copy)]
-struct FoldSpec {
-    lines: f32,
-    card: bool,
+/// 回复结束后的工作过程：一条折叠行（默认收起），展开后是原有步骤块。
+fn process_block<'a>(
+    ctx: &StreamCtx<'a>,
+    key: &str,
+    steps: usize,
+    body: iced::Element<'a, Message>,
+) -> iced::Element<'a, Message> {
+    let count = steps.to_string();
+    details_block(
+        ctx,
+        key,
+        StepBlock {
+            leading: Vec::new(),
+            title: i18n::t("工作过程").to_string(),
+            summary: i18n::fmt("{n} 个步骤", &[("n", &count)]),
+            mono_summary: false,
+            body: Some(body),
+            empty_hint: "",
+            card: false,
+        },
+    )
 }
 
-/// 用户气泡收紧看上下文；助手正文给足一屏可读量。
-const USER_FOLD: FoldSpec = FoldSpec { lines: 6.0, card: true };
-const REPLY_FOLD: FoldSpec = FoldSpec { lines: 18.0, card: false };
+// ===== 长消息折叠（用户气泡） =====
 
-/// 折叠开合键：用户气泡与助手正文各占一条（步骤块的键是「消息 id:步骤序」）。
+/// 用户超长提问的可见行数：气泡里收紧便于扫读，可展开看全；助手正文不折叠。
+const USER_FOLD_LINES: f32 = 6.0;
+
+/// 折叠开合键：用户气泡「:user」（步骤块是「消息 id:步骤序」，步骤聚合是「消息 id:process」）。
 fn user_key(message_id: &str) -> String {
     format!("{message_id}:user")
 }
 
-fn reply_key(message_id: &str) -> String {
-    format!("{message_id}:body")
+/// 插话块折叠键：按步骤序区分同一条回复里的多次插话。
+fn steer_key(message_id: &str, idx: usize) -> String {
+    format!("{message_id}:steer:{idx}")
 }
 
 /// 折叠块开合的消息路由：面板落 `ChatMsg::ToggleFold`，画布卡落 `CanvasMsg::StreamToggle`。
@@ -671,7 +790,7 @@ fn toggle_message(route: ToggleRoute, key: String) -> Message {
 }
 
 /// 正文渲染入口：`fold` 为假直出 Markdown 文档（键由调用方定：普通 = 源哈希，带引用 = 源 + 引用签名）；
-/// 为真按实际宽度判长、超出可见行数即裁剪。
+/// 为真按实际宽度判长、超出 `lines` 行即裁剪。
 fn foldable_doc<'a>(
     ctx: &StreamCtx<'a>,
     fold: bool,
@@ -679,10 +798,10 @@ fn foldable_doc<'a>(
     source: &'a str,
     doc_key: u64,
     scope: u64,
-    spec: FoldSpec,
+    lines: f32,
 ) -> iced::Element<'a, Message> {
     if fold {
-        fold_body(ctx, key, source, doc_key, scope, spec)
+        fold_body(ctx, key, source, doc_key, scope, lines)
     } else {
         doc_by_key(ctx.body(), source, doc_key, scope)
     }
@@ -696,11 +815,11 @@ fn fold_body<'a>(
     source: &'a str,
     doc_key: u64,
     scope: u64,
-    spec: FoldSpec,
+    lines: f32,
 ) -> iced::Element<'a, Message> {
     let body = ctx.body();
     let scale = ctx.scale;
-    let max_h = (spec.lines * pal::fs_body() * scale * crate::markdown_view::LINE_HEIGHT).round();
+    let max_h = (lines * pal::fs_body() * scale * crate::markdown_view::LINE_HEIGHT).round();
     let open = ctx.expanded.contains(&key);
     let toggle = toggle_message(ctx.toggle, key);
     iced::widget::responsive(move |bounds| {
@@ -721,7 +840,7 @@ fn fold_body<'a>(
             )
             .width(Length::Fill)
         };
-        column![shown, fold_footer(toggle.clone(), open, scale, spec.card)]
+        column![shown, fold_footer(toggle.clone(), open, scale)]
             .width(Length::Fill)
             .into()
     })
@@ -731,26 +850,8 @@ fn fold_body<'a>(
 }
 
 /// 折叠钮行：细线 + 文本按钮（折叠态「展开全部」、展开态「收起」）。
-fn fold_footer<'a>(
-    toggle: Message,
-    open: bool,
-    scale: f32,
-    card: bool,
-) -> iced::Element<'a, Message> {
-    // 悬停叠色分两档：bg_tertiary 卡片（用户气泡）用卡片档，深色档普通 hover() 与卡片同色看不见
-    if card {
-        fold_row(toggle, open, scale, controls::card_row_style(false, pal::RADIUS_XS))
-    } else {
-        fold_row(toggle, open, scale, controls::row_style(false, pal::RADIUS_XS))
-    }
-}
-
-fn fold_row<'a>(
-    toggle: Message,
-    open: bool,
-    scale: f32,
-    style: impl Fn(&iced::Theme, button::Status) -> button::Style + 'a,
-) -> iced::Element<'a, Message> {
+/// 悬停取卡片档叠色：气泡底色是 bg_tertiary，普通档 hover() 与气泡同色看不见。
+fn fold_footer<'a>(toggle: Message, open: bool, scale: f32) -> iced::Element<'a, Message> {
     let (label, chevron) = if open {
         (i18n::t("收起"), "chevron-up")
     } else {
@@ -769,7 +870,7 @@ fn fold_row<'a>(
                 .align_y(iced::alignment::Vertical::Center),
             )
             .padding(Padding::new(6.0 * scale).vertical(4.0 * scale))
-            .style(style)
+            .style(controls::card_row_style(false, pal::RADIUS_XS))
             .on_press(toggle),
         )
         .width(Length::Fill)
@@ -896,11 +997,11 @@ mod tests {
         assert!((rows("```\n{}\n```", 40.0) - 3.0).abs() < 0.01);
     }
 
-    /// 同一段落窄栏折行更多：宽栏装得下 18 行，窄栏超出——折叠钮只在后者出现。
+    /// 同一段落窄栏折行更多：宽栏装得下 6 行，窄栏超出——折叠钮只在后者出现。
     #[test]
     fn estimate_wraps_at_the_given_width() {
-        let paragraph = "很长的一段话".repeat(60);
-        assert!(rows(&paragraph, 600.0) < REPLY_FOLD.lines);
-        assert!(rows(&paragraph, 200.0) > REPLY_FOLD.lines);
+        let paragraph = "很长的一段话".repeat(20);
+        assert!(rows(&paragraph, 600.0) < USER_FOLD_LINES);
+        assert!(rows(&paragraph, 200.0) > USER_FOLD_LINES);
     }
 }

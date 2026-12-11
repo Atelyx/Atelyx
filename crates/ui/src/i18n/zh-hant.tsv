@@ -882,3 +882,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML 格式錯誤，屬性面板
 导入 SRT 字幕	匯入 SRT 字幕
 展开全部	展開全部
 收起	收合
+工作过程	工作過程
+{n} 个步骤	{n} 個步驟
+发送（Enter）	傳送（Enter）
+插话	插話
+插话发送（Enter）	插話傳送（Enter）
+插话只支持纯文字	插話僅支援純文字
+插话未送达，请重试	插話未送達，請重試
+已插话，下一步生效	已插話，下一步生效
+输入消息，Enter 发送，Shift+Enter 换行	輸入訊息，Enter 傳送，Shift+Enter 換行
+输入消息，Enter 插话发送，Shift+Enter 换行	輸入訊息，Enter 插話傳送，Shift+Enter 換行
