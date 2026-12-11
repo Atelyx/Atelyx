@@ -839,11 +839,11 @@ pub(crate) fn add_attachments(app: &mut App, node_id: &str, paths: Vec<std::path
                     .as_mut()
                     .and_then(|s| s.view.card_chat.get_mut(node_id))
                 {
-                    chat.pending_images.push(PendingImage {
-                        file_name: name,
+                    chat.pending_images.push(chat_actions::pending_image(
+                        name,
                         bytes,
-                        mime: chat_actions::image_mime(ext),
-                    });
+                        chat_actions::image_mime(ext),
+                    ));
                 }
             }
             Err(e) => app.notify(

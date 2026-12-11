@@ -2,7 +2,7 @@
 //! （草稿 / 引用 / 附件归作用域；Agent 与模型配置按写入目标落到面板覆盖或卡节点配置）。
 
 use iced::widget::text::Wrapping;
-use iced::widget::{button, column, container, operation, row, scrollable, Space};
+use iced::widget::{button, column, container, operation, row, scrollable, stack, Space};
 use iced::{border, Length, Padding, Task};
 use serde_json::Value;
 
@@ -780,12 +780,14 @@ fn follow_ratio(heights: &[f32], selected: usize, viewport: f32) -> f32 {
     ((bottom - viewport).max(0.0) / range).clamp(0.0, 1.0)
 }
 
-/// 待发送图片托盘：输入盒上方一行缩略图 chip（点击移除）。
+/// 待发送图片托盘：输入盒上方一行缩略图 chip（文件名不上屏，多张靠画面本身区分；点整块移除）。
 fn image_tray<'a>(
     scope: &ComposerScope,
     images: &'a [PendingImage],
     s: f32,
 ) -> iced::Element<'a, Message> {
+    let side = (38.0 * s).clamp(26.0, 46.0);
+    let radius = pal::RADIUS_SM;
     let chips = images.iter().enumerate().map(|(i, img)| {
         let remove = match scope {
             ComposerScope::Panel => Message::Chat(ChatMsg::RemoveAttachment(i)),
@@ -793,19 +795,38 @@ fn image_tray<'a>(
                 crate::canvas_chat::CanvasChatMsg::RemoveAttachment { node: node.clone(), index: i },
             )),
         };
-        let name = img.file_name.clone();
-        button(
-            row![
-                icon("image", (12.0 * s).clamp(9.0, 14.0), pal::text_secondary()),
-                text(name).size((pal::fs_micro() * s).max(8.0)).color(pal::text_secondary()),
-                icon("x", (10.0 * s).clamp(7.0, 12.0), pal::text_muted()),
-            ]
-            .spacing((4.0 * s).max(1.0))
-            .align_y(iced::alignment::Vertical::Center),
-        )
-        .padding(Padding::new(8.0 * s).vertical(3.0 * s))
-        .style(controls::row_style(false, pal::RADIUS_XS))
-        .on_press(remove)
+        // 右上角删除角标叠在缩略图上：整块点击仍是移除，角标只是让「点掉它」有明确落点
+        let tile = stack![
+            iced::widget::image(img.thumb.clone())
+                .width(Length::Fixed(side))
+                .height(Length::Fixed(side))
+                .content_fit(iced::ContentFit::Cover)
+                .border_radius(radius),
+            container(icon("x", (9.0 * s).clamp(7.0, 11.0), pal::text_on(pal::scrim())))
+                .padding((3.0 * s).max(1.5))
+                .style(|_| container::Style {
+                    background: Some(pal::scrim().into()),
+                    border: border::rounded(999.0),
+                    ..Default::default()
+                })
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Right)
+                .align_y(iced::alignment::Vertical::Top),
+        ];
+        button(tile)
+            .padding(0)
+            .style(move |_t, status| button::Style {
+                background: None,
+                border: border::rounded(radius)
+                    .color(match status {
+                        button::Status::Hovered | button::Status::Pressed => pal::border_strong(),
+                        _ => pal::border(),
+                    })
+                    .width(1.0),
+                ..button::Style::default()
+            })
+            .on_press(remove)
     });
     container(scroll::v(row(chips.map(iced::Element::from)).spacing(6.0 * s)))
         .width(Length::Fill)

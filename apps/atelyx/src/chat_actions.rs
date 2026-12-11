@@ -2037,11 +2037,11 @@ fn add_attachments(app: &mut App, paths: Vec<std::path::PathBuf>) {
             continue;
         };
         match std::fs::read(&path) {
-            Ok(bytes) => app.chat.pending_images.push(PendingImage {
-                file_name: name,
+            Ok(bytes) => app.chat.pending_images.push(pending_image(
+                name,
                 bytes,
-                mime: image_mime(ext),
-            }),
+                image_mime(ext),
+            )),
             Err(e) => app.notify(
                 crate::NoticeLevel::Warning,
                 format!("图片读取失败：{}（{e}）", path.display()),
@@ -2062,11 +2062,19 @@ pub(crate) fn image_mime(ext: &str) -> String {
 }
 
 /// 待发送图片附件（托盘运行时项；发送时字节落仓库临时区，消息只持久化路径引用）。
+/// `thumb` 由入托盘时一次性生成，托盘按它出缩略图（每帧重建句柄会反复重上传）。
 #[derive(Debug, Clone)]
 pub struct PendingImage {
     pub file_name: String,
     pub bytes: Vec<u8>,
     pub mime: String,
+    pub thumb: iced::widget::image::Handle,
+}
+
+/// 待发图片入托盘：缩略图句柄与字节同源生成。
+pub(crate) fn pending_image(file_name: String, bytes: Vec<u8>, mime: String) -> PendingImage {
+    let thumb = iced::widget::image::Handle::from_bytes(bytes.clone());
+    PendingImage { file_name, bytes, mime, thumb }
 }
 
 /// 发送前置检查（会话真源已装载）。

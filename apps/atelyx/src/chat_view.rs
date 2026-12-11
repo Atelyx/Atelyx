@@ -475,18 +475,16 @@ fn message_flow(app: &App, window: iced::window::Id) -> iced::Element<'_, Messag
     if !app.chat.follow_bottom {
         // 上翻即脱离跟随：浮钮一键回底（贴底状态由 on_scroll 恢复）
         layered = layered.push(
-            container(
-                button(
-                    row![
-                        icon("chevron-down", 11.0, pal::text_secondary()),
-                        text(i18n::t("回到底部").to_string()).size(pal::fs_micro()).color(pal::text_secondary()),
-                    ]
-                    .spacing(4)
-                )
-                .padding(Padding::new(10.0).vertical(5.0))
-                .style(controls::row_style(false, 999.0))
-                .on_press(Message::Chat(ChatMsg::ScrollToBottom)),
-            )
+            container(controls::floating_pill(
+                row![
+                    icon("chevron-down", 11.0, pal::text_secondary()),
+                    text(i18n::t("回到底部").to_string()).size(pal::fs_micro()).color(pal::text_secondary()),
+                ]
+                .spacing(4)
+                .align_y(iced::alignment::Vertical::Center),
+                Message::Chat(ChatMsg::ScrollToBottom),
+                Padding::new(10.0).vertical(5.0),
+            ))
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(iced::alignment::Horizontal::Center)

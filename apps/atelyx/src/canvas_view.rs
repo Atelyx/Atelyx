@@ -2630,22 +2630,18 @@ fn conversation_card_overlay<'a>(
     let mut layered = stack![flow].width(Length::Fill).height(Length::Fill);
     if !chat.follow_bottom && !messages.is_empty() {
         layered = layered.push(
-            container(
-                iced::widget::button(
-                    row![
-                        icon("chevron-down", (11.0 * zoom).clamp(8.0, 13.0), pal::text_secondary()),
-                        text(i18n::t("回到底部").to_string())
-                            .size((pal::fs_micro() * zoom).max(8.0))
-                            .color(pal::text_secondary()),
-                    ]
-                    .spacing((4.0 * zoom).max(1.0)),
-                )
-                .padding(Padding::new(10.0 * zoom).vertical(5.0 * zoom))
-                .style(controls::row_style(false, 999.0))
-                .on_press(Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::ScrollBottom(
-                    n.id.clone(),
-                )))),
-            )
+            container(controls::floating_pill(
+                row![
+                    icon("chevron-down", (11.0 * zoom).clamp(8.0, 13.0), pal::text_secondary()),
+                    text(i18n::t("回到底部").to_string())
+                        .size((pal::fs_micro() * zoom).max(8.0))
+                        .color(pal::text_secondary()),
+                ]
+                .spacing((4.0 * zoom).max(1.0))
+                .align_y(alignment::Vertical::Center),
+                Message::Canvas(CanvasMsg::Chat(CanvasChatMsg::ScrollBottom(n.id.clone()))),
+                Padding::new(10.0 * zoom).vertical(5.0 * zoom),
+            ))
             .width(Length::Fill)
             .height(Length::Fill)
             .align_x(alignment::Horizontal::Center)

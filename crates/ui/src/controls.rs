@@ -24,6 +24,8 @@ pub enum Variant {
     Outline,
     /// 浅底描边（浮层内次级控件 / 分段未选项；hover 提亮一档）。
     Soft,
+    /// 浮层实底（叠在滚动内容上的胶囊钮）：常态就不透下方正文，hover 压深一档。
+    Overlay,
     /// 透明底 + hover 出三级底（工具条「+」等触发钮）。
     SubtleBg,
     /// 危险动作（回滚确认 / 批量重建等）：红调文字，hover 出红色淡底。
@@ -111,6 +113,13 @@ fn variant_style(v: Variant) -> VariantStyle {
         },
         Variant::Soft => VariantStyle {
             bg: pal::bg_secondary(),
+            bg_hover: pal::bg_tertiary(),
+            text: pal::text_secondary(),
+            text_hover: pal::text_primary(),
+            border: pal::border(),
+        },
+        Variant::Overlay => VariantStyle {
+            bg: pal::bg_overlay(),
             bg_hover: pal::bg_tertiary(),
             text: pal::text_secondary(),
             text_hover: pal::text_primary(),
@@ -208,6 +217,20 @@ pub fn btn_with_icon<M: Clone + 'static>(
         Some(m) => widget.on_press(m),
         None => widget,
     }
+}
+
+/// 浮层胶囊钮（叠在滚动内容上的「回到底部」等）：常态已有实底与细边，不透视下方正文。
+/// 内边距由调用方给（画布按视口缩放）；内容左图标右文字由调用方排。
+pub fn floating_pill<'a, M: Clone + 'a>(
+    content: impl Into<Element<'a, M>>,
+    on_press: M,
+    padding: Padding,
+) -> Element<'a, M> {
+    button(content)
+        .padding(padding)
+        .style(style_for(Variant::Overlay, 999.0))
+        .on_press(on_press)
+        .into()
 }
 
 /// 图标按钮（正方形；`label` 同时是无障碍语义名与悬停提示来源）。
