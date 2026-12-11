@@ -8,13 +8,16 @@ use serde::{Deserialize, Serialize};
 use super::atomic_write;
 use super::chat_store::EditorChatModelOverride;
 
-/// 供应商下的单个模型：id = API 请求用的模型名；nickname = 可选显示昵称（缺省 = id）。
+/// 供应商下的单个模型：id = API 请求用的模型名；nickname = 可选显示昵称（缺省 = id）；
+/// contextWindow = 可选上下文窗口（token），填了面板才显示上下文占用比例。
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultModel {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nickname: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<u32>,
 }
 
 /// 仓库级 AI 供应商（磁盘格式，默认**不含 api_key**——key 走 keychain 条目

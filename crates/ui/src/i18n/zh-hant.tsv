@@ -893,3 +893,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML 格式錯誤，屬性面板
 输入消息，Enter 发送，Shift+Enter 换行	輸入訊息，Enter 傳送，Shift+Enter 換行
 输入消息，Enter 插话发送，Shift+Enter 换行	輸入訊息，Enter 插話傳送，Shift+Enter 換行
 正在等待模型响应	正在等待模型回應
+本次消耗 {n}	本次消耗 {n}
+模型	模型
+输入	輸入
+输出	輸出
+思考	思考
+缓存读	快取讀取
+上下文窗口（token）	上下文視窗（token）
+上下文	上下文
+会话 {tokens}	會話 {tokens}
+缓存命中 {rate}	快取命中 {rate}

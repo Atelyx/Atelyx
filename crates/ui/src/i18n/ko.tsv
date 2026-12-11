@@ -893,3 +893,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 输入消息，Enter 发送，Shift+Enter 换行	메시지를 입력하세요. Enter 전송, Shift+Enter 줄바꿈
 输入消息，Enter 插话发送，Shift+Enter 换行	메시지를 입력하세요. Enter 끼어들기 전송, Shift+Enter 줄바꿈
 正在等待模型响应	모델 응답 대기 중
+本次消耗 {n}	이번 소비 {n}
+模型	모델
+输入	입력
+输出	출력
+思考	추론
+缓存读	캐시 읽기
+上下文窗口（token）	컨텍스트 창 (token)
+上下文	컨텍스트
+会话 {tokens}	세션 {tokens}
+缓存命中 {rate}	캐시 적중 {rate}

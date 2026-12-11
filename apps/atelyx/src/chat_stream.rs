@@ -442,6 +442,11 @@ fn assistant_block<'a>(
     } else if streaming && steps.map(|ss| ss.is_empty()).unwrap_or(true) && content.is_empty() {
         col = col.push(text(i18n::t("生成中…")).size(pal::fs_caption() * s).color(pal::text_muted()));
     }
+    if !streaming {
+        if let Some(usage) = usage_row(m, message_id, ctx) {
+            col = col.push(usage);
+        }
+    }
     if let Some(actions) = &ctx.actions {
         col = col.push(actions(m, true));
     }
@@ -467,6 +472,85 @@ fn waiting_row(ctx: &StreamCtx<'_>, waited: std::time::Duration) -> iced::Elemen
 
 /// 等待行 loader 每拍（100ms）旋转角：约 1 圈 / 秒，与标题重生成转圈同口径。
 const WAITING_SPIN_STEP_RAD: f32 = 0.63;
+
+/// token 数缩写：<1000 原样、<100 万一位小数 k、其余一位小数 M（面板与画布卡同口径）。
+pub fn token_count(n: u64) -> String {
+    if n < 1000 {
+        n.to_string()
+    } else if n < 1_000_000 {
+        let k = n as f64 / 1000.0;
+        // 四舍五入已到 1000.0k 就进位成 M，不显示「1000.0k」
+        if k >= 999.95 {
+            format!("{:.1}M", n as f64 / 1_000_000.0)
+        } else {
+            format!("{k:.1}k")
+        }
+    } else {
+        format!("{:.1}M", n as f64 / 1_000_000.0)
+    }
+}
+
+/// 用量明细一行：标签次要色 + 值等宽（固定标签宽保证数列对齐）。
+fn usage_line<'a>(label: &str, value: &str, s: f32) -> iced::Element<'a, Message> {
+    row![
+        text(label.to_string())
+            .size(pal::fs_micro() * s)
+            .color(pal::text_muted())
+            .width(Length::Fixed(76.0 * s))
+            .wrapping(Wrapping::None),
+        text(value.to_string())
+            .size(pal::fs_micro() * s)
+            .color(pal::text_secondary())
+            .font(crate::ui::mono()),
+    ]
+    .spacing(6.0 * s)
+    .into()
+}
+
+/// 每轮用量行：折叠态「本次消耗 {n}」，展开态列模型与分项（输入 / 缓存读 / 输出 / 思考 / 上下文）。
+/// 只在回复结束后出（流式中数字还在涨，收起后也不该跳字）；消息无 usage 字段（旧记录 / 网关不回计费）不渲染。
+fn usage_row<'a>(
+    m: &'a Value,
+    message_id: &str,
+    ctx: &StreamCtx<'a>,
+) -> Option<iced::Element<'a, Message>> {
+    let u = m.get("usage")?;
+    let total = u.get("total").and_then(Value::as_u64).filter(|n| *n > 0)?;
+    let s = ctx.scale;
+    let num = |k: &str| u.get(k).and_then(Value::as_u64).filter(|n| *n > 0);
+    let mut lines = column![].spacing(3.0 * s);
+    if let Some(model) = u.get("model").and_then(Value::as_str).filter(|m| !m.is_empty()) {
+        lines = lines.push(usage_line(i18n::t("模型"), model, s));
+    }
+    if let Some(prompt) = num("prompt") {
+        lines = lines.push(usage_line(i18n::t("输入"), &token_count(prompt), s));
+    }
+    if let Some(cached) = num("cached") {
+        lines = lines.push(usage_line(i18n::t("缓存读"), &token_count(cached), s));
+    }
+    if let Some(out) = num("completion") {
+        lines = lines.push(usage_line(i18n::t("输出"), &token_count(out), s));
+    }
+    if let Some(reasoning) = num("reasoning") {
+        lines = lines.push(usage_line(i18n::t("思考"), &token_count(reasoning), s));
+    }
+    if let Some(context) = num("context") {
+        lines = lines.push(usage_line(i18n::t("上下文"), &token_count(context), s));
+    }
+    Some(details_block(
+        ctx,
+        &format!("{message_id}:usage"),
+        StepBlock {
+            leading: vec![icon("chart", 12.0 * s, pal::text_muted())],
+            title: i18n::fmt("本次消耗 {n}", &[("n", &token_count(total))]),
+            summary: String::new(),
+            mono_summary: false,
+            body: Some(lines.into()),
+            empty_hint: "",
+            card: false,
+        },
+    ))
+}
 
 /// 思考块：折叠态一行摘要（流式取最新一行、完成后取首行）。
 fn reasoning_block<'a>(

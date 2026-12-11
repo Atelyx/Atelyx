@@ -164,7 +164,174 @@ pub fn composer<'a>(
         col = col.push(image_tray(scope, images, s));
     }
     col = col.push(input_box);
+    if let Some(meter) = usage_footer(app, scope, s) {
+        col = col.push(
+            container(meter)
+                .width(Length::Fill)
+                .padding(Padding::ZERO.top(4.0 * s)),
+        );
+    }
     Some(col.into())
+}
+
+/// 作用域内的消息列表：卡会话取节点 `messages`，面板会话取会话侧车。
+fn session_messages<'a>(app: &'a App, scope: &ComposerScope) -> Option<&'a [Value]> {
+    let card_node = match scope {
+        ComposerScope::Card { node } => Some(node.clone()),
+        ComposerScope::Panel => app
+            .chat
+            .active
+            .as_deref()
+            .and_then(crate::canvas_chat::node_of_session)
+            .map(str::to_string),
+    };
+    if let Some(node) = card_node {
+        let session = app.canvas.as_ref()?;
+        let n = session.data.nodes.iter().find(|n| n.id == node)?;
+        return n.data.get("messages")?.as_array().map(Vec::as_slice);
+    }
+    let id = app.chat.active.as_deref()?;
+    let session = app.chat.sessions.iter().find(|s| s["id"].as_str() == Some(id))?;
+    session.get("messages")?.as_array().map(Vec::as_slice)
+}
+
+/// 生效模型的 (供应商 id, 模型 id)：与模型触发钮同一解析路径。
+fn current_pick(app: &App, scope: &ComposerScope) -> Option<(String, String)> {
+    if let ConfigScope::Card { node } = config_scope(app, scope) {
+        return crate::layout_view::card_model_pick(app, &node);
+    }
+    let v = app.chat.model_override.as_ref()?;
+    let pid = v.get("providerId").and_then(Value::as_str)?;
+    let model = v.get("model").and_then(Value::as_str)?;
+    Some((pid.to_string(), model.to_string()))
+}
+
+/// 生效模型的上下文窗口（模型行没填 = None）。
+fn provider_window(app: &App, provider: &str, model: &str) -> Option<u32> {
+    app.repo_config
+        .providers
+        .as_ref()?
+        .iter()
+        .find(|p| p.id == provider)?
+        .models
+        .iter()
+        .find(|m| m.id == model)?
+        .context_window
+}
+
+/// 输入区下方用量脚注：左 = 会话累计（总 token + 缓存命中率），右 = 当前上下文占用（条 + 百分比）。
+/// 占用取末条消息的 `usage.context`（网关回的上一次请求 prompt 数，精确值）；
+/// 窗口未配时只报已用量、不画条——没有分母的百分比是假精确。整段无用量（网关不回计费）不渲染。
+fn usage_footer<'a>(
+    app: &'a App,
+    scope: &ComposerScope,
+    s: f32,
+) -> Option<iced::Element<'a, Message>> {
+    let messages = session_messages(app, scope)?;
+    let (mut total, mut prompt, mut cached) = (0u64, 0u64, 0u64);
+    for m in messages {
+        let Some(u) = m.get("usage") else { continue };
+        total += u.get("total").and_then(Value::as_u64).unwrap_or(0);
+        prompt += u.get("prompt").and_then(Value::as_u64).unwrap_or(0);
+        cached += u.get("cached").and_then(Value::as_u64).unwrap_or(0);
+    }
+    let used = messages
+        .iter()
+        .rev()
+        .find_map(|m| m.get("usage")?.get("context")?.as_u64().filter(|n| *n > 0));
+    if total == 0 && used.is_none() {
+        return None;
+    }
+    let fs = pal::fs_micro() * s;
+    let mut line = row![].spacing(6.0 * s).align_y(iced::alignment::Vertical::Center);
+    if total > 0 {
+        line = line.push(
+            text(i18n::fmt("会话 {tokens}", &[("tokens", &crate::chat_stream::token_count(total))]))
+                .size(fs)
+                .color(pal::text_muted()),
+        );
+        if prompt > 0 {
+            let rate = format!("{:.0}%", cached as f64 / prompt as f64 * 100.0);
+            line = line.push(
+                text(i18n::fmt("缓存命中 {rate}", &[("rate", &rate)]))
+                    .size(fs)
+                    .color(pal::text_muted()),
+            );
+        }
+    }
+    line = line.push(Space::new().width(Length::Fill));
+    if let Some(used) = used {
+        let window = current_pick(app, scope)
+            .and_then(|(pid, model)| provider_window(app, &pid, &model))
+            .map(u64::from);
+        if let Some(window) = window {
+            let ratio = used as f32 / window.max(1) as f32;
+            line = line.push(meter_bar(ratio, s));
+            line = line.push(
+                text(format!("{:.0}%", ratio * 100.0))
+                    .size(fs)
+                    .color(if ratio > 0.9 { pal::danger() } else { pal::text_muted() }),
+            );
+        }
+        let used_text = match window {
+            Some(w) => format!(
+                "{} / {}",
+                crate::chat_stream::token_count(used),
+                crate::chat_stream::token_count(w)
+            ),
+            None => crate::chat_stream::token_count(used),
+        };
+        line = line.push(
+            text(i18n::t("上下文").to_string())
+                .size(fs)
+                .color(pal::text_muted()),
+        );
+        line = line.push(
+            text(used_text)
+                .size(fs)
+                .color(pal::text_secondary())
+                .font(crate::ui::mono()),
+        );
+    }
+    Some(container(line).width(Length::Fill).into())
+}
+
+/// 上下文占用细条（宽 56px、高 3px）：超 90% 转危险色，超 70% 转警告色。
+fn meter_bar(ratio: f32, s: f32) -> iced::Element<'static, Message> {
+    let w = 56.0 * s;
+    let h = 3.0 * s;
+    let fill = w * ratio.clamp(0.0, 1.0);
+    let color = if ratio > 0.9 {
+        pal::danger()
+    } else if ratio > 0.7 {
+        pal::warning()
+    } else {
+        pal::accent()
+    };
+    container(
+        row![
+            container(
+                Space::new()
+                    .width(Length::Fixed(fill))
+                    .height(Length::Fixed(h))
+            )
+            .style(move |_| container::Style {
+                background: Some(color.into()),
+                border: border::rounded(h / 2.0),
+                ..Default::default()
+            }),
+            Space::new().width(Length::Fill),
+        ]
+        .align_y(iced::alignment::Vertical::Center),
+    )
+    .width(Length::Fixed(w))
+    .height(Length::Fixed(h))
+    .style(move |_| container::Style {
+        background: Some(pal::bg_tertiary().into()),
+        border: border::rounded(h / 2.0),
+        ..Default::default()
+    })
+    .into()
 }
 
 /// 工具排（输入盒内底部）：左 + / Agent / 模型·等级；右 停止 / 发送。

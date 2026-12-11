@@ -893,3 +893,13 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 输入消息，Enter 发送，Shift+Enter 换行	メッセージを入力、Enter で送信、Shift+Enter で改行
 输入消息，Enter 插话发送，Shift+Enter 换行	メッセージを入力、Enter で割り込み送信、Shift+Enter で改行
 正在等待模型响应	モデルの応答を待機中
+本次消耗 {n}	今回の消費 {n}
+模型	モデル
+输入	入力
+输出	出力
+思考	思考
+缓存读	キャッシュ読取
+上下文窗口（token）	コンテキスト窓（token）
+上下文	コンテキスト
+会话 {tokens}	セッション {tokens}
+缓存命中 {rate}	キャッシュ命中 {rate}

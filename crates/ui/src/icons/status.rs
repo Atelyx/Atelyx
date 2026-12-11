@@ -141,6 +141,14 @@ const WIFI_OFF: &[Shape] = &[
     Shape::line(3.0, 3.0, 21.0, 21.0),
 ];
 
+/// 用量柱图：底轴 + 三根不同高的柱（token 统计行）。
+const CHART: &[Shape] = &[
+    Shape::line(3.5, 20.5, 20.5, 20.5),
+    Shape::line(6.5, 20.5, 6.5, 13.0),
+    Shape::line(12.0, 20.5, 12.0, 7.5),
+    Shape::line(17.5, 20.5, 17.5, 10.5),
+];
+
 /// 本组图标名与形状（kebab 名按此顺序导出）。
 pub(super) const ICONS: &[(&str, &[Shape])] = &[
     ("alert", ALERT),
@@ -163,4 +171,5 @@ pub(super) const ICONS: &[(&str, &[Shape])] = &[
     ("monitor-check", MONITOR_CHECK),
     ("wifi", WIFI),
     ("wifi-off", WIFI_OFF),
+    ("chart", CHART),
 ];

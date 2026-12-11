@@ -595,11 +595,19 @@ struct RunParams {
     steer: tokio::sync::mpsc::UnboundedReceiver<String>,
 }
 
-/// 一轮 run 的步骤累积态（内容 / 步骤行 / 补丁 rev）。
+/// 一轮 run 的步骤累积态（内容 / 步骤行 / 补丁 rev / 计费用量）。
 struct RunState {
     steps: Vec<Step>,
     content: String,
     rev: u64,
+    /// 本轮（一次用户输入触发的整段 run）累计用量：每步请求的 usage 相加。
+    usage: crate::ai::stream::TokenUsage,
+    /// 当前这一步请求最近一帧的 usage（步结束并入 `usage`；让重试与多帧重复报只算一次）。
+    usage_pending: crate::ai::stream::TokenUsage,
+    /// 最近一次请求的输入 token = 当前上下文占用（系统提示 + 工具 + 历史 + 本轮）。
+    context_tokens: u64,
+    /// 本轮请求的模型名（随 usage 落消息，明细面板显示用）。
+    model: String,
 }
 
 impl RunState {
@@ -615,6 +623,19 @@ impl RunState {
         Value::Array(self.steps.iter().map(Step::to_value).collect())
     }
 
+    /// 本轮计费用量（网关不回 usage 时为空，消息上不写该字段）。
+    fn usage_value(&self) -> Option<Value> {
+        if self.usage.total() == 0 {
+            return None;
+        }
+        let mut v = self.usage.to_value();
+        v["context"] = json!(self.context_tokens);
+        if !self.model.is_empty() {
+            v["model"] = json!(self.model);
+        }
+        Some(v)
+    }
+
     fn commit_patch(
         &self,
         persist: &RunPersist,
@@ -623,6 +644,7 @@ impl RunState {
         message_id: &str,
         created_at: i64,
     ) {
+        let usage = self.usage_value();
         match persist {
             RunPersist::Store(store) => {
                 if let Err(e) = store.commit(CommitBatch {
@@ -632,6 +654,7 @@ impl RunState {
                         rev: self.rev,
                         content: Some(self.content.clone()),
                         steps: Some(self.steps_value()),
+                        usage: usage.clone(),
                     }],
                     ..Default::default()
                 }) {
@@ -649,6 +672,9 @@ impl RunState {
                 });
                 if !self.steps.is_empty() {
                     message["steps"] = self.steps_value();
+                }
+                if let Some(usage) = usage {
+                    message["usage"] = usage;
                 }
                 let _ = events.send(RunEvent::Snapshot {
                     session_id: session_id.to_string(),
@@ -705,6 +731,10 @@ async fn run_loop(p: RunParams) {
         steps: Vec::new(),
         content: String::new(),
         rev: 1,
+        usage: crate::ai::stream::TokenUsage::default(),
+        usage_pending: crate::ai::stream::TokenUsage::default(),
+        context_tokens: 0,
+        model: config.model.clone(),
     };
     let client = match http_client(&config.base_url) {
         Ok(client) => client,
@@ -791,6 +821,14 @@ async fn run_loop(p: RunParams) {
                 StreamEvent::ToolCall { index, call } => {
                     calls.lock().unwrap_or_else(|e| e.into_inner()).push((index, call));
                 }
+                StreamEvent::Usage(u) => {
+                    // 只记本请求最新一帧：部分网关每帧都重复报整段累计值，逐帧相加会翻倍
+                    state.usage_pending = u;
+                    if u.prompt > 0 {
+                        // 本步的输入量就是此刻的上下文占用（系统提示 + 工具 + 历史 + 本轮）
+                        state.context_tokens = u.prompt;
+                    }
+                }
                 StreamEvent::Finish { .. } => {}
             };
             let result = stream_with_retry(
@@ -819,6 +857,9 @@ async fn run_loop(p: RunParams) {
                 local,
             )
             .await;
+            // 一步请求结束才并入本轮累计（重试过的尝试由最后一帧覆盖，不重复计费）
+            state.usage.add(&state.usage_pending);
+            state.usage_pending = crate::ai::stream::TokenUsage::default();
             match result {
                 Ok(_) => {}
                 Err(crate::ai::stream::StreamError::Aborted) => break Err(ABORTED.to_string()),
@@ -1496,7 +1537,15 @@ mod tests {
     #[test]
     fn direct_mode_emits_full_message_snapshots() {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let state = RunState { steps: Vec::new(), content: "你好".into(), rev: 3 };
+        let state = RunState {
+            steps: Vec::new(),
+            content: "你好".into(),
+            rev: 3,
+            usage: crate::ai::stream::TokenUsage::default(),
+            usage_pending: crate::ai::stream::TokenUsage::default(),
+            context_tokens: 0,
+            model: String::new(),
+        };
         state.commit_patch(&RunPersist::Direct, &tx, "s1", "m1", 7);
         match rx.try_recv() {
             Ok(RunEvent::Snapshot { session_id, message_id, message, rev }) => {
@@ -1508,6 +1557,41 @@ mod tests {
             }
             other => panic!("直写模式应发快照：{other:?}"),
         }
+    }
+
+    #[test]
+    fn usage_merges_per_step_and_reports_context() {
+        use crate::ai::stream::TokenUsage;
+        let mut state = RunState {
+            steps: Vec::new(),
+            content: String::new(),
+            rev: 1,
+            usage: TokenUsage::default(),
+            usage_pending: TokenUsage::default(),
+            context_tokens: 0,
+            model: "deepseek-chat".into(),
+        };
+        // 同一步的多帧只取最后一帧（部分网关每帧重复报累计值），步末才并入
+        state.usage_pending = TokenUsage { prompt: 100, completion: 5, cached: 0, reasoning: 0 };
+        state.usage_pending = TokenUsage { prompt: 300, completion: 50, cached: 200, reasoning: 10 };
+        state.context_tokens = state.usage_pending.prompt;
+        state.usage.add(&state.usage_pending);
+        state.usage_pending = TokenUsage::default();
+        assert_eq!(state.usage.total(), 350);
+        // 第二步请求带着更长的上下文再累加，占用跟随最后一步
+        state.usage_pending = TokenUsage { prompt: 400, completion: 20, cached: 350, reasoning: 0 };
+        state.context_tokens = state.usage_pending.prompt;
+        state.usage.add(&state.usage_pending);
+        state.usage_pending = TokenUsage::default();
+        let v = state.usage_value().expect("有用量就该写字段");
+        assert_eq!(v["total"], json!(770));
+        assert_eq!(v["prompt"], json!(700));
+        assert_eq!(v["completion"], json!(70));
+        assert_eq!(v["context"], json!(400));
+        assert_eq!(v["model"], json!("deepseek-chat"));
+        // 一点计费都没收到（网关不回 usage）：不写字段，面板不显示用量行
+        state.usage = TokenUsage::default();
+        assert!(state.usage_value().is_none());
     }
 
     #[test]

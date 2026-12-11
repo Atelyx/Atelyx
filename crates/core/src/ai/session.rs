@@ -82,6 +82,10 @@ pub struct PatchEntry {
     pub content: Option<String>,
     #[serde(default)]
     pub steps: Option<Value>,
+    /// 本轮计费用量（`prompt` / `completion` / `cached` / `reasoning` / `total` /
+    /// `context` / `model`）；网关不回 usage 时缺省，消息上不写该字段。
+    #[serde(default)]
+    pub usage: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -589,6 +593,10 @@ impl SessionStore {
                 message["steps"] = steps.clone();
                 changed = true;
             }
+            if let Some(usage) = &patch.usage {
+                message["usage"] = usage.clone();
+                changed = true;
+            }
             if changed {
                 inner.patch_revs.insert(key, patch.rev);
                 inner.mark_session_messages(&patch.session_id);
@@ -970,6 +978,10 @@ fn parse_messages(jsonl: &str, interrupt_running: bool) -> Vec<Value> {
         if let Some(atts) = raw.get("attachments").and_then(Value::as_array) {
             obj.insert("attachments".into(), Value::Array(atts.clone()));
         }
+        // 每轮用量随消息落盘：读回时逐项收敛会丢它，重开应用后用量行就空了
+        if let Some(usage) = raw.get("usage").and_then(Value::as_object) {
+            obj.insert("usage".into(), Value::Object(usage.clone()));
+        }
         let created_at = raw
             .get("createdAt")
             .and_then(Value::as_i64)
@@ -1076,6 +1088,9 @@ fn serialize_message_line(m: &Value) -> String {
         if !steps.is_empty() {
             obj.insert("steps".into(), Value::Array(steps.clone()));
         }
+    }
+    if let Some(usage) = m.get("usage").and_then(Value::as_object) {
+        obj.insert("usage".into(), Value::Object(usage.clone()));
     }
     if let Some(atts) = m.get("attachments").and_then(Value::as_array) {
         if !atts.is_empty() {
@@ -1946,6 +1961,7 @@ mod tests {
                     rev: 1,
                     content: Some("更新后".into()),
                     steps: None,
+                    usage: None,
                 }],
                 ..Default::default()
             })
@@ -1958,6 +1974,50 @@ mod tests {
         assert_eq!(messages[0]["content"], json!("更新后"));
         assert_eq!(messages[1]["content"], json!("他端"));
         assert!(store.snapshot().persist_error.is_none(), "合并成功不应报写失败");
+    }
+
+    #[test]
+    fn patch_usage_lands_on_message() {
+        // 每轮用量随最后一次补丁写入消息：面板要按消息读 usage 才能显示本次消耗
+        let dir = TempDir::new("ai-session-usage");
+        let store = SessionStore::new(test_config());
+        store
+            .load(store.begin_load(), local_io(dir.to_path_buf()))
+            .unwrap();
+        store
+            .commit(CommitBatch {
+                created: vec![SessionDef {
+                    id: "s1".into(),
+                    file: chat_message_file("s1"),
+                    title: None,
+                    agent_id: None,
+                    compaction: None,
+                    created_at: 1,
+                    updated_at: 1,
+                    messages: vec![msg("m1", "assistant", "")],
+                }],
+                ..Default::default()
+            })
+            .unwrap();
+        let usage = json!({"prompt": 1200, "completion": 34, "cached": 1024, "reasoning": 0, "total": 1234, "context": 1200, "model": "m"});
+        store
+            .commit(CommitBatch {
+                patches: vec![PatchEntry {
+                    session_id: "s1".into(),
+                    message_id: "m1".into(),
+                    rev: 1,
+                    content: Some("回复".into()),
+                    steps: None,
+                    usage: Some(usage.clone()),
+                }],
+                ..Default::default()
+            })
+            .unwrap();
+        store.run_write_cycle();
+        let disk = crate::vault::read_chat_messages_file(&dir, &chat_message_file("s1")).unwrap();
+        let messages = parse_messages_jsonl(&disk);
+        assert_eq!(messages[0]["usage"], usage);
+        assert_eq!(messages[0]["content"], json!("回复"));
     }
 
     #[test]
@@ -2187,6 +2247,7 @@ mod tests {
                 rev,
                 content: Some(content.into()),
                 steps: None,
+                usage: None,
             }],
             ..Default::default()
         };

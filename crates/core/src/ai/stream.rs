@@ -119,7 +119,67 @@ pub enum StreamEvent {
     },
     /// 流末一次性发出的完整工具调用（携带流内槽位 index，按槽位序）。
     ToolCall { index: usize, call: ToolCall },
+    /// 本帧携带的计费用量（OpenAI `usage`；网关不回则整轮没有该事件）。
+    Usage(TokenUsage),
     Finish { reason: StopReason },
+}
+
+/// 一次请求的 token 计费：`prompt` 同时就是该次请求的上下文占用。
+/// 缓存读与思考 token 是细分项，缺省（网关不回）为 0，total 只含 prompt + completion。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TokenUsage {
+    pub prompt: u64,
+    pub completion: u64,
+    /// 命中缓存的前缀 token（`prompt_tokens_details.cached_tokens`）。
+    pub cached: u64,
+    /// 输出里思考部分的 token（`completion_tokens_details.reasoning_tokens`）。
+    pub reasoning: u64,
+}
+
+impl TokenUsage {
+    pub fn total(&self) -> u64 {
+        self.prompt + self.completion
+    }
+
+    pub fn add(&mut self, other: &TokenUsage) {
+        self.prompt += other.prompt;
+        self.completion += other.completion;
+        self.cached += other.cached;
+        self.reasoning += other.reasoning;
+    }
+
+    /// 从帧顶层 `usage` 取值；没有计费字段返回 None（心跳帧 / 普通增量帧）。
+    pub fn from_frame(v: &Value) -> Option<TokenUsage> {
+        let usage = v.get("usage")?;
+        let prompt = usage.get("prompt_tokens").and_then(Value::as_u64);
+        let completion = usage.get("completion_tokens").and_then(Value::as_u64);
+        if prompt.is_none() && completion.is_none() {
+            return None;
+        }
+        Some(TokenUsage {
+            prompt: prompt.unwrap_or(0),
+            completion: completion.unwrap_or(0),
+            cached: usage
+                .pointer("/prompt_tokens_details/cached_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            reasoning: usage
+                .pointer("/completion_tokens_details/reasoning_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+        })
+    }
+
+    /// 落会话的字段形态（缺项不写，读侧按缺省 0 处理）。
+    pub fn to_value(&self) -> Value {
+        json!({
+            "prompt": self.prompt,
+            "completion": self.completion,
+            "cached": self.cached,
+            "reasoning": self.reasoning,
+            "total": self.total(),
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -354,10 +414,17 @@ impl StreamAccum {
         }
         let Some(choice) = v.get("choices").and_then(Value::as_array).and_then(|c| c.first())
         else {
-            return Vec::new();
+            // 计费帧通常带空 choices：先把 usage 交出去，别当成噪声丢掉
+            return TokenUsage::from_frame(&v)
+                .map(StreamEvent::Usage)
+                .into_iter()
+                .collect();
         };
         let delta = choice.get("delta");
-        let mut events = Vec::new();
+        let mut events = TokenUsage::from_frame(&v)
+            .map(StreamEvent::Usage)
+            .into_iter()
+            .collect::<Vec<_>>();
         if delta.is_none() {
             // 非流式形状（网关忽略 stream:true 返回整 JSON）：按完整消息一次性落地
             if let Some(message) = choice.get("message") {
@@ -460,7 +527,11 @@ impl StreamAccum {
                 return out;
             }
         }
-        self.saw_event = !events.is_empty() || self.saw_event;
+        // 纯计费帧不算「流已开始」：超时定级与空响应兜底只看正文 / 推理 / 工具
+        self.saw_event = self.saw_event
+            || events
+                .iter()
+                .any(|e| !matches!(e, StreamEvent::Usage(_)));
         events
     }
 
@@ -494,10 +565,13 @@ fn reasoning_of(delta: &Value) -> Option<String> {
 }
 
 /// 请求体组装（ messages / tools / reasoning_effort / max_tokens；流式恒开）。
+/// `stream_options.include_usage` 让 OpenAI 兼容端点在收尾帧回计费用量（多数网关本就回；
+/// 不认识该字段的实现会忽略它）。
 pub fn request_body(req: &StreamRequest) -> Value {
     let mut body = json!({
         "model": req.model,
         "stream": true,
+        "stream_options": { "include_usage": true },
         "messages": req.messages.iter().map(message_to_wire).collect::<Vec<_>>(),
     });
     if !req.tools.is_empty() {
@@ -984,6 +1058,11 @@ mod tests {
         };
         let body = request_body(&req);
         assert_eq!(body["stream"], json!(true));
+        assert_eq!(
+            body["stream_options"]["include_usage"],
+            json!(true),
+            "不开 include_usage 网关可能不回计费帧"
+        );
         assert!(body.get("reasoning_effort").is_none(), "off 不下发字段");
         assert_eq!(body["max_tokens"], json!(512));
         let msgs = body["messages"].as_array().unwrap();
@@ -1022,6 +1101,40 @@ mod tests {
             images: Vec::new(),
         });
         assert_eq!(plain["content"], json!("普通"));
+    }
+
+    #[test]
+    fn usage_only_frame_reports_tokens() {
+        // 网关在末帧单独回计费（choices 为空）：不能当成空帧丢掉，否则整轮用量清零
+        let body = r#"{"choices":[],"usage":{"prompt_tokens":1200,"completion_tokens":34,"prompt_tokens_details":{"cached_tokens":1024},"completion_tokens_details":{"reasoning_tokens":12}}}"#;
+        let mut acc = StreamAccum::new();
+        let events = feed(&mut acc, &format!("data: {body}\n\n"));
+        let usage = match events.as_slice() {
+            [StreamEvent::Usage(u)] => *u,
+            other => panic!("期望单条 usage 事件，实际 {other:?}"),
+        };
+        assert_eq!(
+            usage,
+            TokenUsage {
+                prompt: 1200,
+                completion: 34,
+                cached: 1024,
+                reasoning: 12
+            }
+        );
+        assert_eq!(usage.total(), 1234);
+        // 计费帧不算「流已开始」：首字节超时分级不能被它触发
+        assert!(!acc.saw_event);
+    }
+
+    #[test]
+    fn delta_frame_with_usage_reports_both() {
+        let body = r#"{"choices":[{"index":0,"delta":{"content":"嗨"}}],"usage":{"prompt_tokens":10,"completion_tokens":1}}"#;
+        let mut acc = StreamAccum::new();
+        let events = feed(&mut acc, &format!("data: {body}\n\n"));
+        // 计费事件先于增量出：调用方先累加用量再消费正文，末帧只有 usage 时顺序一致
+        assert!(matches!(events[0], StreamEvent::Usage(u) if u.total() == 11));
+        assert_eq!(events[1], StreamEvent::TextDelta("嗨".into()));
     }
 
     fn http_error(status: u16, body: &'static str, retry_after: Option<Duration>) -> StreamError {

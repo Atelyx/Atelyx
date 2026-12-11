@@ -276,6 +276,8 @@ pub enum AiMsg {
     ProviderManualDraft(String),
     ProviderManualAdd,
     ProviderNickname(usize, String),
+    /// 模型上下文窗口（token；空 / 非法 = 不填，面板不显示占用比例）。
+    ProviderContextWindow(usize, String),
     ProviderDelete,
     // 模型服务
     NamingModePick(NamingMode),
@@ -499,6 +501,7 @@ pub fn update(app: &mut App, msg: AiMsg) -> Task<Message> {
             | AiMsg::ProviderManualDraft(..)
             | AiMsg::ProviderManualAdd
             | AiMsg::ProviderNickname(..)
+            | AiMsg::ProviderContextWindow(..)
             | AiMsg::ProviderModelRemove(..)
             | AiMsg::ProviderKey(..)
             | AiMsg::ProviderSyncToggle) => update_provider_form(app, m),
@@ -685,7 +688,7 @@ fn update_provider_form(app: &mut App, msg: AiMsg) -> Task<Message> {
         }
         AiMsg::ProviderAddPreset(i) => {
             let Some(p) = PROVIDER_PRESETS.get(i) else { return Task::none() };
-            let models = p.models.iter().map(|m| vault::VaultModel { id: m.to_string(), nickname: None }).collect();
+            let models = p.models.iter().map(|m| vault::VaultModel { id: m.to_string(), nickname: None, context_window: None }).collect();
             add_provider(app, p.name, p.base_url, models)
         }
         AiMsg::ProviderAddCustom => add_provider(app, "自定义", "", Vec::new()),
@@ -706,7 +709,7 @@ fn update_provider_form(app: &mut App, msg: AiMsg) -> Task<Message> {
             if let Some(pos) = d.models.iter().position(|m| m.id == id) {
                 d.models.remove(pos);
             } else {
-                d.models.push(vault::VaultModel { id, nickname: None });
+                d.models.push(vault::VaultModel { id, nickname: None, context_window: None });
             }
             update(app, AiMsg::ProviderSave)
         }
@@ -723,7 +726,7 @@ fn update_provider_form(app: &mut App, msg: AiMsg) -> Task<Message> {
             if id.is_empty() || d.models.iter().any(|m| m.id == id) {
                 return Task::none();
             }
-            d.models.push(vault::VaultModel { id, nickname: None });
+            d.models.push(vault::VaultModel { id, nickname: None, context_window: None });
             update(app, AiMsg::ProviderSave)
         }
         AiMsg::ProviderNickname(i, v) => {
@@ -731,6 +734,20 @@ fn update_provider_form(app: &mut App, msg: AiMsg) -> Task<Message> {
                 if let Some(m) = d.models.get_mut(i) {
                     let v = v.trim().to_string();
                     m.nickname = (!v.is_empty()).then_some(v);
+                }
+            }
+            Task::none()
+        }
+        AiMsg::ProviderContextWindow(i, v) => {
+            if let Some(d) = app.ai.provider_draft.as_mut() {
+                if let Some(m) = d.models.get_mut(i) {
+                    // 清空 = 不填；键入非数字不改已存值
+                    let v = v.trim();
+                    if v.is_empty() {
+                        m.context_window = None;
+                    } else if let Ok(n) = v.parse::<u32>() {
+                        m.context_window = (n > 0).then_some(n);
+                    }
                 }
             }
             Task::none()
@@ -1197,6 +1214,7 @@ fn save_provider(app: &mut App, draft: ProviderDraft) -> Task<Message> {
         .map(|m| vault::VaultModel {
             id: m.id.trim().to_string(),
             nickname: m.nickname.clone().filter(|n| !n.trim().is_empty()),
+            context_window: m.context_window,
         })
         .filter(|m| !m.id.is_empty())
         .collect();
@@ -1684,6 +1702,13 @@ fn provider_form(app: &App, p: &vault::VaultProvider, window: iced::window::Id) 
                     &nickname,
                     140.0,
                     move |v| Message::Ai(AiMsg::ProviderNickname(pos, v)),
+                    Message::Ai(AiMsg::ProviderSave),
+                ));
+                let ctx_window = models[pos].context_window.map(|n| n.to_string()).unwrap_or_default();
+                row_ctrl = row_ctrl.push(controls::form_input(i18n::t("上下文窗口（token）"),
+                    &ctx_window,
+                    130.0,
+                    move |v| Message::Ai(AiMsg::ProviderContextWindow(pos, v)),
                     Message::Ai(AiMsg::ProviderSave),
                 ));
             }
