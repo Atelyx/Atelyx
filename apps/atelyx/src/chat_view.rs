@@ -440,6 +440,9 @@ fn message_flow(app: &App, window: iced::window::Id) -> iced::Element<'_, Messag
         actions: Some(actions),
         streaming_id,
         retry: streaming_id.and_then(|id| app.chat.retrying.get(id)),
+        waiting: streaming_id
+            .and_then(|id| app.chat.waiting.get(id))
+            .map(std::time::Instant::elapsed),
         toggle: if canvas_node.is_some() {
             crate::chat_stream::ToggleRoute::Canvas
         } else {

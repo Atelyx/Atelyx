@@ -1355,6 +1355,7 @@ pub(crate) fn compact_done(app: &mut App, node_id: &str, result: Option<String>)
 pub fn on_run_event(app: &mut App, event: RunEvent) -> Task<Message> {
     let (run_session, message_id) = match &event {
         RunEvent::Started { session_id, message_id }
+        | RunEvent::Requesting { session_id, message_id }
         | RunEvent::TextDelta { session_id, message_id, .. }
         | RunEvent::ReasoningDelta { session_id, message_id, .. }
         | RunEvent::ToolStart { session_id, message_id, .. }
@@ -1385,6 +1386,7 @@ pub fn on_run_event(app: &mut App, event: RunEvent) -> Task<Message> {
                 app.chat.error = None;
             }
         }
+
         RunEvent::Snapshot { message, .. } => {
             let Some(session) = app.canvas.as_mut() else { return Task::none() };
             let changed = upsert_message(session, &node_id, message);

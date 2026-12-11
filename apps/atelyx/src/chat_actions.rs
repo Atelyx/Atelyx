@@ -185,6 +185,8 @@ pub struct ChatState {
     pub streaming: HashSet<String>,
     /// 请求重试等待态（键 = 消息 id；瞬时，不写会话）。
     pub retrying: std::collections::HashMap<String, crate::chat_stream::RetryNotice>,
+    /// 已发出、尚无输出的模型请求（键 = 消息 id，值 = 发出时刻；界面据此显示等待行）。
+    pub waiting: std::collections::HashMap<String, std::time::Instant>,
     /// 压缩中的会话。
     pub compacting: Option<String>,
     /// 请求级错误（顶部行展示；X 清除）。
@@ -2227,10 +2229,12 @@ fn transcript_excerpt(messages: &[Value]) -> String {
 
 // ===== run 事件应用 =====
 
-/// 重试等待态与 run 事件同步：等待态由 `Retrying` 注入，流一恢复或收场即清。
+/// 重试等待态与请求等待态同 run 事件同步：等待态由 `Retrying` / `Requesting` 注入，
+/// 一有输出或收场即清（等待行只在「请求已发出、还没有任何输出」之间存在）。
 fn track_retry(app: &mut App, event: &RunEvent) {
     let message_id = match event {
         RunEvent::Started { message_id, .. }
+        | RunEvent::Requesting { message_id, .. }
         | RunEvent::TextDelta { message_id, .. }
         | RunEvent::ReasoningDelta { message_id, .. }
         | RunEvent::ToolStart { message_id, .. }
@@ -2263,6 +2267,12 @@ fn track_retry(app: &mut App, event: &RunEvent) {
                     started,
                 },
             );
+            // 退避等待期间显示重试行，重新发出请求后再切回等待行
+            app.chat.waiting.remove(message_id);
+        }
+        RunEvent::Requesting { .. } => {
+            app.chat.retrying.remove(message_id);
+            app.chat.waiting.insert(message_id.clone(), std::time::Instant::now());
         }
         RunEvent::Started { .. }
         | RunEvent::TextDelta { .. }
@@ -2272,6 +2282,7 @@ fn track_retry(app: &mut App, event: &RunEvent) {
         | RunEvent::Finished { .. }
         | RunEvent::Failed { .. } => {
             app.chat.retrying.remove(message_id);
+            app.chat.waiting.remove(message_id);
         }
         // 直写快照不表示重试结束（本轮起点提交也会发快照）；插话也不结束等待中的重试
         RunEvent::Snapshot { .. } | RunEvent::MessageRemoved { .. } | RunEvent::Steered { .. } => {}
@@ -2351,7 +2362,7 @@ fn on_run_event(app: &mut App, event: RunEvent) -> iced::Task<Message> {
             tail(follow)
         }
         // 重试等待态已由 track_retry 落状态：只需贴底跟随，让等待行可见
-        RunEvent::Retrying { .. } => tail(follow),
+        RunEvent::Retrying { .. } | RunEvent::Requesting { .. } => tail(follow),
         // 插话已进步骤：立即投影（不必等下一次流式节流拍）
         RunEvent::Steered { .. } => {
             app.chat.refresh_session(&session_id);
@@ -2365,6 +2376,7 @@ fn on_run_event(app: &mut App, event: RunEvent) -> iced::Task<Message> {
 fn event_session(event: &RunEvent) -> &str {
     match event {
         RunEvent::Started { session_id, .. }
+        | RunEvent::Requesting { session_id, .. }
         | RunEvent::TextDelta { session_id, .. }
         | RunEvent::ReasoningDelta { session_id, .. }
         | RunEvent::ToolStart { session_id, .. }
@@ -2400,9 +2412,12 @@ fn maybe_auto_name(app: &mut App, session_id: &str) -> Option<iced::Task<Message
     spawn_title_task(app, session_id, &messages)
 }
 
-/// 命名在途的转圈动画节拍（UiTick 递增；视图按计数取旋转角）。
+/// 界面节拍（100ms 一拍）：命名转圈、重试行倒计时与等待行 loader 靠它推进重绘。
 pub fn on_ui_tick(app: &mut App) {
-    if !app.chat.renaming.is_empty() {
+    if !app.chat.renaming.is_empty()
+        || !app.chat.waiting.is_empty()
+        || !app.chat.retrying.is_empty()
+    {
         app.chat.spin_tick = app.chat.spin_tick.wrapping_add(1);
     }
 }
@@ -3148,8 +3163,8 @@ fn plugin_chat_event_of(event: &RunEvent, message: Option<Value>, rev: u64) -> O
 
 /// run 事件转发给插件会话：终态（Finished / Failed）强制；流式拍按 `due` 节流发消息快照。
 fn forward_plugin_event(app: &mut App, event: &RunEvent, due: bool) {
-    // 重试等待是界面态：不向插件伪造消息拍
-    if matches!(event, RunEvent::Retrying { .. }) {
+    // 重试等待与请求等待都是界面态：不向插件伪造消息拍
+    if matches!(event, RunEvent::Retrying { .. } | RunEvent::Requesting { .. }) {
         return;
     }
     let Some(plugin_id) = app.chat.plugin_sessions.get(event_session(event)).cloned() else {
@@ -3158,6 +3173,7 @@ fn forward_plugin_event(app: &mut App, event: &RunEvent, due: bool) {
     let session_id = event_session(event).to_string();
     let message_id = match event {
         RunEvent::Started { message_id, .. }
+        | RunEvent::Requesting { message_id, .. }
         | RunEvent::TextDelta { message_id, .. }
         | RunEvent::ReasoningDelta { message_id, .. }
         | RunEvent::ToolStart { message_id, .. }

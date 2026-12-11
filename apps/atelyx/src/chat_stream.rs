@@ -125,6 +125,8 @@ pub struct StreamCtx<'a> {
     pub streaming_id: Option<&'a str>,
     /// 当前流式消息的重试等待态（None = 无重试在途）。
     pub retry: Option<&'a RetryNotice>,
+    /// 请求已发出、尚无输出时的已等时长（有输出即由编排方清掉）。
+    pub waiting: Option<std::time::Duration>,
     /// 折叠块开合的消息路由。
     pub toggle: ToggleRoute,
     /// 正文可拖选（对话面板；画布只读流为假）。
@@ -435,6 +437,8 @@ fn assistant_block<'a>(
     // 重试行只挂在流式末条消息上（历史消息即便存在等待态也不重绘）
     if let Some(notice) = ctx.retry.filter(|_| streaming) {
         col = col.push(retry_block(ctx, notice, message_id));
+    } else if let Some(waited) = ctx.waiting.filter(|_| streaming) {
+        col = col.push(waiting_row(ctx, waited));
     } else if streaming && steps.map(|ss| ss.is_empty()).unwrap_or(true) && content.is_empty() {
         col = col.push(text(i18n::t("生成中…")).size(pal::fs_caption() * s).color(pal::text_muted()));
     }
@@ -443,6 +447,26 @@ fn assistant_block<'a>(
     }
     container(col).width(Length::Fill).into()
 }
+
+/// 等待行：请求已发出、模型还没吐任何东西时显示（loader + 文案）。
+/// 旋转角按已等时长推进，靠界面心跳（100ms 一拍）持续重绘；不显示秒数，
+/// 避免只在有事件时才重绘的画布卡停在「0 秒」。
+fn waiting_row(ctx: &StreamCtx<'_>, waited: std::time::Duration) -> iced::Element<'static, Message> {
+    let s = ctx.scale;
+    let angle = (waited.as_millis() / 100) as f32 * WAITING_SPIN_STEP_RAD;
+    row![
+        crate::ui::icon::icon_spin("loader", 12.0 * s, pal::text_muted(), 1.5, angle),
+        text(i18n::t("正在等待模型响应"))
+            .size(pal::fs_caption() * s)
+            .color(pal::text_secondary()),
+    ]
+    .spacing(6.0 * s)
+    .align_y(iced::alignment::Vertical::Center)
+    .into()
+}
+
+/// 等待行 loader 每拍（100ms）旋转角：约 1 圈 / 秒，与标题重生成转圈同口径。
+const WAITING_SPIN_STEP_RAD: f32 = 0.63;
 
 /// 思考块：折叠态一行摘要（流式取最新一行、完成后取首行）。
 fn reasoning_block<'a>(

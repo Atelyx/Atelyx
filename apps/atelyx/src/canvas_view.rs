@@ -2601,6 +2601,9 @@ fn conversation_card_overlay<'a>(
         actions: Some(actions),
         streaming_id,
         retry: streaming_id.and_then(|id| app.chat.retrying.get(id)),
+        waiting: streaming_id
+            .and_then(|id| app.chat.waiting.get(id))
+            .map(std::time::Instant::elapsed),
         toggle: crate::chat_stream::ToggleRoute::Canvas,
         selectable: false,
         selection: None,

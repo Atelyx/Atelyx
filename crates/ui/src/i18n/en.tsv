@@ -892,3 +892,4 @@ YAML 格式错误，属性面板暂不可编辑	YAML is malformed; the propertie
 已插话，下一步生效	Steered; applies from the next step
 输入消息，Enter 发送，Shift+Enter 换行	Message, Enter to send, Shift+Enter for a new line
 输入消息，Enter 插话发送，Shift+Enter 换行	Message, Enter to steer, Shift+Enter for a new line
+正在等待模型响应	Waiting for the model

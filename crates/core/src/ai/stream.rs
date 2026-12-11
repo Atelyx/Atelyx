@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-/// 单帧读取空闲超时（覆盖首 token 前的等待；由调用方在每个读块上实施）。
-pub const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+/// 单个读块的等待上限：首字节前是排队 / 长提示词 / 思考模型的首 token 延迟，
+/// 流开始后是两次增量之间的停顿。网关排队常见几十秒，故给足 5 分钟。
+pub const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// 线上消息（与 OpenAI chat.completions 消息同构；用户内容为文本段序列，
 /// 引用文件内容以文本段内联，图片附件以 image_url 段上行）。
@@ -571,7 +572,7 @@ fn message_to_wire(m: &LlmMessage) -> Value {
 
 /// 执行流式请求：逐帧喂累积器、回调产出事件；返回停止原因。
 /// `on_event` 在流期间逐事件回调（错误事件也会经回调送达，随后以 Finish 收敛）。
-/// 空闲超时（每读块 60s）与取消（future 被 drop / select 竞争）由调用方控制。
+/// 空闲超时（每读块 `STREAM_IDLE_TIMEOUT`）与取消（future 被 drop / select 竞争）由调用方控制。
 pub async fn stream(
     client: &reqwest::Client,
     req: &StreamRequest,
@@ -584,7 +585,7 @@ pub async fn stream(
         .json(&request_body(req))
         .send()
         .await
-        .map_err(|e| StreamError::Transport(e.to_string()))?;
+        .map_err(send_error)?;
     let status = resp.status();
     if !status.is_success() {
         let retry_after = parse_retry_after(resp.headers());
@@ -606,10 +607,11 @@ pub async fn stream(
             let fut = futures_util::StreamExt::next(&mut bytes);
             match tokio::time::timeout(STREAM_IDLE_TIMEOUT, fut).await {
                 Err(_) => {
+                    let secs = STREAM_IDLE_TIMEOUT.as_secs();
                     if accum.has_seen_event() {
-                        return Err(StreamError::MidStream("流式响应空闲超时".into()));
+                        return Err(StreamError::MidStream(format!("流式响应停顿超过 {secs} 秒")));
                     }
-                    return Err(StreamError::Transport("流式响应空闲超时".into()));
+                    return Err(StreamError::Transport(format!("等待模型首个响应超过 {secs} 秒")));
                 }
                 Ok(None) => break,
                 Ok(Some(Err(e))) => {
@@ -663,6 +665,20 @@ pub async fn stream(
         on_event(event);
     }
     Ok(reason)
+}
+
+/// 请求阶段的失败：超时按「连不上 / 等不到响应头」分开说，与协议错误区分开，便于界面照实展示。
+fn send_error(e: reqwest::Error) -> StreamError {
+    if e.is_connect() && e.is_timeout() {
+        return StreamError::Transport("连接模型服务超时".into());
+    }
+    if e.is_timeout() {
+        return StreamError::Transport(format!(
+            "等待模型首个响应超过 {} 秒",
+            STREAM_IDLE_TIMEOUT.as_secs()
+        ));
+    }
+    StreamError::Transport(e.to_string())
 }
 
 /// `Retry-After` 只认秒数形态（HTTP-date 形态罕见，忽略后按本地退避）。

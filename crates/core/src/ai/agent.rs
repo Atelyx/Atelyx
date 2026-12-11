@@ -68,6 +68,11 @@ pub enum RunEvent {
         session_id: String,
         message_id: String,
     },
+    /// 一次模型请求已发出、尚无任何输出（界面据此显示等待行与已等时长；新请求会重置）。
+    Requesting {
+        session_id: String,
+        message_id: String,
+    },
     TextDelta {
         session_id: String,
         message_id: String,
@@ -804,6 +809,12 @@ async fn run_loop(p: RunParams) {
                         reason: retry_reason(error, wait.ready),
                     });
                 },
+                &mut || {
+                    let _ = events.send(RunEvent::Requesting {
+                        session_id: session_id.clone(),
+                        message_id: message_id.clone(),
+                    });
+                },
                 RetryPolicy::default(),
                 local,
             )
@@ -975,7 +986,8 @@ fn absorb_steers(
     }
 }
 
-/// 单轮流式请求（含重试）：失败按 `RetryPolicy` 等待后重跑，每次等待前回调 `announce`。
+/// 单轮流式请求（含重试）：失败按 `RetryPolicy` 等待后重跑，每次等待前回调 `announce`，
+/// 每次真正发出请求前回调 `on_request`（界面据此把等待行重置到本次请求）。
 /// 流一旦产出事件错误就定级为 `MidStream`，不再重试——半截输出重跑会重复计费。
 async fn stream_with_retry(
     client: &reqwest::Client,
@@ -983,6 +995,7 @@ async fn stream_with_retry(
     cancel: &mut watch::Receiver<bool>,
     on_event: &mut impl FnMut(StreamEvent),
     announce: &mut impl FnMut(RetryWait, &StreamError),
+    on_request: &mut impl FnMut(),
     policy: RetryPolicy,
     local: bool,
 ) -> Result<StopReason, StreamError> {
@@ -992,6 +1005,7 @@ async fn stream_with_retry(
         if *cancel.borrow() {
             return Err(StreamError::Aborted);
         }
+        on_request();
         let result = tokio::select! {
             r = crate::ai::stream::stream(client, req, &mut *on_event) => r,
             _ = cancel.wait_for(|v| *v) => Err(StreamError::Aborted),
@@ -1040,7 +1054,12 @@ fn http_client(base_url: &str) -> Result<reqwest::Client, String> {
     crate::net_guard::ensure_http_url(base_url, policy)?;
     crate::net_guard::client_for(
         policy,
-        crate::net_guard::ClientTimeout::IdleRead(60),
+        // 读超时必须宽于流内的空闲判定：首字节前的排队与思考全算在读里，
+        // 先由 `stream` 按「是否已开始输出」给出可读的分级错误，而不是 client 层一句超时
+        crate::net_guard::ClientTimeout::ConnectRead {
+            connect: 30,
+            read: crate::ai::stream::STREAM_IDLE_TIMEOUT.as_secs() + 60,
+        },
     )
 }
 
@@ -1845,6 +1864,7 @@ mod tests {
 
         let mut text = String::new();
         let mut notices: Vec<RetryWait> = Vec::new();
+        let mut requests = 0;
         let result = stream_with_retry(
             &client,
             &req,
@@ -1855,6 +1875,7 @@ mod tests {
                 }
             },
             &mut |wait, _| notices.push(wait),
+            &mut || requests += 1,
             RetryPolicy { ready_poll: std::time::Duration::from_millis(1), ..RetryPolicy::default() },
             true,
         )
@@ -1864,6 +1885,8 @@ mod tests {
         assert_eq!(text, "hi");
         assert_eq!(notices.len(), 1, "加载中只等一轮就成功");
         assert!(notices[0].ready && notices[0].max_attempts == 0, "就绪等待不按次数封顶");
+        // 每次真实发出请求都要通知一次：界面靠它重置等待态，重试后新一轮同样要显示
+        assert_eq!(requests, 2, "503 一轮 + 成功一轮各发一次请求通知");
     }
 
     #[tokio::test]
@@ -1890,6 +1913,7 @@ mod tests {
             &mut |_, _| {
                 let _ = stop.send(true);
             },
+            &mut || {},
             RetryPolicy {
                 ready_poll: std::time::Duration::from_secs(5),
                 ..RetryPolicy::default()
@@ -1921,6 +1945,7 @@ mod tests {
             &mut cancel,
             &mut |_| {},
             &mut |wait, _| notices.push(wait),
+            &mut || {},
             RetryPolicy::default(),
             true,
         )
